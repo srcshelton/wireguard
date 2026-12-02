@@ -144,7 +144,7 @@ private struct TunnelInspector: View {
                 }
                 Button(tr("macButtonEdit"), action: edit).keyboardShortcut("e")
             } else { Text(tr("configurationUnavailable")) }
-            Button(tr("tunnelsListDeleteButtonTitle"), role: .destructive, action: remove)
+            Button(tr("tunnelsListDeleteButtonTitle"), role: .destructive, action: remove).disabled(!available)
         }
         .padding()
         .navigationTitle(tunnel.name)
@@ -170,11 +170,13 @@ private struct ConfigurationEditor: View {
     let saved: (TunnelContainer) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var errorMessage: String?
+    @FocusState private var nameFocused: Bool
     @State private var saving = false
 
     var body: some View {
         VStack(alignment: .leading) {
             TextField(tr("tunnelInterfaceName"), text: $name)
+                .focused($nameFocused)
                 .accessibilityIdentifier("configuration-name")
             TextEditor(text: $configuration)
                 .font(.body.monospaced()).disableAutocorrection(true).privacySensitive()
@@ -193,6 +195,7 @@ private struct ConfigurationEditor: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 300)
         #endif
+        .onAppear { if name.isEmpty { nameFocused = true } }
         .interactiveDismissDisabled(saving)
     }
 

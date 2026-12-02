@@ -69,6 +69,22 @@ private enum CheckStorage {
         precondition(manager.tunnel(at: 0) === tunnel)
         manager.remove(tunnel: tunnel) { precondition($0 == nil) }
         precondition(Keychain.items.isEmpty && manager.numberOfTunnels() == 0)
+        // macOS can return a registration owned by another local account.
+        precondition(provider.setTunnelConfiguration(initial))
+        let foreign = provider.protocolConfiguration as! NETunnelProviderProtocol
+        foreign.providerConfiguration = ["UID": getuid() &+ 1]
+        provider.protocolConfiguration = foreign
+        manager.reload()
+        let other = manager.tunnel(at: 0)
+        precondition(!other.isTunnelAvailableToUser)
+        manager.remove(tunnel: other) { precondition($0 != nil) }
+        manager.modify(tunnel: other, tunnelConfiguration: replacement, onDemandOption: .off) { precondition($0 != nil) }
+        manager.setOnDemandEnabled(true, on: other) { precondition($0 != nil) }
+        precondition(manager.numberOfTunnels() == 1 && Keychain.items.count == 1)
+        do {
+            _ = try manager.configurationsForExport()
+            preconditionFailure("Exported another account's profile")
+        } catch TunnelsManagerError.configurationUnavailable {}
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }

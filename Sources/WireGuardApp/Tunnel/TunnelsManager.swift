@@ -197,6 +197,7 @@ class TunnelsManager: ObservableObject {
                 onDemandOption: ActivateOnDemandOption,
                 shouldEnsureOnDemandEnabled: Bool = false,
                 completionHandler: @escaping (TunnelsManagerError?) -> Void) {
+        guard tunnel.isTunnelAvailableToUser else { completionHandler(.configurationUnavailable); return }
         let tunnelName = tunnelConfiguration.name ?? ""
         if tunnelName.isEmpty {
             completionHandler(TunnelsManagerError.tunnelNameEmpty)
@@ -321,6 +322,7 @@ class TunnelsManager: ObservableObject {
     }
 
     func remove(tunnel: TunnelContainer, completionHandler: @escaping (TunnelsManagerError?) -> Void) {
+        guard tunnel.isTunnelAvailableToUser else { completionHandler(.configurationUnavailable); return }
         let tunnelProviderManager = tunnel.tunnelProvider
         guard beginChange(tunnel) else {
             completionHandler(.configurationBusy)
@@ -333,13 +335,7 @@ class TunnelsManager: ObservableObject {
                 completionHandler(.systemErrorOnRemoveTunnel(systemError: error))
                 return
             }
-            #if os(macOS)
-            if tunnel.isTunnelAvailableToUser {
-                self?.retireReference(reference, replacedOn: tunnel)
-            }
-            #else
             self?.retireReference(reference, replacedOn: tunnel)
-            #endif
             if let self = self, let index = self.tunnels.firstIndex(of: tunnel) {
                 self.tunnels.remove(at: index)
                 self.tunnelsListDelegate?.tunnelRemoved(at: index, tunnel: tunnel)
@@ -407,6 +403,7 @@ class TunnelsManager: ObservableObject {
     }
 
     func setOnDemandEnabled(_ isOnDemandEnabled: Bool, on tunnel: TunnelContainer, completionHandler: @escaping (TunnelsManagerError?) -> Void) {
+        guard tunnel.isTunnelAvailableToUser else { completionHandler(.configurationUnavailable); return }
         let tunnelProviderManager = tunnel.tunnelProvider
         let isCurrentlyEnabled = (tunnelProviderManager.isOnDemandEnabled && tunnelProviderManager.isEnabled)
         guard isCurrentlyEnabled != isOnDemandEnabled else {
@@ -450,7 +447,7 @@ class TunnelsManager: ObservableObject {
 
     func configurationsForExport() throws -> [TunnelConfiguration] {
         try tunnels.map { tunnel in
-            guard let config = tunnel.tunnelConfiguration else { throw TunnelsManagerError.configurationUnavailable }
+            guard tunnel.isTunnelAvailableToUser, let config = tunnel.tunnelConfiguration else { throw TunnelsManagerError.configurationUnavailable }
             return config
         }
     }
@@ -488,6 +485,12 @@ class TunnelsManager: ObservableObject {
 
     func startActivation(of tunnel: TunnelContainer) {
         guard tunnels.contains(tunnel) else { return }
+        guard tunnel.isTunnelAvailableToUser, !tunnels.contains(where: {
+            $0.status != .inactive && !$0.isTunnelAvailableToUser
+        }) else {
+            activationDelegate?.tunnelActivationAttemptFailed(tunnel: tunnel, error: .configurationUnavailable)
+            return
+        }
         if Self.isPreview {
             for other in tunnels where other !== tunnel { other.status = .inactive }
             tunnel.status = .active
@@ -534,6 +537,7 @@ class TunnelsManager: ObservableObject {
     }
 
     func startDeactivation(of tunnel: TunnelContainer) {
+        guard tunnels.contains(tunnel), tunnel.isTunnelAvailableToUser else { return }
         tunnel.isAttemptingActivation = false
         guard tunnel.status != .inactive && tunnel.status != .deactivating else { return }
         #if WG_PREVIEW || targetEnvironment(simulator)
@@ -678,14 +682,16 @@ class TunnelContainer: NSObject {
         return ActivateOnDemandOption(from: tunnelProvider)
     }
 
-    #if os(macOS)
     var isTunnelAvailableToUser: Bool {
+        #if os(macOS)
         if TunnelsManager.isPreview { return true }
         guard let proto = tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol else { return false }
         if let uid = proto.providerConfiguration?["UID"] as? uid_t { return uid == getuid() }
         return proto.verifyConfigurationReference() || proto.providerConfiguration?["WgQuickConfig"] is String
+        #else
+        return true
+        #endif
     }
-    #endif
 
     init(tunnel: NETunnelProviderManager) {
         name = tunnel.localizedDescription ?? "Unnamed"

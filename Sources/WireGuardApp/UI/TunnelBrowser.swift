@@ -47,6 +47,7 @@ struct TunnelBrowser: View {
                 NavigationLink(tag: tunnel, selection: $selection) {
                     inspector(tunnel)
                 } label: { TunnelSidebarRow(tunnel: tunnel) }
+                .accessibilityIdentifier("profile-" + tunnel.name)
             }
             .safeAreaInset(edge: .bottom) { previewNotice }
             .navigationTitle(title)

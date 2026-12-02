@@ -73,6 +73,7 @@ final class TunnelBrowserTests: XCTestCase {
             nativeButton.pressControl()
         }
         let removed = app.descendants(matching: .any).matching(identifier: "profile-Qualification").firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
         XCTAssertTrue(removed.waitForNonExistence(timeout: 5))
     }
 }

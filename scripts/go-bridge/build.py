@@ -92,7 +92,7 @@ def main(action):
         sys.exit("WG_PROFILE must be modern or legacy")
     platform = env.get("PLATFORM_NAME", "macosx")
     legacy = profile == "legacy"
-    version = "go1.26.11" if legacy else "go1.27.4"
+    version = json.loads((HERE / "versions.json").read_text())[profile]
     compiler = env.get("GO_BINARY", "go")
     actual = output(compiler, "env", "GOVERSION")
     if actual != version:

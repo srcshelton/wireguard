@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: MIT
+"""Build the production Apple bridge with a private, patched Go compiler."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+MODULE = ROOT / "Sources" / "WireGuardKitGo"
+env = os.environ.copy()
+env.update(GOTOOLCHAIN="local", GOENV="off", GOWORK="off", GOFLAGS="", GOAMD64="v1", GOARM64="v8.0", GOEXPERIMENT="")
+env.pop("GOROOT", None)
+os.chdir(MODULE)
+
+
+def output(*args):
+    return subprocess.check_output(args, env=env, text=True).strip()
+
+
+def run(*args, **kwargs):
+    subprocess.run(args, env=env, check=True, **kwargs)
+
+
+def prepare(compiler, version, base):
+    original = Path(output(compiler, "env", "GOROOT"))
+    patch = HERE / (version + ".diff")
+    digest = hashlib.sha256(patch.read_bytes()).hexdigest()[:16]
+    base.mkdir(parents=True, exist_ok=True)
+    dest = base / (version + "-" + digest)
+    with (base / "prepare.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not dest.is_dir():
+            with tempfile.TemporaryDirectory(dir=base) as stage:
+                private = Path(stage) / "go"
+                # Darwin cp -c clones file data where the volume permits it.
+                run("/bin/cp", "-Rc", str(original), str(private))
+                # Run outside a worktree to avoid git apply resolving the
+                # containing project's index. BSD patch permits fuzz, git does not.
+                files = [p for p in private.glob("src/runtime/sys_darwin*") if
+                         p.name in ("sys_darwin.go", "sys_darwin_amd64.s", "sys_darwin_arm64.s")]
+                for file in files:
+                    file.chmod(file.stat().st_mode | 0o200)
+                run("git", "--git-dir=/dev/null", "apply", "--no-index", "--check", str(patch), cwd=private)
+                run("git", "--git-dir=/dev/null", "apply", "--no-index", str(patch), cwd=private)
+                private.rename(dest)
+    return dest
+
+
+def main(action):
+    dest = Path(env.get("DESTDIR", env.get("CONFIGURATION_BUILD_DIR", MODULE / "out"))).resolve()
+    library = dest / "libwg-go.a"
+    header = dest / "wireguard-go-version.h"
+    if action == "clean":
+        for artifact in (library, header):
+            if artifact.exists():
+                artifact.unlink()
+        return
+    if action == "version-header":
+        match = re.search(r"^\s*golang\.zx2c4\.com/wireguard v[\d.]+-\d+-([0-9a-f]{12})$", (MODULE / "go.mod").read_text(), re.M)
+        if not match:
+            sys.exit("missing wireguard-go revision in go.mod")
+        dest.mkdir(parents=True, exist_ok=True)
+        header.write_text('#define WIREGUARD_GO_VERSION "' + match[1][:8] + '"\n')
+        return
+    profile = env.get("WG_PROFILE", "modern")
+    if profile not in ("modern", "legacy"):
+        sys.exit("WG_PROFILE must be modern or legacy")
+    platform = env.get("PLATFORM_NAME", "macosx")
+    legacy = profile == "legacy"
+    version = "go1.26.11" if legacy else "go1.27.4"
+    compiler = env.get("GO_BINARY", "go")
+    actual = output(compiler, "env", "GOVERSION")
+    if actual != version:
+        sys.exit(f"{profile} requires {version}, found {actual} from {compiler}")
+    cache = Path(env.get("WG_GO_CACHE_ROOT", ROOT / ".build" / "wg-go")).resolve()
+    base = cache / profile
+    goroot = prepare(compiler, version, base)
+    go = str(goroot / "bin" / "go")
+    env.update(GOROOT=str(goroot), GOPATH=str(cache / "gopath"), GOMODCACHE=env.get("GOMODCACHE", str(cache / "mod")))
+    if action in ("test", "test-network"):
+        env["GOCACHE"] = str(base / "test-cache")
+        run(go, "mod", "verify")
+        if action == "test":
+            run(go, "test", "-mod=readonly", ".", "golang.zx2c4.com/wireguard/device", "golang.zx2c4.com/wireguard/conn")
+        else:
+            with tempfile.TemporaryDirectory() as tmp:
+                binary = str(Path(tmp) / "utun.test")
+                run(go, "test", "-mod=readonly", "-c", "-o", binary, ".")
+                run("sudo", "-n", binary, "-test.run=^TestDarwinUTUN$", "-test.v", "-test.timeout=60s", "--utun")
+        return
+
+    platforms = {"macosx": ("darwin", "macos"), "iphoneos": ("ios", "ios"), "iphonesimulator": ("ios", "ios")}
+    goos, osname = platforms[platform]
+    archs = env.get("ARCHS", "x86_64" if legacy else "arm64 x86_64").split()
+    if legacy and (platform != "macosx" or archs != ["x86_64"]):
+        sys.exit("Legacy requires macosx x86_64")
+    if platform == "macosx":
+        minimum = env.get("MACOSX_DEPLOYMENT_TARGET", "12.0" if legacy else "13.0")
+    else:
+        minimum = env.get("IPHONEOS_DEPLOYMENT_TARGET", "15.0")
+    floor = 12 if legacy else 13 if platform == "macosx" else 12
+    if int(minimum.split(".")[0]) < floor:
+        sys.exit(f"{version} requires {osname} {floor} or newer")
+    sdk = output("xcrun", "--sdk", platform, "--show-sdk-path")
+    clang = output("xcrun", "--sdk", platform, "--find", "clang")
+    sdk_version = output("xcrun", "--sdk", platform, "--show-sdk-build-version")
+    scope = hashlib.sha256(json.dumps([str(goroot), sdk, sdk_version, output(clang, "--version"), minimum]).encode()).hexdigest()[:16]
+    env.update(GOCACHE=str(base / ("build-cache-" + scope)), GOOS=goos, CGO_ENABLED="1", CC=clang)
+    dest.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest) as tmp:
+        archives = []
+        for arch in archs:
+            env["GOARCH"] = {"arm64": "arm64", "x86_64": "amd64"}[arch]
+            target = arch + "-apple-" + osname + minimum + ("-simulator" if platform == "iphonesimulator" else "")
+            flags = f'-target {target} -isysroot "{sdk}"'
+            env.update(CGO_CFLAGS=flags, CGO_LDFLAGS=flags)
+            archive = str(Path(tmp) / (arch + ".a"))
+            print(f"Building {version} {target} SDK {sdk_version}", flush=True)
+            run(go, "build", "-mod=readonly", "-buildvcs=false", "-trimpath", "-ldflags=-w", "-buildmode=c-archive", "-o", archive, ".")
+            archives.append(archive)
+        combined = Path(tmp) / "combined.a"
+        run("xcrun", "lipo", "-create", *archives, "-output", str(combined))
+        combined.replace(library)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

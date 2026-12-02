@@ -1,21 +1,159 @@
 // SPDX-License-Identifier: MIT
 import XCTest
+#if os(macOS)
+import AppKit
+#endif
 
 final class TunnelBrowserTests: XCTestCase {
+    private func application() throws -> XCUIApplication {
+        #if os(macOS)
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["WIREGUARD_UI_TEST_APP"],
+                                 "Run scripts/test-interface.sh macos or macos-legacy to create a disposable preview")
+        return XCUIApplication(url: URL(fileURLWithPath: path))
+        #else
+        return XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
+        #endif
+    }
+
+    #if os(macOS)
+    func testTunnelMenuActsOnSelectedPreviewProfile() throws {
+        continueAfterFailure = false
+        let app = try application()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        addTeardownBlock { app.terminate() }
+        let name = app.staticTexts["tunnel-hero-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        XCTAssertEqual(name.value as? String, "Home")
+        app.typeKey("t", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Deactivate"].waitForExistence(timeout: 5))
+        app.typeKey("t", modifierFlags: .command)
+        XCTAssertTrue(app.buttons["Activate"].waitForExistence(timeout: 5))
+        let tunnelMenu = app.menuBars.menuBarItems["Tunnel"]
+        tunnelMenu.click()
+        app.menuItems["Edit…"].firstMatch.click()
+        let field = app.textFields["configuration-name"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Home")
+        app.buttons["Cancel"].click()
+        tunnelMenu.click()
+        app.menuItems["Delete Selected"].firstMatch.click()
+        let cancel = app.sheets.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.click()
+        XCTAssertEqual(name.value as? String, "Home")
+    }
+
+    func testSettingsEditsOnDemandAndCancelsRemoval() throws {
+        continueAfterFailure = false
+        let app = try application()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        addTeardownBlock { app.terminate() }
+        XCTAssertTrue(app.buttons["Activate"].firstMatch.waitForExistence(timeout: 10))
+        app.buttons["profile-Office"].firstMatch.click()
+        app.typeKey(",", modifierFlags: .command)
+        let settings = app.windows["Settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        XCTAssertTrue(settings.buttons["export-configurations"].isEnabled)
+
+        let picker = settings.descendants(matching: .any).matching(identifier: "connection-profile").firstMatch
+        XCTAssertEqual(picker.value as? String, "Office")
+        let configure = settings.buttons["connection-options"]
+        configure.click()
+        let ethernet = app.descendants(matching: .any).matching(identifier: "on-demand-ethernet").firstMatch
+        XCTAssertTrue(ethernet.waitForExistence(timeout: 5))
+        XCTAssertTrue(settings.sheets.staticTexts["Office"].firstMatch.exists)
+        let previous = String(describing: try XCTUnwrap(ethernet.value))
+        ethernet.click()
+        let updated = String(describing: try XCTUnwrap(ethernet.value))
+        XCTAssertNotEqual(previous, updated)
+        app.buttons["Save"].click()
+        XCTAssertTrue(ethernet.waitForNonExistence(timeout: 5))
+        configure.click()
+        XCTAssertTrue(ethernet.waitForExistence(timeout: 5))
+        XCTAssertEqual(String(describing: try XCTUnwrap(ethernet.value)), updated)
+        app.buttons["Cancel"].click()
+
+        settings.buttons["manage-profiles"].click()
+        let removalList = app.descendants(matching: .any).matching(identifier: "profile-removal-list").firstMatch
+        let home = removalList.staticTexts["Home"].firstMatch
+        XCTAssertTrue(home.waitForExistence(timeout: 5))
+        home.click()
+        app.buttons["Remove…"].click()
+        XCTAssertTrue(app.buttons["Delete"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Cancel"].click()
+        XCTAssertTrue(home.exists)
+        app.buttons["Close"].click()
+
+        settings.buttons["import-configurations"].click()
+        let cancelPanel = app.sheets.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancelPanel.waitForExistence(timeout: 5))
+        cancelPanel.click()
+        settings.buttons["view-log"].click()
+        XCTAssertTrue(app.staticTexts["No tunnel activity in preview"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["OK"].firstMatch.click()
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
+    }
+
+    func testRestoredWindowKeepsTunnelControlsClearOfArtwork() throws {
+        continueAfterFailure = false
+        let app = try application()
+        addTeardownBlock { app.terminate() }
+        let screen = try XCTUnwrap(NSScreen.main?.frame)
+        for restoredWidth in [410, 900] {
+            let frame = "20 60 \(restoredWidth) 500 \(Int(screen.minX)) \(Int(screen.minY)) \(Int(screen.width)) \(Int(screen.height)) "
+            app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                                   "-NSWindow Frame ManageTunnelsWindow", frame]
+            app.launch()
+            let window = app.windows.firstMatch
+            let name = window.staticTexts["tunnel-hero-name"].firstMatch
+            let activate = window.buttons["Activate"].firstMatch
+            XCTAssertTrue(name.waitForExistence(timeout: 10))
+            XCTAssertTrue(activate.waitForExistence(timeout: 5))
+            let bounds = window.frame
+            XCTAssertEqual(bounds.width, CGFloat(max(620, restoredWidth)), accuracy: 2)
+            XCTAssertTrue(bounds.contains(name.frame))
+            XCTAssertTrue(bounds.contains(activate.frame))
+            XCTAssertLessThan(name.frame.maxY, activate.frame.minY)
+            XCTAssertTrue(activate.isHittable)
+
+            // The dragon is decorative and intentionally absent from VoiceOver. Sample the
+            // burgundy banner between the title and button, where only artwork can be white.
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(data: window.screenshot().pngRepresentation))
+            let scale = CGFloat(bitmap.pixelsWide) / bounds.width
+            let scanY = (name.frame.maxY + activate.frame.minY) / 2 - bounds.minY
+            let y = Int(scanY * CGFloat(bitmap.pixelsHigh) / bounds.height)
+            var background: [Int] = []
+            var white: [Int] = []
+            for x in Int((name.frame.minX - bounds.minX) * scale)..<bitmap.pixelsWide {
+                guard let color = bitmap.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                if color.redComponent > 0.15 && color.redComponent > 2 * color.greenComponent &&
+                    color.redComponent > 2 * color.blueComponent {
+                    background.append(x)
+                } else if min(color.redComponent, color.greenComponent, color.blueComponent) > 0.80 {
+                    white.append(x)
+                }
+            }
+            let left = try XCTUnwrap(background.first)
+            let right = try XCTUnwrap(background.last)
+            let logo = white.filter { left < $0 && $0 < right }
+            if restoredWidth == 410 {
+                XCTAssertTrue(logo.isEmpty, "Compact header should omit the decorative dragon")
+            } else {
+                let logoLeft = CGFloat(try XCTUnwrap(logo.first)) / scale + bounds.minX
+                XCTAssertGreaterThan(logoLeft, max(name.frame.maxX, activate.frame.maxX))
+                XCTAssertGreaterThan(CGFloat(logo.count) / scale, 10, "Expected visible dragon artwork")
+            }
+            app.terminate()
+        }
+    }
+    #endif
+
     func testCreateRotateActivateAndDelete() throws {
         continueAfterFailure = false
-        #if os(macOS)
-        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-            .deletingLastPathComponent().deletingLastPathComponent()
-        #if TEST_LEGACY_PREVIEW
-        let product = ".build/apple/legacy-preview/WireGuard.app"
-        #else
-        let product = ".build/apple/preview/WireGuard.app"
-        #endif
-        let app = XCUIApplication(url: root.appendingPathComponent(product))
-        #else
-        let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
-        #endif
+        let app = try application()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         addTeardownBlock { app.terminate() }
@@ -55,14 +193,9 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Preview · Simulated VPN"].firstMatch.exists)
         app.buttons["Deactivate"].pressControl()
         XCTAssertTrue(app.staticTexts["Inactive"].waitForExistence(timeout: 5))
-        let actions = app.descendants(matching: .any).matching(identifier: "tunnel-actions").firstMatch
-        XCTAssertTrue(actions.waitForExistence(timeout: 5))
-        actions.pressControl()
-        #if os(macOS)
-        app.menuItems["Delete"].firstMatch.pressControl()
-        #else
-        app.buttons["Delete"].firstMatch.pressControl()
-        #endif
+        let remove = app.buttons["remove-profile"].firstMatch
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        remove.pressControl()
         let confirmation = app.buttons.matching(identifier: "confirm-remove-profile").firstMatch
         // AppKit may expose the native alert button using its title alone.
         if confirmation.waitForExistence(timeout: 2) {

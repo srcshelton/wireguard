@@ -50,7 +50,7 @@ struct TunnelBrowser: View {
     @State private var selection: TunnelContainer?
     @State private var draft: Draft?
     @State private var message: String?
-    @State private var confirmingDelete = false
+    @State private var removalCandidate: TunnelContainer?
 
     private struct Draft: Identifiable {
         let id = UUID()
@@ -105,12 +105,12 @@ struct TunnelBrowser: View {
         }
         .onChange(of: selection) { menu.selected = $0 }
         .onReceive(menu.actions) { action in
-            guard draft == nil, !confirmingDelete else { return }
+            guard draft == nil, removalCandidate == nil else { return }
             switch action {
             case .new: addTunnel()
             case .edit: if let selection = selection { editTunnel(selection) }
             case .toggle: selection?.toggleConnection(using: manager)
-            case .remove: if selection?.isTunnelAvailableToUser == true { confirmingDelete = true }
+            case .remove: if selection?.isTunnelAvailableToUser == true { removalCandidate = selection }
             }
         }
         #else
@@ -125,10 +125,14 @@ struct TunnelBrowser: View {
         .alert(tr("alertSystemErrorOnModifyTunnelTitle"), isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }
         )) { Button("OK") {} } message: { Text(message ?? "") }
-        .confirmationDialog(tr("tunnelsListDeleteButtonTitle"), isPresented: $confirmingDelete, presenting: selection) { tunnel in
+        .confirmationDialog(tr("tunnelsListDeleteButtonTitle"), isPresented: Binding(
+            get: { removalCandidate != nil }, set: { if !$0 { removalCandidate = nil } }
+        ), presenting: removalCandidate) { tunnel in
             Button(tr("tunnelsListDeleteButtonTitle"), role: .destructive) {
+                guard manager.tunnels.contains(tunnel), tunnel.isTunnelAvailableToUser else { return }
                 manager.remove(tunnel: tunnel) { error in
-                    if let error = error { message = error.alertText.message } else { selection = nil }
+                    if let error = error { message = error.alertText.message }
+                    else if selection === tunnel { selection = nil }
                 }
             }.accessibilityIdentifier("confirm-remove-profile")
         } message: { Text($0.name) }
@@ -191,7 +195,7 @@ struct TunnelBrowser: View {
 
     private func inspector(_ tunnel: TunnelContainer) -> some View {
         TunnelInspector(manager: manager, tunnel: tunnel, edit: { editTunnel(tunnel) },
-                        remove: { confirmingDelete = true }, report: { message = $0.alertText.message })
+                        remove: { removalCandidate = tunnel }, report: { message = $0.alertText.message })
         .id(ObjectIdentifier(tunnel))
     }
 }

@@ -13,6 +13,7 @@ final class TunnelBrowserTests: XCTestCase {
         #endif
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
+        addTeardownBlock { app.terminate() }
         let add = app.buttons["Add a tunnel"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.pressControl()
@@ -39,7 +40,7 @@ final class TunnelBrowserTests: XCTestCase {
         app.buttons["Deactivate"].pressControl()
         XCTAssertTrue(app.staticTexts["Inactive"].waitForExistence(timeout: 5))
         app.buttons["Delete"].pressControl()
-        let confirmation = app.buttons["confirm-remove-profile"]
+        let confirmation = app.buttons.matching(identifier: "confirm-remove-profile").firstMatch
         // AppKit may expose the native alert button using its title alone.
         if confirmation.waitForExistence(timeout: 2) {
             confirmation.pressControl()

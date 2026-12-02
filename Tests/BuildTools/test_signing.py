@@ -1,5 +1,8 @@
 from pathlib import Path
+import platform
+import plistlib
 import subprocess
+import tempfile
 import sys
 import unittest
 from unittest.mock import patch
@@ -12,6 +15,18 @@ class SigningPolicyTests(unittest.TestCase):
     def setUp(self):
         self.config = dict(WG_TEAM_ID="team", WG_APP_ID="app", WG_SIGN_IDENTITY="Apple Development",
                            WG_APP_PROFILE="app", WG_EXTENSION_PROFILE="provider", WG_HELPER_PROFILE="helper")
+
+    @unittest.skipUnless(sys.platform == "darwin", "requires Apple codesign")
+    def test_reads_entitlements_from_a_locally_signed_executable(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp) / "probe"
+            entitlements = Path(tmp) / "probe.entitlements"
+            expected = {"com.apple.security.app-sandbox": True}
+            entitlements.write_bytes(plistlib.dumps(expected))
+            subprocess.run(["xcrun", "clang", "-x", "c", "-", "-o", binary],
+                           input=b"int main(void) { return 0; }", check=True)
+            subprocess.run(["codesign", "--force", "--sign", "-", "--entitlements", entitlements, binary], check=True)
+            self.assertEqual(apple_build.signed_entitlements(binary, platform.machine()), expected)
 
     def test_modes(self):
         cases = [("auto", {}, "local-credentials-unavailable"), ("adhoc", self.config, "local-explicit"),

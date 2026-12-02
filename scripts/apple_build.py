@@ -65,12 +65,17 @@ def executable(bundle):
     return contents, info, binary / info["CFBundleExecutable"]
 
 
-def verify_profile(bundle, expected_id, cfg, release, helper):
+def signed_entitlements(bundle, arch):
+    xml = capture("codesign", "-d", "--arch", arch, "--entitlements", "-", "--xml", bundle)
+    return plistlib.loads(xml)
+
+
+def verify_profile(bundle, expected_id, cfg, release, helper, arch):
     contents, info, _ = executable(bundle)
     if info["CFBundleIdentifier"] != expected_id:
         raise ValueError("unexpected bundle identifier")
     filename = "embedded.provisionprofile" if contents != bundle else "embedded.mobileprovision"
-    signed = plistlib.loads(capture("codesign", "-d", "--entitlements", "-", bundle))
+    signed = signed_entitlements(bundle, arch)
     team = cfg["WG_TEAM_ID"]
     run("codesign", "--verify", "-R", f'anchor apple generic and certificate leaf[subject.OU] = "{team}"', bundle)
     group = ("group." if contents == bundle else team + ".group.") + cfg["WG_APP_ID"]
@@ -225,12 +230,14 @@ def build_locked(profile, mode, release):
                 if b"Signature=adhoc" not in details.splitlines():
                     raise ValueError("local signature identity verification failed")
                 if profile not in PREVIEW_PROFILES:
-                    signed = capture("codesign", "-d", "--entitlements", "-", component)
-                    if plistlib.loads(signed) != plistlib.loads(entitlements.read_bytes()):
-                        raise ValueError("local signature entitlements differ from target settings")
+                    expected = plistlib.loads(entitlements.read_bytes())
+                    for arch in archs:
+                        if signed_entitlements(component, arch) != expected:
+                            raise ValueError(f"local signature entitlements differ from target settings on {arch}")
             if apple:
                 suffix = ".network-extension" if component == ext else ".login-item-helper" if component == helper else ""
-                verify_profile(component, name + suffix, cfg, release, component == helper)
+                for arch in archs:
+                    verify_profile(component, name + suffix, cfg, release, component == helper, arch)
                 if component != bundle and leaf_certificate(component) != leaf_certificate(bundle):
                     raise ValueError("embedded code has a different signing certificate")
         run("codesign", "--verify", "--deep", "--strict", bundle)

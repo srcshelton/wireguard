@@ -1,5 +1,5 @@
 #!/bin/bash
-set -eu
+set -euo pipefail
 cd "$(dirname "$0")/.."
 uname -sm
 go version
@@ -18,14 +18,22 @@ observe() {
 observe csrutil status
 observe csrutil authenticated-root status
 observe spctl --status
+# Report system extensions separately from packet-tunnel app extensions.
 observe systemextensionsctl list
+point=$(/usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' Sources/WireGuardNetworkExtension/Info.plist)
+echo "Application extension point: $point"
+if registered=$(pluginkit -m -A -v -p "$point" 2>/dev/null); then
+    printf '%s\n' "$registered" | awk '/^[[:space:]+!-]*[a-zA-Z0-9_-]+[.]/ {n++} END {printf "Registered packet tunnel app extensions: %d\n", n}'
+else
+    echo "Packet tunnel app extension inventory unavailable"
+fi
 observe profiles status -type enrollment
-security find-identity -v -p codesigning | awk '
+if ! security find-identity -v -p codesigning | awk '
     /"Apple Development:/ { development++ }
     /"Apple Distribution:/ { distribution++ }
     /"Developer ID Application:/ { direct++ }
     /valid identities found/ { print }
-    END { printf "Apple Development: %d, Apple Distribution: %d, Developer ID Application: %d\n", development, distribution, direct }'
+    END { printf "Apple Development: %d, Apple Distribution: %d, Developer ID Application: %d\n", development, distribution, direct }'; then echo "Signing identity inventory unavailable"; fi
 
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT

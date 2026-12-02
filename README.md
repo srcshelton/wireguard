@@ -19,12 +19,9 @@ The preview builds support configuration editing and simulated tunnel activity w
 
 ## WireGuardKit integration
 
-1. Open your Xcode project and add the Swift package with the following URL:
-   
-   ```
-   https://git.zx2c4.com/wireguard-apple
-   ```
-   
+1. In Xcode, use **Add Package Dependencies → Add Local** and select this checkout.
+   For a published fork, select its repository and pin the same revision used for the Go bridge.
+
 2. `WireGuardKit` links against `wireguard-go-bridge` library, but it cannot build it automatically
    due to Swift package manager limitations. So it needs a little help from a developer. 
    Please follow the instructions below to create a build target(s) for `wireguard-go-bridge`.

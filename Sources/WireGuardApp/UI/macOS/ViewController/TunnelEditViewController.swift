@@ -104,7 +104,11 @@ class TunnelEditViewController: NSViewController {
     func populateFields() {
         if let tunnel = tunnel {
             // Editing an existing tunnel
-            let tunnelConfiguration = tunnel.tunnelConfiguration!
+            guard let tunnelConfiguration = tunnel.tunnelConfiguration else {
+                saveButton.isEnabled = false
+                textView.string = tr("configurationUnavailable")
+                return
+            }
             nameRow.value = tunnel.name
             textView.string = tunnelConfiguration.asWgQuickConfig()
             publicKeyRow.value = tunnelConfiguration.interface.privateKey.publicKey.base64Key

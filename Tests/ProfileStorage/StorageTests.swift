@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: MIT
+import Foundation
+import NetworkExtension
+import os.log
+
+// These doubles are linked only into the command-line regression test.
+enum Keychain {
+    static var items = [Data: String]()
+    static var failWrite = false
+    static func makeReference(containing value: String, called name: String) -> Data? {
+        guard !failWrite else { return nil }
+        let ref = Data(UUID().uuidString.utf8)
+        items[ref] = value
+        return ref
+    }
+    static func openReference(called ref: Data) -> String? { items[ref] }
+    static func verifyReference(called ref: Data) -> Bool { items[ref] != nil }
+    static func deleteReference(called ref: Data) { items.removeValue(forKey: ref) }
+}
+func wg_log(_ level: OSLogType, message: String) {}
+func wg_log(_ level: OSLogType, staticMessage: StaticString) {}
+
+private final class TestManager: NETunnelProviderManager, @unchecked Sendable {
+    var writeError: Error?
+    override func saveToPreferences(completionHandler: (@Sendable (Error?) -> Void)? = nil) { completionHandler?(writeError) }
+    override func removeFromPreferences(completionHandler: (@Sendable (Error?) -> Void)? = nil) { completionHandler?(writeError) }
+}
+
+@main
+private enum CheckStorage {
+    static func main() throws {
+        let initial = TunnelConfiguration(name: "test", interface: InterfaceConfiguration(privateKey: PrivateKey()), peers: [])
+        let replacement = TunnelConfiguration(name: "renamed", interface: InterfaceConfiguration(privateKey: PrivateKey()), peers: [])
+        let provider = TestManager()
+        precondition(provider.setTunnelConfiguration(initial))
+        let original = provider.protocolConfiguration!.passwordReference!
+        var readFails = true
+        let manager = TunnelsManager(tunnelProviders: [provider]) { completion in
+            completion(readFails ? nil : [provider], readFails ? NEVPNError(.configurationReadWriteFailed) : nil)
+        }
+        let tunnel = manager.tunnel(at: 0)
+        manager.reload()
+        precondition(manager.numberOfTunnels() == 1 && Keychain.items.count == 1)
+
+        func modify(expectSuccess: Bool) {
+            var called = false
+            manager.modify(tunnel: tunnel, tunnelConfiguration: replacement, onDemandOption: .off) { error in
+                called = true
+                precondition((error == nil) == expectSuccess)
+            }
+            precondition(called)
+        }
+        Keychain.failWrite = true
+        modify(expectSuccess: false)
+        precondition(Keychain.items[original] != nil && tunnel.tunnelConfiguration == initial)
+        Keychain.failWrite = false
+        provider.writeError = NEVPNError(.configurationStale)
+        modify(expectSuccess: false)
+        precondition(tunnel.name == "test" && tunnel.tunnelConfiguration == initial)
+        precondition(provider.protocolConfiguration!.passwordReference == original && Keychain.items.count == 1)
+        manager.remove(tunnel: tunnel) { precondition($0 != nil) }
+        precondition(Keychain.items[original] != nil && manager.numberOfTunnels() == 1)
+
+        provider.writeError = nil
+        readFails = false
+        modify(expectSuccess: true)
+        precondition(tunnel.name == "renamed" && Keychain.items.count == 1 && Keychain.items[original] == nil)
+        manager.reload()
+        precondition(manager.tunnel(at: 0) === tunnel)
+        manager.remove(tunnel: tunnel) { precondition($0 == nil) }
+        precondition(Keychain.items.isEmpty && manager.numberOfTunnels() == 0)
+        print("Profile storage tests passed")
+    }
+}

@@ -18,7 +18,7 @@ class Keychain {
         return String(data: data, encoding: String.Encoding.utf8)
     }
 
-    static func makeReference(containing value: String, called name: String, previouslyReferencedBy oldRef: Data? = nil) -> Data? {
+    static func makeReference(containing value: String, called name: String) -> Data? {
         var ret: OSStatus
         guard var bundleIdentifier = Bundle.main.bundleIdentifier else {
             wg_log(.error, staticMessage: "Unable to determine bundle identifier")
@@ -76,9 +76,6 @@ class Keychain {
             wg_log(.error, message: "Unable to add config to keychain: \(ret)")
             return nil
         }
-        if let oldRef = oldRef {
-            deleteReference(called: oldRef)
-        }
         return ref as? Data
     }
 
@@ -89,26 +86,8 @@ class Keychain {
         }
     }
 
-    static func deleteReferences(except whitelist: Set<Data>) {
-        var result: CFTypeRef?
-        let ret = SecItemCopyMatching([kSecClass: kSecClassGenericPassword,
-                                       kSecAttrService: Bundle.main.bundleIdentifier as Any,
-                                       kSecMatchLimit: kSecMatchLimitAll,
-                                       kSecReturnPersistentRef: true] as CFDictionary,
-                                      &result)
-        if ret != errSecSuccess || result == nil {
-            return
-        }
-        guard let items = result as? [Data] else { return }
-        for item in items {
-            if !whitelist.contains(item) {
-                deleteReference(called: item)
-            }
-        }
-    }
-
     static func verifyReference(called ref: Data) -> Bool {
         return SecItemCopyMatching([kSecValuePersistentRef: ref] as CFDictionary,
-                                   nil) != errSecItemNotFound
+                                   nil) == errSecSuccess
     }
 }

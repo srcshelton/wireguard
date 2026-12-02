@@ -3,9 +3,9 @@
 
 import NetworkExtension
 
-// Creates mock tunnels for the iOS Simulator.
+// Ephemeral profiles for the simulator and local preview.
 
-#if targetEnvironment(simulator)
+#if WG_PREVIEW || targetEnvironment(simulator)
 class MockTunnels {
     static let tunnelNames = [
         "demo",
@@ -24,20 +24,21 @@ class MockTunnels {
     static let allowedIPs = "0.0.0.0/0"
 
     static func createMockTunnels() -> [NETunnelProviderManager] {
-        return tunnelNames.map { tunnelName -> NETunnelProviderManager in
+        return tunnelNames.compactMap { tunnelName -> NETunnelProviderManager? in
+            guard let key = PrivateKey.generate(), let peerKey = PrivateKey.generate() else { return nil }
 
-            var interface = InterfaceConfiguration(privateKey: PrivateKey())
+            var interface = InterfaceConfiguration(privateKey: key)
             interface.addresses = [IPAddressRange(from: String(format: address, Int.random(in: 1 ... 10), Int.random(in: 1 ... 254)))!]
             interface.dns = dnsServers.map { DNSServer(from: $0)! }
 
-            var peer = PeerConfiguration(publicKey: PrivateKey().publicKey)
+            var peer = PeerConfiguration(publicKey: peerKey.publicKey)
             peer.endpoint = Endpoint(from: endpoint)
             peer.allowedIPs = [IPAddressRange(from: allowedIPs)!]
 
             let tunnelConfiguration = TunnelConfiguration(name: tunnelName, interface: interface, peers: [peer])
 
             let tunnelProviderManager = NETunnelProviderManager()
-            tunnelProviderManager.protocolConfiguration = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration)
+            tunnelProviderManager.cacheConfiguration(tunnelConfiguration)
             tunnelProviderManager.localizedDescription = tunnelConfiguration.name
             tunnelProviderManager.isEnabled = true
 

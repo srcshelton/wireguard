@@ -4,6 +4,8 @@
 import NetworkExtension
 
 enum TunnelsManagerError: WireGuardAppError {
+    case configurationUnavailable
+    case configurationBusy
     case tunnelNameEmpty
     case tunnelAlreadyExistsWithThatName
     case systemErrorOnListingTunnels(systemError: Error)
@@ -13,6 +15,10 @@ enum TunnelsManagerError: WireGuardAppError {
 
     var alertText: AlertText {
         switch self {
+        case .configurationUnavailable:
+            return (tr("alertSystemErrorOnModifyTunnelTitle"), tr("configurationUnavailable"))
+        case .configurationBusy:
+            return (tr("alertSystemErrorOnModifyTunnelTitle"), tr("configurationBusy"))
         case .tunnelNameEmpty:
             return (tr("alertTunnelNameEmptyTitle"), tr("alertTunnelNameEmptyMessage"))
         case .tunnelAlreadyExistsWithThatName:

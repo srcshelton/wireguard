@@ -459,3 +459,8 @@
 
 "keyGenerationFailed" = "Could not generate a private key";
 "randomSourceUnavailable" = "The system random source is unavailable. Try again before saving.";
+
+"configurationUnavailable" = "The configuration could not be read or stored securely.";
+"configurationBusy" = "A configuration change is already in progress.";
+
+"previewMode" = "Preview · Simulated VPN";

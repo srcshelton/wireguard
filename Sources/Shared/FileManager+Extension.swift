@@ -16,6 +16,9 @@ extension FileManager {
         return Bundle.main.object(forInfoDictionaryKey: appGroupIdInfoDictionaryKey) as? String
     }
     private static var sharedFolderURL: URL? {
+        #if WG_PREVIEW || targetEnvironment(simulator)
+        return nil
+        #else
         guard let appGroupId = FileManager.appGroupId else {
             os_log("Cannot obtain app group ID from bundle", log: OSLog.default, type: .error)
             return nil
@@ -25,6 +28,7 @@ extension FileManager {
             return nil
         }
         return sharedFolderURL
+        #endif
     }
 
     static var logFileURL: URL? {

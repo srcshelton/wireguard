@@ -2,6 +2,7 @@
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
 import Foundation
+import Combine
 import NetworkExtension
 import os.log
 
@@ -19,22 +20,34 @@ protocol TunnelsManagerActivationDelegate: AnyObject {
     func tunnelActivationSucceeded(tunnel: TunnelContainer) // status changed to connected
 }
 
-class TunnelsManager {
-    private var tunnels: [TunnelContainer]
+class TunnelsManager: ObservableObject {
+    #if WG_PREVIEW || targetEnvironment(simulator)
+    static let isPreview = true
+    #else
+    static let isPreview = false
+    #endif
+
+    typealias ManagerLoader = (@escaping ([NETunnelProviderManager]?, Error?) -> Void) -> Void
+    private let loadManagers: ManagerLoader
+    private var storageRevision = 0
+    private var changePending = false
+    @Published private(set) var tunnels: [TunnelContainer]
     weak var tunnelsListDelegate: TunnelsManagerListDelegate?
     weak var activationDelegate: TunnelsManagerActivationDelegate?
     private var statusObservationToken: NotificationToken?
     private var waiteeObservationToken: NSKeyValueObservation?
     private var configurationsObservationToken: NotificationToken?
 
-    init(tunnelProviders: [NETunnelProviderManager]) {
+    init(tunnelProviders: [NETunnelProviderManager], loadManagers: @escaping ManagerLoader = NETunnelProviderManager.loadAllFromPreferences) {
+        self.loadManagers = loadManagers
         tunnels = tunnelProviders.map { TunnelContainer(tunnel: $0) }.sorted { TunnelsManager.tunnelNameIsLessThan($0.name, $1.name) }
+        guard !Self.isPreview else { return }
         startObservingTunnelStatuses()
         startObservingTunnelConfigurations()
     }
 
     static func create(completionHandler: @escaping (Result<TunnelsManager, TunnelsManagerError>) -> Void) {
-        #if targetEnvironment(simulator)
+        #if WG_PREVIEW || targetEnvironment(simulator)
         completionHandler(.success(TunnelsManager(tunnelProviders: MockTunnels.createMockTunnels())))
         #else
         NETunnelProviderManager.loadAllFromPreferences { managers, error in
@@ -44,51 +57,22 @@ class TunnelsManager {
                 return
             }
 
-            var tunnelManagers = managers ?? []
-            var refs: Set<Data> = []
-            var tunnelNames: Set<String> = []
-            for (index, tunnelManager) in tunnelManagers.enumerated().reversed() {
-                if let tunnelName = tunnelManager.localizedDescription {
-                    tunnelNames.insert(tunnelName)
-                }
-                guard let proto = tunnelManager.protocolConfiguration as? NETunnelProviderProtocol else { continue }
-                if proto.migrateConfigurationIfNeeded(called: tunnelManager.localizedDescription ?? "unknown") {
-                    tunnelManager.saveToPreferences { _ in }
-                }
-                #if os(iOS)
-                let passwordRef = proto.verifyConfigurationReference() ? proto.passwordReference : nil
-                #elseif os(macOS)
-                let passwordRef: Data?
-                if proto.providerConfiguration?["UID"] as? uid_t == getuid() {
-                    passwordRef = proto.verifyConfigurationReference() ? proto.passwordReference : nil
-                } else {
-                    passwordRef = proto.passwordReference // To handle multiple users in macOS, we skip verifying
-                }
-                #else
-                #error("Unimplemented")
-                #endif
-                if let ref = passwordRef {
-                    refs.insert(ref)
-                } else {
-                    wg_log(.info, message: "Removing orphaned tunnel with non-verifying keychain entry: \(tunnelManager.localizedDescription ?? "<unknown>")")
-                    tunnelManager.removeFromPreferences { _ in }
-                    tunnelManagers.remove(at: index)
-                }
+            guard let tunnelManagers = managers else {
+                completionHandler(.failure(.systemErrorOnListingTunnels(systemError: NEVPNError(.configurationReadWriteFailed))))
+                return
             }
-            Keychain.deleteReferences(except: refs)
-            #if os(iOS)
-            RecentTunnelsTracker.cleanupTunnels(except: tunnelNames)
-            #endif
             completionHandler(.success(TunnelsManager(tunnelProviders: tunnelManagers)))
         }
         #endif
     }
 
     func reload() {
-        NETunnelProviderManager.loadAllFromPreferences { [weak self] managers, _ in
-            guard let self = self else { return }
-
-            let loadedTunnelProviders = managers ?? []
+        guard !Self.isPreview, !changePending else { return }
+        storageRevision += 1
+        let revision = storageRevision
+        loadManagers { [weak self] managers, error in
+            guard let self = self, error == nil, let loadedTunnelProviders = managers else { return }
+            guard revision == self.storageRevision, !self.changePending else { return }
 
             for (index, currentTunnel) in self.tunnels.enumerated().reversed() {
                 if !loadedTunnelProviders.contains(where: { $0.isEquivalentTo(currentTunnel) }) {
@@ -99,15 +83,11 @@ class TunnelsManager {
             }
             for loadedTunnelProvider in loadedTunnelProviders {
                 if let matchingTunnel = self.tunnels.first(where: { loadedTunnelProvider.isEquivalentTo($0) }) {
+                    self.objectWillChange.send()
                     matchingTunnel.tunnelProvider = loadedTunnelProvider
                     matchingTunnel.refreshStatus()
                 } else {
                     // Tunnel was added outside the app
-                    if let proto = loadedTunnelProvider.protocolConfiguration as? NETunnelProviderProtocol {
-                        if proto.migrateConfigurationIfNeeded(called: loadedTunnelProvider.localizedDescription ?? "unknown") {
-                            loadedTunnelProvider.saveToPreferences { _ in }
-                        }
-                    }
                     let tunnel = TunnelContainer(tunnel: loadedTunnelProvider)
                     self.tunnels.append(tunnel)
                     self.tunnels.sort { TunnelsManager.tunnelNameIsLessThan($0.name, $1.name) }
@@ -129,15 +109,22 @@ class TunnelsManager {
             return
         }
 
+        guard !changePending else { completionHandler(.failure(.configurationBusy)); return }
         let tunnelProviderManager = NETunnelProviderManager()
-        tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration)
+        guard tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration) else {
+            completionHandler(.failure(.configurationUnavailable))
+            return
+        }
         tunnelProviderManager.isEnabled = true
 
         onDemandOption.apply(on: tunnelProviderManager)
 
+        changePending = true
+        storageRevision += 1
         let activeTunnel = tunnels.first { $0.status == .active || $0.status == .activating }
 
-        tunnelProviderManager.saveToPreferences { [weak self] error in
+        tunnelProviderManager.saveProfile { [weak self] error in
+            self?.endChange()
             if let error = error {
                 wg_log(.error, message: "Add: Saving configuration failed: \(error)")
                 (tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol)?.destroyConfigurationReference()
@@ -231,6 +218,10 @@ class TunnelsManager {
             tunnel.onDeactivated = nil
         }
 
+        guard tunnelProviderManager.tunnelConfiguration != nil else {
+            completionHandler(.configurationUnavailable)
+            return
+        }
         let oldName = tunnelProviderManager.localizedDescription ?? ""
         let isNameChanged = tunnelName != oldName
         if isNameChanged {
@@ -238,13 +229,22 @@ class TunnelsManager {
                 completionHandler(TunnelsManagerError.tunnelAlreadyExistsWithThatName)
                 return
             }
-            tunnel.name = tunnelName
         }
 
-        var isTunnelConfigurationChanged = false
-        if tunnelProviderManager.tunnelConfiguration != tunnelConfiguration {
-            tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration)
-            isTunnelConfigurationChanged = true
+        guard beginChange(tunnel) else {
+            completionHandler(.configurationBusy)
+            return
+        }
+        let oldProtocol = tunnelProviderManager.protocolConfiguration
+        let oldConfig = tunnelProviderManager.tunnelConfiguration
+        let oldRules = tunnelProviderManager.onDemandRules
+        let wasEnabled = tunnelProviderManager.isEnabled
+        let wasOnDemandEnabled = tunnelProviderManager.isOnDemandEnabled
+        let isTunnelConfigurationChanged = oldConfig != tunnelConfiguration
+        if isTunnelConfigurationChanged && !tunnelProviderManager.setTunnelConfiguration(tunnelConfiguration) {
+            endChange()
+            completionHandler(.configurationUnavailable)
+            return
         }
         tunnelProviderManager.isEnabled = true
 
@@ -254,15 +254,29 @@ class TunnelsManager {
             tunnelProviderManager.isOnDemandEnabled = true
         }
 
-        tunnelProviderManager.saveToPreferences { [weak self] error in
+        tunnelProviderManager.saveProfile { [weak self] error in
             if let error = error {
-                // TODO: the passwordReference for the old one has already been removed at this point and we can't easily roll back!
+                if isTunnelConfigurationChanged {
+                    (tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol)?.destroyConfigurationReference()
+                }
+                tunnelProviderManager.protocolConfiguration = oldProtocol
+                tunnelProviderManager.localizedDescription = oldName
+                tunnelProviderManager.cacheConfiguration(oldConfig)
+                tunnelProviderManager.onDemandRules = oldRules
+                tunnelProviderManager.isOnDemandEnabled = wasOnDemandEnabled
+                tunnelProviderManager.isEnabled = wasEnabled
+                self?.endChange()
                 wg_log(.error, message: "Modify: Saving configuration failed: \(error)")
                 completionHandler(TunnelsManagerError.systemErrorOnModifyTunnel(systemError: error))
                 return
             }
-            guard let self = self else { return }
+            guard let self = self else { completionHandler(nil); return }
+            self.endChange()
+            if isTunnelConfigurationChanged {
+                self.retireReference(oldProtocol?.passwordReference, replacedOn: tunnel)
+            }
             if isNameChanged {
+                tunnel.name = tunnelName
                 let oldIndex = self.tunnels.firstIndex(of: tunnel)!
                 self.tunnels.sort { TunnelsManager.tunnelNameIsLessThan($0.name, $1.name) }
                 let newIndex = self.tunnels.firstIndex(of: tunnel)!
@@ -271,20 +285,23 @@ class TunnelsManager {
                 RecentTunnelsTracker.handleTunnelRenamed(oldName: oldName, newName: tunnelName)
                 #endif
             }
+            tunnel.hasOnDemandRules = !(tunnelProviderManager.onDemandRules ?? []).isEmpty
+            tunnel.isActivateOnDemandEnabled = tunnelProviderManager.isOnDemandEnabled && tunnelProviderManager.isEnabled
+            self.objectWillChange.send()
             self.tunnelsListDelegate?.tunnelModified(at: self.tunnels.firstIndex(of: tunnel)!)
 
             if isTunnelConfigurationChanged {
                 if tunnel.status == .active || tunnel.status == .activating || tunnel.status == .reasserting {
                     // Turn off the tunnel, and then turn it back on, so the changes are made effective
                     tunnel.status = .restarting
-                    (tunnel.tunnelProvider.connection as? NETunnelProviderSession)?.stopTunnel()
+                    if Self.isPreview { tunnel.status = .active } else { tunnel.startDeactivation() }
                 }
             }
 
             if isActivatingOnDemand {
                 // Reload tunnel after saving.
                 // Without this, the tunnel stopes getting updates on the tunnel status from iOS.
-                tunnelProviderManager.loadFromPreferences { error in
+                tunnelProviderManager.loadProfile { error in
                     tunnel.isActivateOnDemandEnabled = tunnelProviderManager.isOnDemandEnabled
                     if let error = error {
                         wg_log(.error, message: "Modify: Re-loading after saving configuration failed: \(error)")
@@ -301,21 +318,24 @@ class TunnelsManager {
 
     func remove(tunnel: TunnelContainer, completionHandler: @escaping (TunnelsManagerError?) -> Void) {
         let tunnelProviderManager = tunnel.tunnelProvider
-        #if os(macOS)
-        if tunnel.isTunnelAvailableToUser {
-            (tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol)?.destroyConfigurationReference()
+        guard beginChange(tunnel) else {
+            completionHandler(.configurationBusy)
+            return
         }
-        #elseif os(iOS)
-        (tunnelProviderManager.protocolConfiguration as? NETunnelProviderProtocol)?.destroyConfigurationReference()
-        #else
-        #error("Unimplemented")
-        #endif
-        tunnelProviderManager.removeFromPreferences { [weak self] error in
+        let reference = tunnelProviderManager.protocolConfiguration?.passwordReference
+        tunnelProviderManager.removeProfile { [weak self] error in
+            self?.endChange()
             if let error = error {
-                wg_log(.error, message: "Remove: Saving configuration failed: \(error)")
-                completionHandler(TunnelsManagerError.systemErrorOnRemoveTunnel(systemError: error))
+                completionHandler(.systemErrorOnRemoveTunnel(systemError: error))
                 return
             }
+            #if os(macOS)
+            if tunnel.isTunnelAvailableToUser {
+                self?.retireReference(reference, replacedOn: tunnel)
+            }
+            #else
+            self?.retireReference(reference, replacedOn: tunnel)
+            #endif
             if let self = self, let index = self.tunnels.firstIndex(of: tunnel) {
                 self.tunnels.remove(at: index)
                 self.tunnelsListDelegate?.tunnelRemoved(at: index, tunnel: tunnel)
@@ -326,6 +346,26 @@ class TunnelsManager {
             RecentTunnelsTracker.handleTunnelRemoved(tunnelName: tunnel.name)
             #endif
         }
+    }
+
+    private func beginChange(_ tunnel: TunnelContainer) -> Bool {
+        guard !changePending, tunnels.contains(tunnel) else { return false }
+        changePending = true
+        storageRevision += 1
+        return true
+    }
+
+    private func endChange() {
+        changePending = false
+        DispatchQueue.main.async { [weak self] in self?.reload() }
+    }
+
+    private func retireReference(_ reference: Data?, replacedOn tunnel: TunnelContainer) {
+        guard let reference = reference else { return }
+        guard !tunnels.contains(where: {
+            $0 !== tunnel && $0.tunnelProvider.protocolConfiguration?.passwordReference == reference
+        }) else { return }
+        Keychain.deleteReference(called: reference)
     }
 
     func removeMultiple(tunnels: [TunnelContainer], completionHandler: @escaping (TunnelsManagerError?) -> Void) {
@@ -369,19 +409,26 @@ class TunnelsManager {
             completionHandler(nil)
             return
         }
-        let isActivatingOnDemand = !tunnelProviderManager.isOnDemandEnabled && isOnDemandEnabled
+        guard beginChange(tunnel) else { completionHandler(.configurationBusy); return }
+        let previousOnDemand = tunnelProviderManager.isOnDemandEnabled
+        let previousEnabled = tunnelProviderManager.isEnabled
+        let isActivatingOnDemand = !previousOnDemand && isOnDemandEnabled
         tunnelProviderManager.isOnDemandEnabled = isOnDemandEnabled
         tunnelProviderManager.isEnabled = true
-        tunnelProviderManager.saveToPreferences { error in
+        tunnelProviderManager.saveProfile { error in
+            self.endChange()
             if let error = error {
+                tunnelProviderManager.isOnDemandEnabled = previousOnDemand
+                tunnelProviderManager.isEnabled = previousEnabled
                 wg_log(.error, message: "Modify On-Demand: Saving configuration failed: \(error)")
                 completionHandler(TunnelsManagerError.systemErrorOnModifyTunnel(systemError: error))
                 return
             }
+            tunnel.isActivateOnDemandEnabled = isOnDemandEnabled
             if isActivatingOnDemand {
                 // If we're enabling on-demand, we want to make sure the tunnel is enabled.
                 // If not enabled, the OS will not turn the tunnel on/off based on our rules.
-                tunnelProviderManager.loadFromPreferences { error in
+                tunnelProviderManager.loadProfile { error in
                     // isActivateOnDemandEnabled will get changed in reload(), but no harm in setting it here too
                     tunnel.isActivateOnDemandEnabled = tunnelProviderManager.isOnDemandEnabled
                     if let error = error {
@@ -429,7 +476,12 @@ class TunnelsManager {
     }
 
     func startActivation(of tunnel: TunnelContainer) {
-        guard tunnels.contains(tunnel) else { return } // Ensure it's not deleted
+        guard tunnels.contains(tunnel) else { return }
+        if Self.isPreview {
+            for other in tunnels where other !== tunnel { other.status = .inactive }
+            tunnel.status = .active
+            return
+        }
         guard tunnel.status == .inactive else {
             activationDelegate?.tunnelActivationAttemptFailed(tunnel: tunnel, error: .tunnelIsNotInactive)
             return
@@ -459,7 +511,7 @@ class TunnelsManager {
             return
         }
 
-        #if targetEnvironment(simulator)
+        #if WG_PREVIEW || targetEnvironment(simulator)
         tunnel.status = .active
         #else
         tunnel.startActivation(activationDelegate: activationDelegate)
@@ -473,8 +525,11 @@ class TunnelsManager {
     func startDeactivation(of tunnel: TunnelContainer) {
         tunnel.isAttemptingActivation = false
         guard tunnel.status != .inactive && tunnel.status != .deactivating else { return }
-        #if targetEnvironment(simulator)
+        #if WG_PREVIEW || targetEnvironment(simulator)
         tunnel.status = .inactive
+        let action = tunnel.onDeactivated
+        tunnel.onDeactivated = nil
+        action?()
         #else
         tunnel.startDeactivation()
         #endif
@@ -534,6 +589,7 @@ class TunnelsManager {
     }
 
     func startObservingTunnelConfigurations() {
+        guard !Self.isPreview else { return }
         configurationsObservationToken = NotificationCenter.default.observe(name: .NEVPNConfigurationChange, object: nil, queue: OperationQueue.main) { [weak self] _ in
             DispatchQueue.main.async { [weak self] in
                 // We schedule reload() in a subsequent runloop to ensure that the completion handler of loadAllFromPreferences
@@ -613,13 +669,16 @@ class TunnelContainer: NSObject {
 
     #if os(macOS)
     var isTunnelAvailableToUser: Bool {
-        return (tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol)?.providerConfiguration?["UID"] as? uid_t == getuid()
+        if TunnelsManager.isPreview { return true }
+        guard let proto = tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol else { return false }
+        if let uid = proto.providerConfiguration?["UID"] as? uid_t { return uid == getuid() }
+        return proto.verifyConfigurationReference() || proto.providerConfiguration?["WgQuickConfig"] is String
     }
     #endif
 
     init(tunnel: NETunnelProviderManager) {
         name = tunnel.localizedDescription ?? "Unnamed"
-        let status = TunnelStatus(from: tunnel.connection.status)
+        let status = TunnelsManager.isPreview ? TunnelStatus.inactive : TunnelStatus(from: tunnel.connection.status)
         self.status = status
         isActivateOnDemandEnabled = tunnel.isOnDemandEnabled && tunnel.isEnabled
         hasOnDemandRules = !(tunnel.onDemandRules ?? []).isEmpty
@@ -628,7 +687,7 @@ class TunnelContainer: NSObject {
     }
 
     func getRuntimeTunnelConfiguration(completionHandler: @escaping ((TunnelConfiguration?) -> Void)) {
-        guard status != .inactive, let session = tunnelProvider.connection as? NETunnelProviderSession else {
+        guard !TunnelsManager.isPreview, status != .inactive, let session = tunnelProvider.connection as? NETunnelProviderSession else {
             completionHandler(tunnelConfiguration)
             return
         }
@@ -645,6 +704,7 @@ class TunnelContainer: NSObject {
     }
 
     func refreshStatus() {
+        guard !TunnelsManager.isPreview else { return }
         if (status == .restarting) || (status == .waiting && tunnelProvider.connection.status == .disconnected) {
             return
         }
@@ -667,7 +727,7 @@ class TunnelContainer: NSObject {
             // then call this function again.
             wg_log(.debug, staticMessage: "startActivation: Tunnel is disabled. Re-enabling and saving")
             tunnelProvider.isEnabled = true
-            tunnelProvider.saveToPreferences { [weak self] error in
+            tunnelProvider.saveProfile { [weak self] error in
                 guard let self = self else { return }
                 if error != nil {
                     wg_log(.error, message: "Error saving tunnel after re-enabling: \(error!)")
@@ -686,7 +746,8 @@ class TunnelContainer: NSObject {
             isAttemptingActivation = true
             let activationAttemptId = UUID().uuidString
             self.activationAttemptId = activationAttemptId
-            try (tunnelProvider.connection as? NETunnelProviderSession)?.startTunnel(options: ["activationAttemptId": activationAttemptId])
+            guard let session = tunnelProvider.connection as? NETunnelProviderSession else { throw NEVPNError(.configurationInvalid) }
+            try session.startTunnel(options: ["activationAttemptId": activationAttemptId])
             wg_log(.debug, staticMessage: "startActivation: Success")
             activationDelegate?.tunnelActivationAttemptSucceeded(tunnel: self)
         } catch let error {
@@ -704,7 +765,7 @@ class TunnelContainer: NSObject {
                 return
             }
             wg_log(.debug, staticMessage: "startActivation: Will reload tunnel and then try to start it.")
-            tunnelProvider.loadFromPreferences { [weak self] error in
+            tunnelProvider.loadProfile { [weak self] error in
                 guard let self = self else { return }
                 if error != nil {
                     wg_log(.error, message: "startActivation: Error reloading tunnel: \(error!)")
@@ -725,6 +786,21 @@ class TunnelContainer: NSObject {
 }
 
 extension NETunnelProviderManager {
+    fileprivate func saveProfile(_ completion: @escaping (Error?) -> Void) {
+        if TunnelsManager.isPreview { completion(nil); return }
+        saveToPreferences(completionHandler: completion)
+    }
+
+    fileprivate func loadProfile(_ completion: @escaping (Error?) -> Void) {
+        if TunnelsManager.isPreview { completion(nil); return }
+        loadFromPreferences(completionHandler: completion)
+    }
+
+    fileprivate func removeProfile(_ completion: @escaping (Error?) -> Void) {
+        if TunnelsManager.isPreview { completion(nil); return }
+        removeFromPreferences(completionHandler: completion)
+    }
+
     private static var cachedConfigKey: UInt8 = 0
 
     var tunnelConfiguration: TunnelConfiguration? {
@@ -738,13 +814,25 @@ extension NETunnelProviderManager {
         return config
     }
 
-    func setTunnelConfiguration(_ tunnelConfiguration: TunnelConfiguration) {
-        protocolConfiguration = NETunnelProviderProtocol(tunnelConfiguration: tunnelConfiguration, previouslyFrom: protocolConfiguration)
+    func setTunnelConfiguration(_ tunnelConfiguration: TunnelConfiguration) -> Bool {
+        if !TunnelsManager.isPreview {
+            guard let proto = NETunnelProviderProtocol.updated(configuration: tunnelConfiguration, existing: protocolConfiguration) else { return false }
+            protocolConfiguration = proto
+        }
         localizedDescription = tunnelConfiguration.name
+        cacheConfiguration(tunnelConfiguration)
+        return true
+    }
+
+    func cacheConfiguration(_ tunnelConfiguration: TunnelConfiguration?) {
         objc_setAssociatedObject(self, &NETunnelProviderManager.cachedConfigKey, tunnelConfiguration, objc_AssociationPolicy.OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
 
     func isEquivalentTo(_ tunnel: TunnelContainer) -> Bool {
-        return localizedDescription == tunnel.name && tunnelConfiguration == tunnel.tunnelConfiguration
+        guard localizedDescription == tunnel.name else { return false }
+        if let ref = protocolConfiguration?.passwordReference {
+            return ref == tunnel.tunnelProvider.protocolConfiguration?.passwordReference
+        }
+        return protocolConfiguration == tunnel.tunnelProvider.protocolConfiguration
     }
 }

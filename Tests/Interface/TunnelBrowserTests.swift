@@ -180,14 +180,20 @@ final class TunnelBrowserTests: XCTestCase {
         #endif
         XCTAssertEqual(name.value as? String, "Qualification")
         app.buttons["Save"].pressControl()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 10), "Saving should dismiss the editor")
         #if os(iOS)
         XCUIDevice.shared.orientation = .portrait
         #endif
         let activate = app.buttons["Activate"]
-        if !activate.waitForExistence(timeout: 3) {
+        let savedProfile = app.staticTexts.matching(NSPredicate(
+            format: "identifier == %@ AND (label == %@ OR value == %@)",
+            "tunnel-hero-name", "Qualification", "Qualification"
+        )).firstMatch
+        if !savedProfile.waitForExistence(timeout: 3) {
             app.descendants(matching: .any).matching(identifier: "profile-Qualification").firstMatch.pressControl()
         }
-        XCTAssertTrue(activate.waitForExistence(timeout: 5))
+        XCTAssertTrue(savedProfile.waitForExistence(timeout: 5))
+        XCTAssertTrue(activate.wait(for: \.isHittable, toEqual: true, timeout: 5))
         activate.pressControl()
         XCTAssertTrue(app.staticTexts["Active"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Preview · Simulated VPN"].firstMatch.exists)

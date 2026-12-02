@@ -177,6 +177,9 @@ def build_locked(profile, mode, release):
             ("MACOSX" if mac else "IPHONEOS") + "_DEPLOYMENT_TARGET=" + deployment,
             "APP_ID_MACOS=" + name, "APP_ID_IOS=" + name, "GO_BINARY=" + go,
             "WG_PROFILE=" + compiler_profile]
+    if mac:
+        args.extend(["WG_SOURCE_REVISION=" + record["revision"],
+                     "WG_SOURCE_MODIFIED=" + ("YES" if record["dirty"] else "NO")])
     if profile in PREVIEW_PROFILES:
         args.append("SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) WG_PREVIEW")
     if apple:
@@ -199,7 +202,10 @@ def build_locked(profile, mode, release):
             bundle = stage / "WireGuard.app"
             run("ditto", source, bundle)
             product = bundle
-        contents, _, _ = executable(bundle)
+        contents, info, _ = executable(bundle)
+        if mac and (info.get("WGSourceRevision") != record["revision"] or
+                    info.get("WGSourceModified") != ("YES" if record["dirty"] else "NO")):
+            raise ValueError("bundle source revision differs from the build receipt")
         ext = contents / "PlugIns/WireGuardNetworkExtension.appex"
         helper = contents / "Library/LoginItems/WireGuardLoginItemHelper.app"
         nested = [ext] + ([helper] if mac else [])

@@ -21,6 +21,10 @@ struct MacAbout: View {
                 metadata("macAboutVersion", info("CFBundleShortVersionString"), id: "about-version")
                 Divider()
                 metadata("macAboutBuild", info("CFBundleVersion"), id: "about-build")
+                if let revision = sourceRevision {
+                    Divider()
+                    metadata("macAboutRevision", revision, id: "about-source-revision")
+                }
                 Divider()
                 metadata("macAboutEngine", WIREGUARD_GO_VERSION, id: "about-engine")
             }
@@ -44,6 +48,14 @@ struct MacAbout: View {
         .padding(.horizontal, 30).padding(.vertical, 20)
         .frame(width: 440)
         .sheet(isPresented: $showingLicence) { licenceSheet }
+    }
+
+    private var sourceRevision: String? {
+        guard let revision = bundle.infoDictionary?["WGSourceRevision"] as? String,
+              revision.count >= 12, revision.allSatisfy(\.isHexDigit) else { return nil }
+        let abbreviated = String(revision.prefix(12))
+        return bundle.infoDictionary?["WGSourceModified"] as? String == "YES"
+            ? tr(format: "macAboutModifiedRevision", abbreviated) : abbreviated
     }
 
     private func info(_ key: String) -> String {

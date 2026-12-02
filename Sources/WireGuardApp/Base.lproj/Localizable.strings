@@ -539,3 +539,5 @@
 "macAboutLicence" = "MIT licence";
 "macAboutLicenceUnavailable" = "The bundled licence could not be opened.";
 "macAboutDone" = "Done";
+"macAboutRevision" = "Source revision";
+"macAboutModifiedRevision" = "%@ · modified";

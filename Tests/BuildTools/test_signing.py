@@ -70,17 +70,23 @@ class BuildFailureTests(unittest.TestCase):
         import plistlib
         import tempfile
 
+        revision = "a" * 40
         for fail_arg in ("--sign", "--verify"):
             def mock_run(*args):
+                if args[0] == "xcodebuild":
+                    self.assertIn("WG_SOURCE_REVISION=" + revision, args)
+                    self.assertIn("WG_SOURCE_MODIFIED=NO", args)
                 if args[0] == "ditto":
                     contents = Path(args[2]) / "Contents"
                     (contents / "PlugIns/WireGuardNetworkExtension.appex").mkdir(parents=True)
                     (contents / "Library/LoginItems/WireGuardLoginItemHelper.app").mkdir(parents=True)
-                    (contents / "Info.plist").write_bytes(plistlib.dumps({"CFBundleExecutable": "WireGuard"}))
+                    (contents / "Info.plist").write_bytes(plistlib.dumps({
+                        "CFBundleExecutable": "WireGuard", "WGSourceRevision": revision, "WGSourceModified": "NO"}))
                 if args[0] == "codesign" and fail_arg in args:
                     raise subprocess.CalledProcessError(1, ["codesign", fail_arg])
 
-            values = {("xcodebuild", "-version"): apple_build.XCODE, ("git", "status", "--porcelain"): ""}
+            values = {("xcodebuild", "-version"): apple_build.XCODE, ("git", "status", "--porcelain"): "",
+                      ("git", "rev-parse", "HEAD"): revision}
             def mock_read(*args):
                 return "go1.27.4" if args[-1] == "GOVERSION" else values.get(args, "test")
 

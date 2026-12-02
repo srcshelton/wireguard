@@ -14,7 +14,6 @@ struct MacAbout: View {
                     .resizable().scaledToFit().frame(width: 94, height: 94)
                     .accessibilityHidden(true)
                 Text("WireGuard").font(.system(size: 28, weight: .bold))
-                Text(tr("macAboutFork")).font(.subheadline).foregroundStyle(.secondary)
             }
 
             VStack(spacing: 9) {
@@ -32,9 +31,12 @@ struct MacAbout: View {
             .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
 
             VStack(spacing: 5) {
-                Text(tr("macAboutUpstream")).font(.subheadline.weight(.semibold))
-                Text(verbatim: licence?.components(separatedBy: .newlines).first ?? info("NSHumanReadableCopyright"))
-                Text(tr("macAboutTrademarks")).foregroundStyle(.secondary)
+                ForEach(info("NSHumanReadableCopyright").components(separatedBy: .newlines), id: \.self) { notice in
+                    Text(verbatim: notice)
+                }
+                Text(tr(format: "macAboutTrademarks", "Jason\u{00A0}A.\u{00A0}Donenfeld"))
+                    .foregroundStyle(.secondary).padding(.top, 3)
+                    .accessibilityIdentifier("about-trademarks")
             }
             .font(.caption).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .textSelection(.enabled)

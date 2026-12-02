@@ -49,8 +49,11 @@ final class WindowLifecycleTests: XCTestCase {
             let field = about.staticTexts[id].firstMatch
             XCTAssertEqual(field.value as? String, expected, "Incorrect About field " + id)
         }
-        XCTAssertTrue(about.staticTexts["Independent development fork · 2026 modernisation"].exists)
-        XCTAssertTrue(about.staticTexts[copyright].exists)
+        let notices = copyright.components(separatedBy: .newlines)
+        XCTAssertTrue(notices.contains("Portions copyright © 2026 Stuart Shelton."))
+        for notice in notices { XCTAssertTrue(about.staticTexts[notice].exists) }
+        let trademarks = try XCTUnwrap(about.staticTexts["about-trademarks"].value as? String)
+        XCTAssertTrue(trademarks.contains("Jason\u{00A0}A.\u{00A0}Donenfeld"))
         XCTAssertTrue(about.descendants(matching: .any).matching(identifier: "WireGuard project").firstMatch.exists)
         let panel = XCTAttachment(screenshot: about.screenshot())
         panel.name = "WireGuard About"

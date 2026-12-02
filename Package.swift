@@ -27,7 +27,8 @@ let package = Package(
             name: "WireGuardKitGo",
             dependencies: [],
             exclude: [
-                "goruntime-boottime-over-monotonic.diff",
+                "bridge_test.go",
+                "utun_darwin_test.go",
                 "go.mod",
                 "go.sum",
                 "api-apple.go",

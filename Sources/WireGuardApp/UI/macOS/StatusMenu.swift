@@ -35,6 +35,7 @@ class StatusMenu: NSMenu {
 
         super.init(title: tr("macMenuTitle"))
 
+        if TunnelsManager.isPreview { addItem(withTitle: tr("previewMode"), action: nil, keyEquivalent: "") }
         addStatusMenuItems()
         addItem(NSMenuItem.separator())
 

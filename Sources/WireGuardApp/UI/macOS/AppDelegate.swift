@@ -2,9 +2,10 @@
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
 import Cocoa
+import SwiftUI
 import ServiceManagement
 
-@NSApplicationMain
+@main
 class AppDelegate: NSObject, NSApplicationDelegate {
 
     var tunnelsManager: TunnelsManager?
@@ -12,6 +13,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var statusItemController: StatusItemController?
 
     var manageTunnelsRootVC: ManageTunnelsRootViewController?
+    private var toolsWindow: NSWindow?
     var manageTunnelsWindowObject: NSWindow?
     var onAppDeactivation: (() -> Void)?
 
@@ -207,19 +209,40 @@ extension AppDelegate {
 }
 
 extension AppDelegate: StatusMenuWindowDelegate {
+    private func showTunnelTools(manager: TunnelsManager) {
+        if toolsWindow == nil {
+            let controller = ManageTunnelsRootViewController(tunnelsManager: manager)
+            let window = NSWindow(contentViewController: controller)
+            window.title = tr(TunnelsManager.isPreview ? "previewMode" : "macWindowTitleManageTunnels")
+            window.setContentSize(NSSize(width: 800, height: 480))
+            window.isReleasedWhenClosed = false
+            manageTunnelsRootVC = controller
+            tunnelsTracker?.manageTunnelsRootVC = controller
+            toolsWindow = window
+        }
+        toolsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showManageTunnelsWindow(completion: nil)
+        return true
+    }
+
     func showManageTunnelsWindow(completion: ((NSWindow?) -> Void)?) {
         guard let tunnelsManager = tunnelsManager else {
             completion?(nil)
             return
         }
         if manageTunnelsWindowObject == nil {
-            manageTunnelsRootVC = ManageTunnelsRootViewController(tunnelsManager: tunnelsManager)
-            let window = NSWindow(contentViewController: manageTunnelsRootVC!)
-            window.title = tr("macWindowTitleManageTunnels")
+            let browser = TunnelBrowser(manager: tunnelsManager) { [weak self] in
+                self?.showTunnelTools(manager: tunnelsManager)
+            }
+            let window = NSWindow(contentViewController: NSHostingController(rootView: browser))
+            window.title = tr(TunnelsManager.isPreview ? "previewMode" : "macWindowTitleManageTunnels")
             window.setContentSize(NSSize(width: 800, height: 480))
             window.setFrameAutosaveName(NSWindow.FrameAutosaveName("ManageTunnelsWindow")) // Auto-save window position and size
             manageTunnelsWindowObject = window
-            tunnelsTracker?.manageTunnelsRootVC = manageTunnelsRootVC
+            window.isReleasedWhenClosed = false
         }
         setDockIconAndMainMenuVisibility(isVisible: true) { [weak manageTunnelsWindowObject] in
             manageTunnelsWindowObject?.makeKeyAndOrderFront(self)
@@ -230,6 +253,7 @@ extension AppDelegate: StatusMenuWindowDelegate {
 
 @discardableResult
 func registerLoginItem(shouldLaunchAtLogin: Bool) -> Bool {
+    guard !TunnelsManager.isPreview else { return false }
     let appId = Bundle.main.bundleIdentifier!
     let helperBundleId = "\(appId).login-item-helper"
     return SMLoginItemSetEnabled(helperBundleId as CFString, shouldLaunchAtLogin)

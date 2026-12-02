@@ -1,0 +1,65 @@
+// SPDX-License-Identifier: MIT
+import XCTest
+
+final class TunnelBrowserTests: XCTestCase {
+    func testCreateRotateActivateAndDelete() throws {
+        continueAfterFailure = false
+        #if os(macOS)
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let app = XCUIApplication(url: root.appendingPathComponent(".build/apple/preview/WireGuard.app"))
+        #else
+        let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
+        #endif
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        let add = app.buttons["Add a tunnel"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 10))
+        add.pressControl()
+        let name = app.textFields["configuration-name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.pressControl()
+        name.typeText("Qualification")
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .landscapeLeft
+        #endif
+        XCTAssertEqual(name.value as? String, "Qualification")
+        app.buttons["Save"].pressControl()
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .portrait
+        #endif
+        let activate = app.buttons["Activate"]
+        if !activate.waitForExistence(timeout: 3) {
+            app.descendants(matching: .any).matching(identifier: "Qualification").firstMatch.pressControl()
+        }
+        XCTAssertTrue(activate.waitForExistence(timeout: 5))
+        activate.pressControl()
+        XCTAssertTrue(app.staticTexts["Active"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Preview · Simulated VPN"].firstMatch.exists)
+        app.buttons["Deactivate"].pressControl()
+        XCTAssertTrue(app.staticTexts["Inactive"].waitForExistence(timeout: 5))
+        app.buttons["Delete"].pressControl()
+        let confirmation = app.buttons["confirm-remove-profile"]
+        // AppKit may expose the native alert button using its title alone.
+        if confirmation.waitForExistence(timeout: 2) {
+            confirmation.pressControl()
+        } else {
+            let nativeButton = app.sheets.buttons["Delete"].firstMatch
+            XCTAssertTrue(nativeButton.waitForExistence(timeout: 5))
+            nativeButton.pressControl()
+        }
+        let removed = app.descendants(matching: .any).matching(identifier: "profile-Qualification").firstMatch
+        XCTAssertTrue(removed.waitForNonExistence(timeout: 5))
+    }
+}
+
+
+private extension XCUIElement {
+    func pressControl() {
+        #if os(macOS)
+        click()
+        #else
+        tap()
+        #endif
+    }
+}

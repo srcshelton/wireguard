@@ -5,6 +5,10 @@ import UIKit
 
 class MainViewController: UISplitViewController {
 
+    weak var browserPresenter: UIViewController?
+    private var errorPresenter: UIViewController {
+        viewIfLoaded?.window == nil ? browserPresenter ?? self : self
+    }
     var tunnelsManager: TunnelsManager?
     var onTunnelsManagerReady: ((TunnelsManager) -> Void)?
     var tunnelsListVC: TunnelsListTableViewController?
@@ -44,7 +48,7 @@ class MainViewController: UISplitViewController {
 
             switch result {
             case .failure(let error):
-                ErrorPresenter.showErrorAlert(error: error, from: self)
+                ErrorPresenter.showErrorAlert(error: error, from: self.errorPresenter)
             case .success(let tunnelsManager):
                 self.tunnelsManager = tunnelsManager
                 self.tunnelsListVC?.setTunnelsManager(tunnelsManager: tunnelsManager)
@@ -65,7 +69,7 @@ class MainViewController: UISplitViewController {
 
 extension MainViewController: TunnelsManagerActivationDelegate {
     func tunnelActivationAttemptFailed(tunnel: TunnelContainer, error: TunnelsManagerActivationAttemptError) {
-        ErrorPresenter.showErrorAlert(error: error, from: self)
+        ErrorPresenter.showErrorAlert(error: error, from: self.errorPresenter)
     }
 
     func tunnelActivationAttemptSucceeded(tunnel: TunnelContainer) {
@@ -73,7 +77,7 @@ extension MainViewController: TunnelsManagerActivationDelegate {
     }
 
     func tunnelActivationFailed(tunnel: TunnelContainer, error: TunnelsManagerActivationError) {
-        ErrorPresenter.showErrorAlert(error: error, from: self)
+        ErrorPresenter.showErrorAlert(error: error, from: self.errorPresenter)
     }
 
     func tunnelActivationSucceeded(tunnel: TunnelContainer) {
@@ -113,7 +117,12 @@ extension MainViewController {
     func importFromDisposableFile(url: URL) {
         let importFromFileBlock: (TunnelsManager) -> Void = { [weak self] tunnelsManager in
             TunnelImporter.importFromFile(urls: [url], into: tunnelsManager, sourceVC: self, errorPresenterType: ErrorPresenter.self) {
-                _ = FileManager.deleteFile(at: url)
+                // The system owns the import copy in Documents/Inbox. Files opened
+                // from other providers remain under the document owner's control.
+                let inbox = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first?.appendingPathComponent("Inbox")
+                if url.deletingLastPathComponent().standardizedFileURL.path == inbox?.standardizedFileURL.path {
+                    _ = FileManager.deleteFile(at: url)
+                }
             }
         }
         if let tunnelsManager = tunnelsManager {

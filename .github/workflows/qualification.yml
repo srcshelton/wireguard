@@ -1,0 +1,105 @@
+name: Apple qualification
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+  schedule:
+    - cron: '32 5 * * 1'
+permissions:
+  contents: read
+concurrency:
+  group: qualification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  portable:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: make test-portable
+      - working-directory: Sources/WireGuardKitGo
+        env:
+          GOTOOLCHAIN: local
+        run: |
+          go mod download
+          go mod verify
+          go vet -mod=readonly golang.zx2c4.com/wireguard/device golang.zx2c4.com/wireguard/conn
+          go test -mod=readonly golang.zx2c4.com/wireguard/device golang.zx2c4.com/wireguard/conn
+
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [modern, legacy, ios, simulator, preview]
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: ${{ matrix.profile == 'legacy' && '1.26.11' || '1.27.4' }}
+          cache: false
+      - if: matrix.profile == 'modern'
+        run: make preflight test
+      - run: make build PROFILE=${{ matrix.profile }} SIGNING=auto
+      - name: Signing advisory
+        run: |
+          echo 'Apple-issued signing skipped on this credential-free worker. Structural local verification passed.' >> "$GITHUB_STEP_SUMMARY"
+          cat .build/apple/${{ matrix.profile }}/signing-status.json >> "$GITHUB_STEP_SUMMARY"
+      - run: scripts/package-artifact.sh ${{ matrix.profile }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: local-${{ matrix.profile }}
+          path: |
+            .build/apple/${{ matrix.profile }}/WireGuard-*.zip
+            .build/apple/${{ matrix.profile }}/signing-status.json
+            .build/apple/${{ matrix.profile }}/SHA256SUMS
+            .build/apple/${{ matrix.profile }}/COPYING
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 5
+
+  network:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: make preflight
+      - run: make test-network
+
+  interface:
+    if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/')
+    runs-on: xcode-27
+    timeout-minutes: 55
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: '1.27.4'
+          cache: false
+      - run: make test-ui SIGNING=adhoc

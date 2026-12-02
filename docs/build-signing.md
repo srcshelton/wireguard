@@ -1,0 +1,65 @@
+# Building, testing and signing
+
+Use an Apple silicon development Mac with Xcode 27.2 (27B52), its macOS and iOS SDKs, Python 3 and a Go compiler matching [the toolchain pins](../scripts/go-bridge/versions.json). Install the matching iOS simulator runtime in Xcode for UI tests. The iPhone Duo requires iOS 27.1 or later. Set `DEVELOPER_DIR` when Xcode is installed outside its usual path. The checked runner image has Xcode 27.2 at `/Applications/Xcode_27.2.app/Contents/Developer`. [GitHub runner inventory](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md)
+
+```sh
+make preflight
+make test
+make build-preview
+make build-modern
+make build-legacy GO_BINARY=/path/to/go1.26.11/bin/go
+make build-ios
+make build-simulator
+make test-ui
+```
+
+| Profile | Executable and deployment |
+| --- | --- |
+| preview | Native host architecture, macOS 13+, isolated simulated backend |
+| modern | Universal arm64 and x86_64, macOS 13+ |
+| legacy | Intel x86_64, macOS 12+, same product identity as Modern |
+| ios | arm64 iPhone/iPad, iOS 15+ |
+| simulator | arm64 iOS Simulator, iOS 15+, isolated simulated backend |
+
+`make build PROFILE=<profile> SIGNING=<mode>` puts the app and a machine-readable signing receipt in `.build/apple/<profile>/`. Open `.build/apple/preview/WireGuard.app` to use the macOS preview. Credential-free production builds compile the provider and retain its requested entitlements. They require Apple provisioning before physical-device VPN use. Only the preview and simulator packages omit the provider and use isolated mock profiles. The host SDK, patched compiler, deployment target and profile determine the build inputs. Keep the local Go module cache between builds. Reassess Legacy when the 1.26 series ceases receiving security fixes or an engine update requires a newer Go compiler.
+
+`make test` runs the signing policy, key generation, profile-storage, split-DNS and engine tests. `make test-ui` builds the two previews and runs the XCUITests on macOS and disposable iPhone, iPad and available Duo simulators. Use `python3 scripts/test-simulators.py iphone|ipad|duo` to select one family after building the simulator preview. Missing device types/runtime are reported as skips. `make test-network` exercises actual utun interfaces on an isolated, explicitly designated macOS worker with passwordless sudo. Run `make test-extended` on such a worker for all suites. [Hardware and resolver qualification](hardware-testing.md)
+
+## Apple credentials
+
+`SIGNING=auto` selects Apple signing when the signing environment below is configured. Without those inputs it verifies local signatures and records an advisory. Setting any subset selects credential validation and incomplete inputs fail. `SIGNING=adhoc` explicitly selects local signing. `SIGNING=required` fails unless the requested Apple signing and nested provisioning checks pass. A local ad-hoc signature confers no Apple Network Extension authorization. Distribution with an Apple Ad Hoc profile is a separate operation.
+
+After enrolment, choose a bundle ID you control. Register it and the exact `.network-extension` ID for the provider. On macOS also register the `.login-item-helper` ID. Enable packet tunnel Network Extensions and app groups on the app and provider. Use the iOS `group.<app ID>` group on both targets and enable Access Wi-Fi Information on the iOS app. The Mac targets share `<Team ID>.group.<app ID>`. Sign the Modern and Legacy builds with the same IDs, team and group.
+
+Create an Apple Development certificate with its private key in the local Keychain, register your test devices and generate matching development profiles. For store submission, create an Apple Distribution identity and a separate matching set of App Store profiles. Install the profiles in Xcode. Set these environment variables in the shell:
+
+```sh
+export WG_TEAM_ID='your team ID'
+export WG_APP_ID='your registered app ID'
+export WG_SIGN_IDENTITY='Apple Development'
+export WG_APP_PROFILE='app profile name or UUID'
+export WG_EXTENSION_PROFILE='provider profile name or UUID'
+export WG_HELPER_PROFILE='login helper profile name or UUID'  # macOS only, optional
+make build PROFILE=modern SIGNING=required
+```
+
+No automatic developer-account updates are requested. For physical iOS development installation, choose the registered device in Xcode's Devices and Simulators or Device Hub and install the verified app. On Mac replace the same signed installation in `/Applications` with tunnels and on-demand rules disabled. A fork with a different signing identity requires explicit configuration import to migrate from the official app.
+
+## Trusted signing in Actions
+
+Configure protected environments named `apple-{development,app-store}-{ios,macos}`. Restrict deployments to the default branch and require release reviewer approval. Add environment variables `WG_TEAM_ID` and `WG_APP_ID`. Export the identity and private key as a password-protected PKCS#12 file using Keychain Access. Store the following in the matching environment through standard input:
+
+```sh
+envname=apple-development-macos
+base64 < development.p12 | tr -d '\n' | gh secret set APPLE_CERTIFICATE_BASE64 --env "$envname"
+gh secret set APPLE_CERTIFICATE_PASSWORD --env "$envname"
+base64 < app.provisionprofile | tr -d '\n' | gh secret set APPLE_APP_PROFILE_BASE64 --env "$envname"
+base64 < provider.provisionprofile | tr -d '\n' | gh secret set APPLE_EXTENSION_PROFILE_BASE64 --env "$envname"
+base64 < helper.provisionprofile | tr -d '\n' | gh secret set APPLE_HELPER_PROFILE_BASE64 --env "$envname"
+```
+
+The macOS helper can use its team-prefixed group without a profile. Supply the helper profile only if the chosen signing configuration uses one. Use iOS `.mobileprovision` files and omit the helper secret from iOS environments. If a profile exceeds GitHub's secret size limit, reduce its device list, or use a separately reviewed external secret store. Keep signing inputs out of the workspace and caches. Dispatch **Provisioned Apple builds** on the trusted default branch, selecting the profile and purpose. The workflow runs qualification, installs credentials in an ephemeral runner keychain, signs the checked-out revision, verifies nested signatures, app groups, profiles and platform metadata, then removes its credentials. Public repositories retain development builds locally only, because the embedded profiles identify devices. [GitHub's Xcode signing guide](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications)
+
+For a local App Store submission archive use a clean checkout, distribution profiles and `WG_SIGN_IDENTITY='Apple Distribution' make release PROFILE=modern`. `scripts/package-artifact.sh modern` packages the verified product and writes a SHA-256 checksum, receipt and licence alongside it. The workflow produces submission candidates. Uploading to Apple and publishing releases are separate, authorized operations. Recheck the signature with `codesign --verify --deep --strict <app>`, inspect the status JSON and compare the package checksum with `shasum -a 256 -c SHA256SUMS` in the artifact directory.
+
+The macOS provider is packaged as an app extension. Apple supports App Store distribution for this variant. Direct Developer ID distribution would require a system-extension product, its own provisioning, activation and approval flow, Developer ID signing and notarization. That distribution channel is unavailable in this project. The signing code rejects a Developer ID identity. [Apple TN3134](https://developer.apple.com/documentation/technotes/tn3134-network-extension-provider-deployment)

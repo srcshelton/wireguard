@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: MIT
+PROFILE ?= modern
+SIGNING ?= auto
+export GOTOOLCHAIN := local
+.PHONY: preflight build build-modern build-legacy build-preview build-ios build-simulator test test-portable test-network release
+preflight:
+	scripts/preflight.sh
+build:
+	python3 scripts/apple_build.py $(PROFILE) --signing $(SIGNING)
+build-modern build-legacy build-preview build-ios build-simulator:
+	python3 scripts/apple_build.py $(@:build-%=%) --signing $(SIGNING)
+test-portable:
+	python3 -m unittest discover -s Tests/BuildTools -p 'test_*.py'
+test: test-portable
+	scripts/test-keys.sh
+	scripts/test-dns.sh
+	scripts/test-storage.sh
+	$(MAKE) -C Sources/WireGuardKitGo test WG_PROFILE=$(if $(filter legacy,$(PROFILE)),legacy,modern)
+test-network:
+	$(MAKE) -C Sources/WireGuardKitGo test-network
+release: test
+	python3 scripts/apple_build.py $(PROFILE) --signing required --release
+
+.PHONY: test-ui test-extended
+test-ui: build-preview build-simulator
+	scripts/test-interface.sh macos
+	python3 scripts/test-simulators.py
+test-extended: test test-ui test-network

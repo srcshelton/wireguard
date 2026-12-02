@@ -49,3 +49,6 @@ Sources/WireGuardApp/Config/Developer.xcconfig
 
 # Vim
 .*.sw*
+
+# Local Python validation
+__pycache__/

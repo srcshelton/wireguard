@@ -4,33 +4,10 @@ This project contains an application for iOS and for macOS, as well as many comp
 
 ## Building
 
-- Clone this repo:
-
-```
-$ git clone https://git.zx2c4.com/wireguard-apple
-$ cd wireguard-apple
-```
-
-- Rename and populate developer team ID file:
-
-```
-$ cp Sources/WireGuardApp/Config/Developer.xcconfig.template Sources/WireGuardApp/Config/Developer.xcconfig
-$ vim Sources/WireGuardApp/Config/Developer.xcconfig
-```
-
-- Install swiftlint and go 1.19:
-
-```
-$ brew install swiftlint go
-```
-
-- Open project in Xcode:
-
-```
-$ open WireGuard.xcodeproj
-```
-
-- Flip switches, press buttons, and make whirling noises until Xcode builds it.
+Use Xcode 27.2 and the [pinned Go compilers](scripts/go-bridge/versions.json).
+Run `make build-preview` for the isolated macOS configuration preview,
+`make build-modern` for the universal macOS application, and `make test` for
+the ordinary qualification suite. [Build profiles, signing and CI instructions](docs/build-signing.md)
 
 ## WireGuardKit integration
 

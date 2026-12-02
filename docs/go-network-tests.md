@@ -15,3 +15,5 @@ Run `make test-network` on an isolated macOS CI worker or disposable macOS VM wi
 Each cycle chooses random point-to-point IPv4 and IPv6 addresses and checks for existing routes. The test configures only its own interface, checks that the kernel selected it for the peer address, and exercises IPv4, peer reconfiguration, socket rebinding and IPv6. Connected host routes disappear when the process closes the utun descriptors, including on process termination. The test checks interface removal after each cycle. Allocation, routing, handshake and traffic errors fail this suite.
 
 These tests use no production profile or provisioning credentials. macOS Network Extension startup, native DNS resolver selection, entitlement acceptance and physical-device transitions each require their own qualification.
+
+On macOS a path change rebinds the engine sockets. The adapter resolves peer hostnames on activation. A connected peer whose DNS record changes can require a restart. Periodic or path-triggered hostname refresh needs separate roaming and split-DNS testing to preserve endpoints learned from authenticated traffic.

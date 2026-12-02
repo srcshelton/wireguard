@@ -44,12 +44,8 @@ class PacketTunnelSettingsGenerator {
         var resolutionResults = [EndpointResolutionResult?]()
         var wgSettings = ""
         wgSettings.append("private_key=\(tunnelConfiguration.interface.privateKey.hexKey)\n")
-        if let listenPort = tunnelConfiguration.interface.listenPort {
-            wgSettings.append("listen_port=\(listenPort)\n")
-        }
-        if !tunnelConfiguration.peers.isEmpty {
-            wgSettings.append("replace_peers=true\n")
-        }
+        wgSettings.append("listen_port=\(tunnelConfiguration.interface.listenPort ?? 0)\n")
+        wgSettings.append("replace_peers=true\n")
         assert(tunnelConfiguration.peers.count == resolvedEndpoints.count)
         for (peer, resolvedEndpoint) in zip(self.tunnelConfiguration.peers, self.resolvedEndpoints) {
             wgSettings.append("public_key=\(peer.publicKey.hexKey)\n")
@@ -137,12 +133,13 @@ class PacketTunnelSettingsGenerator {
             if addressRange.address is IPv4Address {
                 ipv4Routes.append(NEIPv4Route(destinationAddress: "\(addressRange.address)", subnetMask: "\(addressRange.subnetMask())"))
             } else if addressRange.address is IPv6Address {
-                /* Big fat ugly hack for broken iOS networking stack: the smallest prefix that will have
-                 * any effect on iOS is a /120, so we clamp everything above to /120. This is potentially
-                 * very bad, if various network parameters were actually relying on that subnet being
-                 * intentionally small. TODO: talk about this with upstream iOS devs.
-                 */
-                ipv6Routes.append(NEIPv6Route(destinationAddress: "\(addressRange.address)", networkPrefixLength: NSNumber(value: min(120, addressRange.networkPrefixLength))))
+                #if os(iOS)
+                // Preserve the existing iOS workaround for narrow interface prefixes.
+                let prefix = min(120, addressRange.networkPrefixLength)
+                #else
+                let prefix = addressRange.networkPrefixLength
+                #endif
+                ipv6Routes.append(NEIPv6Route(destinationAddress: "\(addressRange.address)", networkPrefixLength: NSNumber(value: prefix)))
             }
         }
         return (ipv4Routes, ipv6Routes)

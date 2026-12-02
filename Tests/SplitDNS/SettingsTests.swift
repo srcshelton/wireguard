@@ -30,6 +30,17 @@ private enum SettingsTests {
             PacketTunnelSettingsGenerator(tunnelConfiguration: config, resolvedEndpoints: config.peers.map { _ in nil }).generateNetworkSettings()
         }
 
+        let noPeers = try profile("Address = 2001:db8::1/128")
+        let generator = PacketTunnelSettingsGenerator(tunnelConfiguration: noPeers, resolvedEndpoints: [])
+        let replacement = generator.uapiConfiguration().0.split(separator: "\n")
+        try check(replacement.contains("replace_peers=true"))
+        try check(replacement.contains("listen_port=0"))
+        let fixedPort = PacketTunnelSettingsGenerator(tunnelConfiguration: try profile("ListenPort = 51341"), resolvedEndpoints: [])
+        try check(fixedPort.uapiConfiguration().0.split(separator: "\n").contains("listen_port=51341"))
+        #if os(macOS)
+        try check(settings(noPeers).ipv6Settings?.networkPrefixLengths == [128])
+        #endif
+
         let original = try profile("DNS = 192.0.2.53, 2001:db8::53, search.test")
         let legacyDNS = settings(original).dnsSettings
         try check(legacyDNS?.matchDomains == [""])

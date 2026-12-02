@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "IP-адреса";
 "tunnelInterfaceListenPort" = "Порт";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS-серверы";
+"tunnelInterfaceDNS" = "DNS-серверы и домены поиска";
+"tunnelInterfaceDNSMatchDomains" = "Домены сопоставления DNS";
+"alertInvalidDNSMatchDomain" = "Введите суффиксы DNS через запятую, без подстановочных знаков и пустых элементов.";
+"alertDNSMatchDomainsRequireServer" = "Для сопоставления доменов добавьте хотя бы один IP-адрес DNS-сервера.";
+"alertInvalidSplitDNSEntry" = "Введите через запятую IP-адреса DNS-серверов и, при необходимости, домены поиска.";
 "tunnelInterfaceStatus" = "Статус";
 
 "tunnelSectionTitlePeer" = "Пир";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "MTU ’%@’ недопустим.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Интерфейс содержит нераспознанный ключ ‘%@’";
-"macAlertInfoUnrecognizedInterfaceKey" = "Допустимые ключи: «Приветный ключ», «Порт», «IP-адрес», «DNS» и «MTU».";
+"macAlertInfoUnrecognizedInterfaceKey" = "Допустимые ключи: «Приветный ключ», «Порт», «IP-адрес», «DNS», «DNSMatchDomains» и «MTU».";
 
 "macAlertPublicKeyInvalid" = "Недопустимый публичный ключ";
 "macAlertPreSharedKeyInvalid" = "Общий ключ недопустим";

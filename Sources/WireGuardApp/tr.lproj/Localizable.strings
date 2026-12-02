@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Adresler";
 "tunnelInterfaceListenPort" = "Dinlenen port";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS sunucuları";
+"tunnelInterfaceDNS" = "DNS sunucuları ve arama alanları";
+"tunnelInterfaceDNSMatchDomains" = "DNS eşleşme alanları";
+"alertInvalidDNSMatchDomain" = "DNS son eklerini virgülle ayırarak girin. Joker karakter veya boş girdi kullanmayın.";
+"alertDNSMatchDomainsRequireServer" = "Eşleşme alanlarını kullanmak için en az bir DNS sunucusu IP adresi ekleyin.";
+"alertInvalidSplitDNSEntry" = "DNS sunucularının IP adreslerini ve isteğe bağlı arama alanlarını virgülle ayırarak girin.";
 "tunnelInterfaceStatus" = "Durum";
 
 "tunnelSectionTitlePeer" = "Eş";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ geçersiz.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Arayüz tanınmayan ‘%@’ anahtarı içeriyor";
-"macAlertInfoUnrecognizedInterfaceKey" = "Geçerli anahtarlar şunlardır: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ ve ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Geçerli anahtarlar şunlardır: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ ve ‘MTU’.";
 
 "macAlertPublicKeyInvalid" = "Genel anahtar geçersiz";
 "macAlertPreSharedKeyInvalid" = "Önceden paylaşılan anahtar geçersiz";

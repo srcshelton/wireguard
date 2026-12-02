@@ -87,7 +87,10 @@ class PacketTunnelSettingsGenerator {
             let dnsServerStrings = tunnelConfiguration.interface.dns.map { $0.stringRepresentation }
             let dnsSettings = NEDNSSettings(servers: dnsServerStrings)
             dnsSettings.searchDomains = tunnelConfiguration.interface.dnsSearch
-            if !tunnelConfiguration.interface.dns.isEmpty {
+            if !tunnelConfiguration.interface.dnsMatchDomains.isEmpty {
+                dnsSettings.matchDomains = tunnelConfiguration.interface.dnsMatchDomains.map { $0.stringRepresentation }
+                dnsSettings.matchDomainsNoSearch = true
+            } else if !tunnelConfiguration.interface.dns.isEmpty {
                 dnsSettings.matchDomains = [""] // All DNS queries must first go through the tunnel's DNS
             }
             networkSettings.dnsSettings = dnsSettings

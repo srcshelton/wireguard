@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Naslovi";
 "tunnelInterfaceListenPort" = "Vrata poslušanja";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "Strežniki DNS";
+"tunnelInterfaceDNS" = "Strežniki DNS in iskalne domene";
+"tunnelInterfaceDNSMatchDomains" = "Domene za ujemanje DNS";
+"alertInvalidDNSMatchDomain" = "Vnesite pripone DNS, ločene z vejicami, brez nadomestnih znakov ali praznih vnosov.";
+"alertDNSMatchDomainsRequireServer" = "Za uporabo domen za ujemanje dodajte vsaj en naslov IP strežnika DNS.";
+"alertInvalidSplitDNSEntry" = "Vnesite naslove IP strežnikov DNS in neobvezne iskalne domene, ločene z vejicami.";
 "tunnelInterfaceStatus" = "Status";
 
 "tunnelSectionTitlePeer" = "Vrstnik";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "Vrednost MTU \"%@\" ni veljavna.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Vmesnik vsebuje neprepoznan ključ \"%@\"";
-"macAlertInfoUnrecognizedInterfaceKey" = "Veljavna polja so: \"PrivateKey\", \"ListenPort\", \"Address\", \"DNS\" in \"MTU\".";
+"macAlertInfoUnrecognizedInterfaceKey" = "Veljavna polja so: \"PrivateKey\", \"ListenPort\", \"Address\", \"DNS\", \"DNSMatchDomains\" in \"MTU\".";
 
 "macAlertPublicKeyInvalid" = "Javni ključ ni veljaven";
 "macAlertPreSharedKeyInvalid" = "Ključ v skupni rabi ni veljaven";

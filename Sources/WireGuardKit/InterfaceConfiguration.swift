@@ -4,6 +4,21 @@
 import Foundation
 import Network
 
+#if SWIFT_PACKAGE
+import WireGuardKitC
+#endif
+
+/// An ASCII resolver suffix in canonical form. Use A-labels for internationalized names.
+public struct DNSMatchDomain: Hashable {
+    public let stringRepresentation: String
+
+    public init?(_ value: String) {
+        guard value.withCString({ wg_valid_dns_domain($0, value.utf8.count) }) else { return nil }
+        let unrooted = value.hasSuffix(".") ? value.dropLast() : value[...]
+        stringRepresentation = unrooted.lowercased()
+    }
+}
+
 public struct InterfaceConfiguration {
     public var privateKey: PrivateKey
     public var addresses = [IPAddressRange]()
@@ -11,6 +26,7 @@ public struct InterfaceConfiguration {
     public var mtu: UInt16?
     public var dns = [DNSServer]()
     public var dnsSearch = [String]()
+    public var dnsMatchDomains = [DNSMatchDomain]()
 
     public init(privateKey: PrivateKey) {
         self.privateKey = privateKey
@@ -27,6 +43,7 @@ extension InterfaceConfiguration: Equatable {
             lhs.listenPort == rhs.listenPort &&
             lhs.mtu == rhs.mtu &&
             lhs.dns == rhs.dns &&
-            lhs.dnsSearch == rhs.dnsSearch
+            lhs.dnsSearch == rhs.dnsSearch &&
+            lhs.dnsMatchDomains == rhs.dnsMatchDomains
     }
 }

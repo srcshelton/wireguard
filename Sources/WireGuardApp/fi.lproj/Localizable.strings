@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Osoitteet";
 "tunnelInterfaceListenPort" = "Kuuntele porttia";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS palvelimet";
+"tunnelInterfaceDNS" = "DNS-palvelimet ja hakutoimialueet";
+"tunnelInterfaceDNSMatchDomains" = "DNS-kyselyiden toimialueet";
+"alertInvalidDNSMatchDomain" = "Anna DNS-päätteet pilkuilla erotettuina ilman jokerimerkkejä tai tyhjiä kohtia.";
+"alertDNSMatchDomainsRequireServer" = "Lisää vähintään yhden DNS-palvelimen IP-osoite, jotta voit rajata kyselyt toimialueittain.";
+"alertInvalidSplitDNSEntry" = "Anna DNS-palvelinten IP-osoitteet ja valinnaiset hakutoimialueet pilkuilla erotettuina.";
 "tunnelInterfaceStatus" = "Tila";
 
 "tunnelSectionTitlePeer" = "Osapuoli";
@@ -365,7 +369,7 @@
 "alertScanQRCodeInvalidQRCodeMessage" = "The scanned QR code is not a valid WireGuard configuration";
 "macConfirmAndQuitAlertMessage" = "Do you want to close the tunnels manager or quit WireGuard entirely?";
 "alertTunnelActivationSavedConfigFailureMessage" = "Unable to retrieve tunnel information from the saved configuration.";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ and ‘MTU’.";
 "alertTunnelNameEmptyMessage" = "Cannot create tunnel with an empty name";
 "alertUnableToWriteLogMessage" = "Unable to write logs to file";
 "settingsExportZipButtonTitle" = "Export zip archive";

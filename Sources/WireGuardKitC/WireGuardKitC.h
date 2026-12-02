@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
+#include <sys/types.h>
+
+#include "dns_domain.h"
 #include "key.h"
 #include "x25519.h"
 

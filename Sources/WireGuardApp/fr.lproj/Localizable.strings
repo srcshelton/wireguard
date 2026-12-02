@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Adresses";
 "tunnelInterfaceListenPort" = "Port d'écoute";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "Serveurs DNS";
+"tunnelInterfaceDNS" = "Serveurs DNS et domaines de recherche";
+"tunnelInterfaceDNSMatchDomains" = "Domaines de correspondance DNS";
+"alertInvalidDNSMatchDomain" = "Saisissez les suffixes DNS séparés par des virgules, sans joker ni entrée vide.";
+"alertDNSMatchDomainsRequireServer" = "Ajoutez au moins une adresse IP de serveur DNS pour utiliser les domaines de correspondance.";
+"alertInvalidSplitDNSEntry" = "Saisissez les adresses IP des serveurs DNS et les éventuels domaines de recherche, séparés par des virgules.";
 "tunnelInterfaceStatus" = "Statut";
 
 "tunnelSectionTitlePeer" = "Pair";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "La MTU ‘%@’ n’est pas valide.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "L’interface contient une clef «%@» non reconnue";
-"macAlertInfoUnrecognizedInterfaceKey" = "Les clefs valides sont : ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ et ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Les clefs valides sont : ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ et ‘MTU’.";
 
 "macAlertPublicKeyInvalid" = "La clef publique est invalide";
 "macAlertPreSharedKeyInvalid" = "La clef prépartagée est invalide";

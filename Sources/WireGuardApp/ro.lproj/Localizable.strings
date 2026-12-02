@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Adrese";
 "tunnelInterfaceListenPort" = "Port de ascultare";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "Servere DNS";
+"tunnelInterfaceDNS" = "Servere DNS și domenii de căutare";
+"tunnelInterfaceDNSMatchDomains" = "Domenii de potrivire DNS";
+"alertInvalidDNSMatchDomain" = "Introduceți sufixele DNS separate prin virgule, fără metacaractere sau elemente goale.";
+"alertDNSMatchDomainsRequireServer" = "Adăugați cel puțin o adresă IP de server DNS pentru a utiliza domeniile de potrivire.";
+"alertInvalidSplitDNSEntry" = "Introduceți adresele IP ale serverelor DNS și domeniile de căutare opționale, separate prin virgule.";
 "tunnelInterfaceStatus" = "Stare";
 
 "tunnelSectionTitlePeer" = "Pereche";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "MTU „%@” este invalidă.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Interfața conține cheia nerecunoscută „%@”";
-"macAlertInfoUnrecognizedInterfaceKey" = "Cheile valide sunt: „PrivateKey”, „ListenPort”, „Address”, „DNS” și „MTU”.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Cheile valide sunt: „PrivateKey”, „ListenPort”, „Address”, „DNS”, „DNSMatchDomains” și „MTU”.";
 
 "macAlertPublicKeyInvalid" = "Cheia publică este invalidă";
 "macAlertPreSharedKeyInvalid" = "Cheia predistribuită este invalidă";

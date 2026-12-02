@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "IPアドレス";
 "tunnelInterfaceListenPort" = "待受ポート";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS サーバ";
+"tunnelInterfaceDNS" = "DNS サーバと検索ドメイン";
+"tunnelInterfaceDNSMatchDomains" = "DNS 照合ドメイン";
+"alertInvalidDNSMatchDomain" = "DNS サフィックスを半角コンマで区切って入力してください。ワイルドカードや空の項目は使用できません。";
+"alertDNSMatchDomainsRequireServer" = "照合ドメインを使うには、DNS サーバの IP アドレスを少なくとも 1 つ追加してください。";
+"alertInvalidSplitDNSEntry" = "DNS サーバの IP アドレスと任意の検索ドメインを半角コンマで区切って入力してください。";
 "tunnelInterfaceStatus" = "状態";
 
 "tunnelSectionTitlePeer" = "ピア";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ は無効です。";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Interfaceに認識不能なキー項目 ‘%@’ が含まれています";
-"macAlertInfoUnrecognizedInterfaceKey" = "有効なキー項目: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘MTU’";
+"macAlertInfoUnrecognizedInterfaceKey" = "有効なキー項目: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’, ‘MTU’";
 
 "macAlertPublicKeyInvalid" = "公開鍵が不正です";
 "macAlertPreSharedKeyInvalid" = "事前共有鍵が不正です";

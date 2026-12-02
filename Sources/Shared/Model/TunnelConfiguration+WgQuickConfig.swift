@@ -20,6 +20,8 @@ extension TunnelConfiguration {
         case interfaceHasInvalidListenPort(String)
         case interfaceHasInvalidAddress(String)
         case interfaceHasInvalidDNS(String)
+        case interfaceHasInvalidDNSMatchDomain(String)
+        case dnsMatchDomainsRequireServer
         case interfaceHasInvalidMTU(String)
         case interfaceHasUnrecognizedKey(String)
         case peerHasNoPublicKey
@@ -61,7 +63,7 @@ extension TunnelConfiguration {
                     let keyWithCase = trimmedLine[..<equalsIndex].trimmingCharacters(in: .whitespacesAndNewlines)
                     let key = keyWithCase.lowercased()
                     let value = trimmedLine[trimmedLine.index(equalsIndex, offsetBy: 1)...].trimmingCharacters(in: .whitespacesAndNewlines)
-                    let keysWithMultipleEntriesAllowed: Set<String> = ["address", "allowedips", "dns"]
+                    let keysWithMultipleEntriesAllowed: Set<String> = ["address", "allowedips", "dns", "dnsmatchdomains"]
                     if let presentValue = attributes[key] {
                         if keysWithMultipleEntriesAllowed.contains(key) {
                             attributes[key] = presentValue + "," + value
@@ -71,7 +73,7 @@ extension TunnelConfiguration {
                     } else {
                         attributes[key] = value
                     }
-                    let interfaceSectionKeys: Set<String> = ["privatekey", "listenport", "address", "dns", "mtu"]
+                    let interfaceSectionKeys: Set<String> = ["privatekey", "listenport", "address", "dns", "dnsmatchdomains", "mtu"]
                     let peerSectionKeys: Set<String> = ["publickey", "presharedkey", "allowedips", "endpoint", "persistentkeepalive"]
                     if parserState == .inInterfaceSection {
                         guard interfaceSectionKeys.contains(key) else {
@@ -139,6 +141,10 @@ extension TunnelConfiguration {
             let dnsString = dnsLine.joined(separator: ", ")
             output.append("DNS = \(dnsString)\n")
         }
+        if !interface.dnsMatchDomains.isEmpty {
+            let dnsMatchString = interface.dnsMatchDomains.map { $0.stringRepresentation }.joined(separator: ", ")
+            output.append("DNSMatchDomains = \(dnsMatchString)\n")
+        }
         if let mtu = interface.mtu {
             output.append("MTU = \(mtu)\n")
         }
@@ -188,19 +194,7 @@ extension TunnelConfiguration {
             }
             interface.addresses = addresses
         }
-        if let dnsString = attributes["dns"] {
-            var dnsServers = [DNSServer]()
-            var dnsSearch = [String]()
-            for dnsServerString in dnsString.splitToArray(trimmingCharacters: .whitespacesAndNewlines) {
-                if let dnsServer = DNSServer(from: dnsServerString) {
-                    dnsServers.append(dnsServer)
-                } else {
-                    dnsSearch.append(dnsServerString)
-                }
-            }
-            interface.dns = dnsServers
-            interface.dnsSearch = dnsSearch
-        }
+        try interface.parseDNS(attributes["dns"], matchDomains: attributes["dnsmatchdomains"])
         if let mtuString = attributes["mtu"] {
             guard let mtu = UInt16(mtuString) else {
                 throw ParseError.interfaceHasInvalidMTU(mtuString)
@@ -249,4 +243,43 @@ extension TunnelConfiguration {
         return peer
     }
 
+}
+
+extension InterfaceConfiguration {
+    /// Parse the same DNS fields for imported configurations and the form editor.
+    mutating func parseDNS(_ value: String?, matchDomains: String?) throws {
+        var servers = [DNSServer]()
+        var searches = [String]()
+        if let value = value {
+            // Retain the original wg-quick search-list interpretation for existing profiles.
+            let entries = matchDomains == nil ? value.splitToArray(trimmingCharacters: .whitespacesAndNewlines) :
+                value.components(separatedBy: ",").map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            for entry in entries {
+                if !entry.utf8.contains(0), let server = DNSServer(from: entry) {
+                    servers.append(server)
+                } else if matchDomains == nil || DNSMatchDomain(entry) != nil {
+                    searches.append(entry)
+                } else {
+                    throw TunnelConfiguration.ParseError.interfaceHasInvalidDNS(entry)
+                }
+            }
+        }
+        var suffixes = [DNSMatchDomain]()
+        if let matchDomains = matchDomains {
+            var seen = Set<DNSMatchDomain>()
+            for item in matchDomains.components(separatedBy: ",") {
+                let entry = item.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard let domain = DNSMatchDomain(entry) else {
+                    throw TunnelConfiguration.ParseError.interfaceHasInvalidDNSMatchDomain(entry)
+                }
+                if seen.insert(domain).inserted {
+                    suffixes.append(domain)
+                }
+            }
+            guard !servers.isEmpty else { throw TunnelConfiguration.ParseError.dnsMatchDomainsRequireServer }
+        }
+        dns = servers
+        dnsSearch = searches
+        dnsMatchDomains = suffixes
+    }
 }

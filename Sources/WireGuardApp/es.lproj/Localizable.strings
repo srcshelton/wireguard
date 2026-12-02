@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Direcciones";
 "tunnelInterfaceListenPort" = "Puerto de escucha";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "Servidores DNS";
+"tunnelInterfaceDNS" = "Servidores DNS y dominios de búsqueda";
+"tunnelInterfaceDNSMatchDomains" = "Dominios de coincidencia DNS";
+"alertInvalidDNSMatchDomain" = "Introduce sufijos DNS separados por comas, sin comodines ni entradas vacías.";
+"alertDNSMatchDomainsRequireServer" = "Añade al menos una dirección IP de servidor DNS para usar los dominios de coincidencia.";
+"alertInvalidSplitDNSEntry" = "Introduce direcciones IP de servidores DNS y, opcionalmente, dominios de búsqueda, separados por comas.";
 "tunnelInterfaceStatus" = "Estado";
 
 "tunnelSectionTitlePeer" = "Par";
@@ -364,7 +368,7 @@
 "macMenuExportTunnels" = "Export Tunnels to Zip…";
 "alertCantOpenInputConfFileTitle" = "Unable to import from file";
 "macConfirmAndQuitAlertMessage" = "Do you want to close the tunnels manager or quit WireGuard entirely?";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ and ‘MTU’.";
 "alertTunnelNameEmptyMessage" = "Cannot create tunnel with an empty name";
 "alertTunnelNameEmptyTitle" = "No name provided";
 "macMenuAddEmptyTunnel" = "Add Empty Tunnel…";

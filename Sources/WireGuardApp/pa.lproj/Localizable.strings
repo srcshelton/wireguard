@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "ਸਿਰਨਾਵੇ";
 "tunnelInterfaceListenPort" = "ਸੁਣਨ ਵਾਲੀ ਪੋਰਟ";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS ਸਰਵਰ";
+"tunnelInterfaceDNS" = "DNS ਸਰਵਰ ਅਤੇ ਖੋਜ ਡੋਮੇਨ";
+"tunnelInterfaceDNSMatchDomains" = "DNS ਮੇਲ ਡੋਮੇਨ";
+"alertInvalidDNSMatchDomain" = "DNS ਪਿਛੇਤਰ ਕਾਮਿਆਂ ਨਾਲ ਵੱਖ ਕਰਕੇ ਦਿਓ। ਵਾਈਲਡਕਾਰਡ ਜਾਂ ਖਾਲੀ ਐਂਟਰੀ ਨਾ ਵਰਤੋ।";
+"alertDNSMatchDomainsRequireServer" = "ਮੇਲ ਡੋਮੇਨ ਵਰਤਣ ਲਈ ਘੱਟੋ-ਘੱਟ ਇੱਕ DNS ਸਰਵਰ ਦਾ IP ਪਤਾ ਜੋੜੋ।";
+"alertInvalidSplitDNSEntry" = "DNS ਸਰਵਰਾਂ ਦੇ IP ਪਤੇ ਅਤੇ ਚੋਣਵੇਂ ਖੋਜ ਡੋਮੇਨ ਕਾਮਿਆਂ ਨਾਲ ਵੱਖ ਕਰਕੇ ਦਿਓ।";
 "tunnelInterfaceStatus" = "ਸਥਿਤੀ";
 
 "tunnelSectionTitlePeer" = "ਪੀਅਰ";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ ਗ਼ੈਰ-ਵਾਜਬ ਹੈ।";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "ਇੰਟਰਫੇਸ ਵਿੱਚ ਬੇਪਛਾਣ ਸ਼ਬਦ ‘%@’";
-"macAlertInfoUnrecognizedInterfaceKey" = "ਵਾਜਬ ਸ਼ਬਦ ਹਨ: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ ਅਤੇ ‘MTU’।";
+"macAlertInfoUnrecognizedInterfaceKey" = "ਵਾਜਬ ਸ਼ਬਦ ਹਨ: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ ਅਤੇ ‘MTU’।";
 
 "macAlertPublicKeyInvalid" = "ਪਬਲਿਕ ਕੁੰਜੀ ਗ਼ੈਰ-ਵਾਜਬ ਹੈ";
 "macAlertPreSharedKeyInvalid" = "ਪ੍ਰੀ-ਸ਼ੇਅਰ ਕੀਤੀ ਕੁੰਜੀ ਗ਼ੈਰ-ਵਾਜਬ ਹੈ।";

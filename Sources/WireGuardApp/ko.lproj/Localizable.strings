@@ -20,7 +20,11 @@
 "tunnelSectionTitleStatus" = "상태";
 "tunnelInterfacePrivateKey" = "비밀키";
 "tunnelInterfacePublicKey" = "공개키";
-"tunnelInterfaceDNS" = "DNS 서버";
+"tunnelInterfaceDNS" = "DNS 서버 및 검색 도메인";
+"tunnelInterfaceDNSMatchDomains" = "DNS 일치 도메인";
+"alertInvalidDNSMatchDomain" = "DNS 접미사를 쉼표로 구분하여 입력하세요. 와일드카드와 빈 항목은 사용할 수 없습니다.";
+"alertDNSMatchDomainsRequireServer" = "일치 도메인을 사용하려면 DNS 서버 IP 주소를 하나 이상 추가하세요.";
+"alertInvalidSplitDNSEntry" = "DNS 서버 IP 주소와 선택 사항인 검색 도메인을 쉼표로 구분하여 입력하세요.";
 "tunnelOnDemandWiFi" = "Wi-Fi";
 
 // Scanning QR code alerts
@@ -79,7 +83,7 @@
 "alertTunnelActivationSavedConfigFailureMessage" = "Unable to retrieve tunnel information from the saved configuration.";
 "tunnelOnDemandOptionOff" = "Off";
 "tunnelOnDemandSectionTitleSelectedSSIDs" = "SSIDs";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ and ‘MTU’.";
 "macLogColumnTitleTime" = "Time";
 "alertTunnelNameEmptyMessage" = "Cannot create tunnel with an empty name";
 "alertInvalidInterfaceMessageMTUInvalid" = "Interface’s MTU must be between 576 and 65535, or unspecified";

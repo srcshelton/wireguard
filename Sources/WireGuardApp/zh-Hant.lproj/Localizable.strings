@@ -68,7 +68,11 @@
 "tunnelInterfaceGenerateKeypair" = "產生金鑰對";
 "tunnelInterfaceListenPort" = "監聽埠";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS 伺服器";
+"tunnelInterfaceDNS" = "DNS 伺服器和搜尋網域";
+"tunnelInterfaceDNSMatchDomains" = "DNS 比對網域";
+"alertInvalidDNSMatchDomain" = "輸入以半形逗號分隔的 DNS 後綴，不可使用萬用字元或留空。";
+"alertDNSMatchDomainsRequireServer" = "若要使用比對網域，請至少加入一個 DNS 伺服器 IP 位址。";
+"alertInvalidSplitDNSEntry" = "輸入 DNS 伺服器 IP 位址及選用的搜尋網域，並以半形逗號分隔。";
 "tunnelInterfaceStatus" = "狀態";
 "tunnelEditPlaceholderTextAutomatic" = "自動";
 "tunnelHandshakeTimestampNow" = "現在";
@@ -126,7 +130,7 @@
 "alertTunnelActivationSavedConfigFailureMessage" = "Unable to retrieve tunnel information from the saved configuration.";
 "tunnelOnDemandOptionOff" = "Off";
 "tunnelOnDemandSectionTitleSelectedSSIDs" = "SSIDs";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ and ‘MTU’.";
 "macLogColumnTitleTime" = "Time";
 "alertTunnelNameEmptyMessage" = "Cannot create tunnel with an empty name";
 "alertInvalidInterfaceMessageMTUInvalid" = "Interface’s MTU must be between 576 and 65535, or unspecified";

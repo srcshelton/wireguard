@@ -9,6 +9,7 @@
 #include <string.h>
 #include <errno.h>
 #include "highlighter.h"
+#include "../../../../WireGuardKitC/dns_domain.h"
 
 typedef struct {
 	const char *s;
@@ -343,6 +344,7 @@ enum field {
 	ListenPort,
 	Address,
 	DNS,
+	DNSMatchDomains,
 	MTU,
 #ifndef MOBILE_WGQUICK_SUBSET
 	FwMark,
@@ -377,6 +379,7 @@ static enum field get_field(string_span_t s)
 	check_enum(ListenPort);
 	check_enum(Address);
 	check_enum(DNS);
+	check_enum(DNSMatchDomains);
 	check_enum(MTU);
 	check_enum(PublicKey);
 	check_enum(PresharedKey);
@@ -448,10 +451,13 @@ static void highlight_multivalue_value(struct highlight_span_array *ret, const s
 	case DNS:
 		if (is_valid_ipv4(s) || is_valid_ipv6(s))
 			append_highlight_span(ret, parent.s, s, HighlightIP);
-		else if (is_valid_hostname(s))
+		else if (wg_valid_dns_domain(s.s, s.len) || is_valid_hostname(s))
 			append_highlight_span(ret, parent.s, s, HighlightHost);
 		else
 			append_highlight_span(ret, parent.s, s, HighlightError);
+		break;
+	case DNSMatchDomains:
+		append_highlight_span(ret, parent.s, s, wg_valid_dns_domain(s.s, s.len) ? HighlightHost : HighlightError);
 		break;
 	case Address:
 	case AllowedIPs: {
@@ -563,6 +569,7 @@ static void highlight_value(struct highlight_span_array *ret, const string_span_
 	}
 	case Address:
 	case DNS:
+	case DNSMatchDomains:
 	case AllowedIPs:
 		highlight_multivalue(ret, parent, s, section);
 		break;

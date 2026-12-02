@@ -14,6 +14,7 @@ class TunnelViewModel {
         case listenPort
         case mtu
         case dns
+        case dnsMatchDomains
         case status
         case toggleStatus
 
@@ -27,6 +28,7 @@ class TunnelViewModel {
             case .listenPort: return tr("tunnelInterfaceListenPort")
             case .mtu: return tr("tunnelInterfaceMTU")
             case .dns: return tr("tunnelInterfaceDNS")
+            case .dnsMatchDomains: return tr("tunnelInterfaceDNSMatchDomains")
             case .status: return tr("tunnelInterfaceStatus")
             case .toggleStatus: return ""
             }
@@ -144,6 +146,9 @@ class TunnelViewModel {
                 dns.append(contentsOf: config.dnsSearch)
                 scratchpad[.dns] = dns.joined(separator: ", ")
             }
+            if !config.dnsMatchDomains.isEmpty {
+                scratchpad[.dnsMatchDomains] = config.dnsMatchDomains.map { $0.stringRepresentation }.joined(separator: ", ")
+            }
             return scratchpad
         }
 
@@ -194,18 +199,17 @@ class TunnelViewModel {
                     errorMessages.append(tr("alertInvalidInterfaceMessageMTUInvalid"))
                 }
             }
-            if let dnsString = scratchpad[.dns] {
-                var dnsServers = [DNSServer]()
-                var dnsSearch = [String]()
-                for dnsServerString in dnsString.splitToArray(trimmingCharacters: .whitespacesAndNewlines) {
-                    if let dnsServer = DNSServer(from: dnsServerString) {
-                        dnsServers.append(dnsServer)
-                    } else {
-                        dnsSearch.append(dnsServerString)
-                    }
-                }
-                config.dns = dnsServers
-                config.dnsSearch = dnsSearch
+            do {
+                try config.parseDNS(scratchpad[.dns], matchDomains: scratchpad[.dnsMatchDomains])
+            } catch TunnelConfiguration.ParseError.interfaceHasInvalidDNSMatchDomain {
+                fieldsWithError.insert(.dnsMatchDomains)
+                errorMessages.append(tr("alertInvalidDNSMatchDomain"))
+            } catch TunnelConfiguration.ParseError.dnsMatchDomainsRequireServer {
+                fieldsWithError.insert(.dns)
+                errorMessages.append(tr("alertDNSMatchDomainsRequireServer"))
+            } catch {
+                fieldsWithError.insert(.dns)
+                errorMessages.append(tr("alertInvalidSplitDNSEntry"))
             }
 
             guard errorMessages.isEmpty else { return .error(errorMessages.first!) }

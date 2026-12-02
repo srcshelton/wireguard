@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "局域网 IP 地址";
 "tunnelInterfaceListenPort" = "监听端口";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS 服务器";
+"tunnelInterfaceDNS" = "DNS 服务器和搜索域";
+"tunnelInterfaceDNSMatchDomains" = "DNS 匹配域";
+"alertInvalidDNSMatchDomain" = "输入以英文逗号分隔的 DNS 后缀，不要使用通配符或留空。";
+"alertDNSMatchDomainsRequireServer" = "要使用匹配域，请至少添加一个 DNS 服务器 IP 地址。";
+"alertInvalidSplitDNSEntry" = "输入 DNS 服务器 IP 地址和可选的搜索域，并用英文逗号分隔。";
 "tunnelInterfaceStatus" = "状态";
 
 "tunnelSectionTitlePeer" = "节点";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "MTU \"%@\" 无效。";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "接口包含无法识别的键值 ”%@“";
-"macAlertInfoUnrecognizedInterfaceKey" = "有效的键是： ‘私钥’, ‘监听端口’, ‘地址’, ‘DNS’ 和 ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "有效的键是： ‘私钥’, ‘监听端口’, ‘地址’, ‘DNS’, ‘DNSMatchDomains’ 和 ‘MTU’.";
 
 "macAlertPublicKeyInvalid" = "公钥无效。";
 "macAlertPreSharedKeyInvalid" = "预分享密钥无效";

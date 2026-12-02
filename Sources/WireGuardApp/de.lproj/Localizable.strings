@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Adressen";
 "tunnelInterfaceListenPort" = "Zu überwachender Port";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS-Server";
+"tunnelInterfaceDNS" = "DNS-Server und Suchdomänen";
+"tunnelInterfaceDNSMatchDomains" = "DNS-Abgleichdomänen";
+"alertInvalidDNSMatchDomain" = "DNS-Suffixe durch Kommas trennen. Keine Platzhalter oder leeren Einträge verwenden.";
+"alertDNSMatchDomainsRequireServer" = "Für DNS-Abgleichdomänen wird mindestens eine DNS-Server-IP-Adresse benötigt.";
+"alertInvalidSplitDNSEntry" = "IP-Adressen der DNS-Server und optionale Suchdomänen durch Kommas trennen.";
 "tunnelInterfaceStatus" = "Status";
 
 "tunnelSectionTitlePeer" = "Peer";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ ungültig.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Interface enthält nicht erkannten Schlüssel ‘%@’";
-"macAlertInfoUnrecognizedInterfaceKey" = "Gültige Schlüssel sind: 'PrivateKey', 'ListenPort', 'Address', 'DNS' und 'MTU'.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Gültige Schlüssel sind: 'PrivateKey', 'ListenPort', 'Address', 'DNS', 'DNSMatchDomains' und 'MTU'.";
 
 "macAlertPublicKeyInvalid" = "Der öffentliche Schlüssel ist ungültig";
 "macAlertPreSharedKeyInvalid" = "Der vorab geteilte Schlüssel ist ungültig";

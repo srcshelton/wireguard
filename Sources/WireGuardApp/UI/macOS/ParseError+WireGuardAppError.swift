@@ -24,7 +24,11 @@ extension TunnelConfiguration.ParseError: WireGuardAppError {
         case .interfaceHasInvalidAddress(let value):
             return (tr(format: "macAlertAddressInvalid (%@)", value), tr("alertInvalidInterfaceMessageAddressInvalid"))
         case .interfaceHasInvalidDNS(let value):
-            return (tr(format: "macAlertDNSInvalid (%@)", value), tr("alertInvalidInterfaceMessageDNSInvalid"))
+            return (tr(format: "macAlertDNSInvalid (%@)", value), tr("alertInvalidSplitDNSEntry"))
+        case .interfaceHasInvalidDNSMatchDomain:
+            return (tr("tunnelInterfaceDNSMatchDomains"), tr("alertInvalidDNSMatchDomain"))
+        case .dnsMatchDomainsRequireServer:
+            return (tr("tunnelInterfaceDNSMatchDomains"), tr("alertDNSMatchDomainsRequireServer"))
         case .interfaceHasInvalidMTU(let value):
             return (tr(format: "macAlertMTUInvalid (%@)", value), tr("alertInvalidInterfaceMessageMTUInvalid"))
         case .interfaceHasUnrecognizedKey(let value):

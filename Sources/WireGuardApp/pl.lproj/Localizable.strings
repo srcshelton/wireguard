@@ -72,7 +72,11 @@
 "tunnelInterfaceAddresses" = "Adresy";
 "tunnelInterfaceListenPort" = "Port nasłuchu";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "Serwery DNS";
+"tunnelInterfaceDNS" = "Serwery DNS i domeny wyszukiwania";
+"tunnelInterfaceDNSMatchDomains" = "Domeny dopasowania DNS";
+"alertInvalidDNSMatchDomain" = "Wpisz sufiksy DNS oddzielone przecinkami, bez symboli wieloznacznych i pustych pozycji.";
+"alertDNSMatchDomainsRequireServer" = "Aby użyć domen dopasowania, dodaj co najmniej jeden adres IP serwera DNS.";
+"alertInvalidSplitDNSEntry" = "Wpisz adresy IP serwerów DNS i opcjonalne domeny wyszukiwania, oddzielając je przecinkami.";
 "tunnelInterfaceStatus" = "Status";
 
 "tunnelSectionTitlePeer" = "Peer";
@@ -378,7 +382,7 @@
 "macAlertMTUInvalid (%@)" = "Wartość MTU ‘%@’ jest nieprawidłowa.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Interfejs zawiera nierozpoznawalny klucz „%@”";
-"macAlertInfoUnrecognizedInterfaceKey" = "Prawidłowe klucze to: „PrivateKey”, „ListenPort”, „Adres”, „DNS” i „MTU”.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Prawidłowe klucze to: „PrivateKey”, „ListenPort”, „Adres”, „DNS”, „DNSMatchDomains” i „MTU”.";
 
 "macAlertPublicKeyInvalid" = "Klucz publiczny jest nieprawidłowy";
 "macAlertPreSharedKeyInvalid" = "Klucz wstępnie współdzielony jest niepoprawny";

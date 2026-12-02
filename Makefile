@@ -2,12 +2,12 @@
 PROFILE ?= modern
 SIGNING ?= auto
 export GOTOOLCHAIN := local
-.PHONY: preflight build build-modern build-legacy build-preview build-ios build-simulator test test-portable test-network release
+.PHONY: preflight build build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator test test-portable test-network release
 preflight:
 	scripts/preflight.sh
 build:
 	python3 scripts/apple_build.py $(PROFILE) --signing $(SIGNING)
-build-modern build-legacy build-preview build-ios build-simulator:
+build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator:
 	python3 scripts/apple_build.py $(@:build-%=%) --signing $(SIGNING)
 test-portable:
 	python3 -m unittest discover -s Tests/BuildTools -p 'test_*.py'
@@ -15,7 +15,7 @@ test: test-portable
 	scripts/test-keys.sh
 	scripts/test-dns.sh
 	scripts/test-storage.sh
-	$(MAKE) -C Sources/WireGuardKitGo test WG_PROFILE=$(if $(filter legacy,$(PROFILE)),legacy,modern)
+	$(MAKE) -C Sources/WireGuardKitGo test WG_PROFILE=$(if $(filter legacy legacy-preview,$(PROFILE)),legacy,modern)
 test-network:
 	$(MAKE) -C Sources/WireGuardKitGo test-network
 release: test

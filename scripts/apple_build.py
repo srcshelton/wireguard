@@ -21,9 +21,11 @@ PROFILES = {
     "preview": ("macosx", "13.0", (platform.machine(),)),
     "modern": ("macosx", "13.0", ("arm64", "x86_64")),
     "legacy": ("macosx", "12.0", ("x86_64",)),
+    "legacy-preview": ("macosx", "12.0", ("x86_64",)),
     "ios": ("iphoneos", "15.0", ("arm64",)),
     "simulator": ("iphonesimulator", "15.0", ("arm64",)),
 }
+PREVIEW_PROFILES = {"preview", "legacy-preview", "simulator"}
 
 
 def run(*args):
@@ -39,13 +41,13 @@ def read(*args):
 
 
 def signing(mode, config, profile, release):
-    if release and (mode != "required" or profile in ("preview", "simulator")):
+    if release and (mode != "required" or profile in PREVIEW_PROFILES):
         raise ValueError("release requires an Apple-signed production target")
     if mode == "adhoc":
         return "local-explicit"
     if not any(config.values()) and mode == "auto":
         return "local-credentials-unavailable"
-    if profile in ("preview", "simulator"):
+    if profile in PREVIEW_PROFILES:
         raise ValueError("select local signing for preview or simulator")
     missing = sorted(key for key, value in config.items() if not value and key != "WG_HELPER_PROFILE")
     if missing:
@@ -132,6 +134,7 @@ def write_status(path, value):
 def build_locked(profile, mode, release):
     sdk, deployment, archs = PROFILES[profile]
     mac = sdk == "macosx"
+    compiler_profile = "legacy" if profile.startswith("legacy") else "modern"
     cfg = {k: os.environ.get(k, "") for k in ("WG_TEAM_ID", "WG_APP_ID", "WG_SIGN_IDENTITY",
                                               "WG_APP_PROFILE", "WG_EXTENSION_PROFILE")}
     if mac:
@@ -146,7 +149,7 @@ def build_locked(profile, mode, release):
     if read("xcodebuild", "-version") != XCODE:
         raise ValueError("select Xcode 27.2 build 27B52 using DEVELOPER_DIR")
     versions = json.loads((ROOT / "scripts/go-bridge/versions.json").read_text())
-    go_version = versions["legacy" if profile == "legacy" else "modern"]
+    go_version = versions[compiler_profile]
     go = shutil.which(os.environ.get("GO_BINARY", "go"))
     if not go:
         raise ValueError("Go compiler not found; set GO_BINARY")
@@ -159,7 +162,7 @@ def build_locked(profile, mode, release):
                   architectures=archs, minimum=deployment)
     if release and record["dirty"]:
         raise ValueError("a release archive requires a clean checkout")
-    name = cfg["WG_APP_ID"] if apple else "org.example.wireguard." + ("preview" if profile in ("preview", "simulator") else "local")
+    name = cfg["WG_APP_ID"] if apple else "org.example.wireguard." + ("preview" if profile in PREVIEW_PROFILES else "local")
     derived = output / ("DerivedData-apple" if apple else "DerivedData-local")
     destination = {"macosx": "macOS", "iphonesimulator": "iOS Simulator", "iphoneos": "iOS"}[sdk]
     args = ["xcodebuild", "-project", "WireGuard.xcodeproj", "-scheme", "WireGuardmacOS" if mac else "WireGuardiOS",
@@ -168,8 +171,8 @@ def build_locked(profile, mode, release):
             "ONLY_ACTIVE_ARCH=NO", "ARCHS=" + " ".join(archs),
             ("MACOSX" if mac else "IPHONEOS") + "_DEPLOYMENT_TARGET=" + deployment,
             "APP_ID_MACOS=" + name, "APP_ID_IOS=" + name, "GO_BINARY=" + go,
-            "WG_PROFILE=" + ("legacy" if profile == "legacy" else "modern")]
-    if profile in ("preview", "simulator"):
+            "WG_PROFILE=" + compiler_profile]
+    if profile in PREVIEW_PROFILES:
         args.append("SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) WG_PREVIEW")
     if apple:
         args.extend(["CODE_SIGN_STYLE=Manual", "CODE_SIGN_IDENTITY=" + cfg["WG_SIGN_IDENTITY"],
@@ -195,14 +198,14 @@ def build_locked(profile, mode, release):
         ext = contents / "PlugIns/WireGuardNetworkExtension.appex"
         helper = contents / "Library/LoginItems/WireGuardLoginItemHelper.app"
         nested = [ext] + ([helper] if mac else [])
-        if profile in ("preview", "simulator"):
+        if profile in PREVIEW_PROFILES:
             for component in nested:
                 shutil.rmtree(component)
             nested = []
         for component in nested + [bundle]:
             if not apple:
                 command = ["codesign", "--force", "--sign", "-", "--timestamp=none"]
-                if profile not in ("preview", "simulator"):
+                if profile not in PREVIEW_PROFILES:
                     osname = "macOS" if mac else "iOS"
                     if component == ext:
                         template = ROOT / f"Sources/WireGuardNetworkExtension/WireGuardNetworkExtension_{osname}.entitlements"

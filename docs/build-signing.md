@@ -7,6 +7,7 @@ make preflight
 make test
 make build-preview
 make build-modern
+make build-legacy-preview GO_BINARY=/path/to/go1.26.11/bin/go
 make build-legacy GO_BINARY=/path/to/go1.26.11/bin/go
 make build-ios
 make build-simulator
@@ -17,6 +18,7 @@ make test-ui
 | --- | --- |
 | preview | Native host architecture, macOS 13+, isolated simulated backend |
 | modern | Universal arm64 and x86_64, macOS 13+ |
+| legacy-preview | Intel x86_64, macOS 12+, isolated simulated backend for Monterey UI evaluation |
 | legacy | Intel x86_64, macOS 12+, same product identity as Modern |
 | ios | arm64 iPhone/iPad, iOS 15+ |
 | simulator | arm64 iOS Simulator, iOS 15+, isolated simulated backend |

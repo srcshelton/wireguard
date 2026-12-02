@@ -29,6 +29,7 @@ class SigningPolicyTests(unittest.TestCase):
         for mode, profile, overrides in [
                 ("auto", "modern", {}), ("adhoc", "modern", {}), ("required", "modern", {}),
                 ("required", "preview", {"WG_SIGN_IDENTITY": "Apple Distribution"}),
+                ("required", "legacy-preview", {"WG_SIGN_IDENTITY": "Apple Distribution"}),
                 ("required", "modern", {"WG_SIGN_IDENTITY": "Developer ID Application"})]:
             with self.subTest(mode=mode, profile=profile), self.assertRaises(ValueError):
                 apple_build.signing(mode, dict(self.config, **overrides), profile, True)

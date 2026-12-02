@@ -23,20 +23,28 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         self.window = window
         tools.onTunnelsManagerReady = { [weak self] manager in
             guard let self else { return }
-            let browser = TunnelBrowser(manager: manager) { [weak self] in self?.presentTools() }
-            let host = UIHostingController(rootView: browser)
-            window.rootViewController = host
-            self.tools.browserPresenter = host
-            if let url = options.urlContexts.first?.url {
-                self.presentTools { self.tools.importFromDisposableFile(url: url) }
-            } else if let shortcut = options.shortcutItem {
-                self.perform(shortcut)
-            } else if let name = session.stateRestorationActivity?.userInfo?["tunnel"] as? String {
-                self.presentTools { self.tools.showTunnelDetailForTunnel(named: name, animated: false, shouldToggleStatus: false) }
+            // The in-memory manager can become ready while UIKit is still
+            // attaching its initial controller to this scene.
+            DispatchQueue.main.async { [weak self] in
+                self?.showBrowser(manager: manager, window: window, options: options, session: session)
             }
         }
         window.rootViewController = tools
         window.makeKeyAndVisible()
+    }
+
+    private func showBrowser(manager: TunnelsManager, window: UIWindow, options: UIScene.ConnectionOptions, session: UISceneSession) {
+        let browser = TunnelBrowser(manager: manager) { [weak self] in self?.presentTools() }
+        let host = UIHostingController(rootView: browser)
+        window.rootViewController = host
+        self.tools.browserPresenter = host
+        if let url = options.urlContexts.first?.url {
+            self.presentTools { self.tools.importFromDisposableFile(url: url) }
+        } else if let shortcut = options.shortcutItem {
+            self.perform(shortcut)
+        } else if let name = session.stateRestorationActivity?.userInfo?["tunnel"] as? String {
+            self.presentTools { self.tools.showTunnelDetailForTunnel(named: name, animated: false, shouldToggleStatus: false) }
+        }
     }
 
     private func presentTools(_ completion: (() -> Void)? = nil) {

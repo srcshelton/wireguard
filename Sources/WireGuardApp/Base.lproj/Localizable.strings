@@ -464,3 +464,5 @@
 "configurationBusy" = "A configuration change is already in progress.";
 
 "previewMode" = "Preview · Simulated VPN";
+
+"previewStatusItem" = "Preview";

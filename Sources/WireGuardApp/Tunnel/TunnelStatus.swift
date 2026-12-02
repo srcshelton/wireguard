@@ -28,7 +28,7 @@ import NetworkExtension
         case .invalid:
             self = .inactive
         @unknown default:
-            fatalError()
+            self = .reasserting
         }
     }
 }
@@ -47,8 +47,8 @@ extension TunnelStatus: CustomDebugStringConvertible {
     }
 }
 
-extension NEVPNStatus: CustomDebugStringConvertible {
-    public var debugDescription: String {
+extension NEVPNStatus {
+    var logDescription: String {
         switch self {
         case .connected: return "connected"
         case .connecting: return "connecting"
@@ -57,7 +57,7 @@ extension NEVPNStatus: CustomDebugStringConvertible {
         case .reasserting: return "reasserting"
         case .invalid: return "invalid"
         @unknown default:
-            fatalError()
+            return "unknown"
         }
     }
 }

@@ -14,7 +14,8 @@ class QuickActionItem: UIApplicationShortcutItem {
         let numberOfItems = 10
         // Currently, only 4 items shown by iOS, but that can increase in the future.
         // iOS will discard additional items we give it.
-        var tunnelNames = RecentTunnelsTracker.recentlyActivatedTunnelNames(limit: numberOfItems)
+        let available = Set(allTunnelNames)
+        var tunnelNames = RecentTunnelsTracker.recentlyActivatedTunnelNames(limit: numberOfItems).filter(available.contains)
         let numberOfSlotsRemaining = numberOfItems - tunnelNames.count
         if numberOfSlotsRemaining > 0 {
             let moreTunnels = allTunnelNames.filter { !tunnelNames.contains($0) }.prefix(numberOfSlotsRemaining)

@@ -23,6 +23,12 @@ class StatusItemController {
     private var animationTimer: Timer?
 
     init() {
+        if TunnelsManager.isPreview {
+            statusItem.button?.title = tr("previewStatusItem")
+            statusItem.button?.imagePosition = .imageLeading
+            statusItem.button?.toolTip = tr("previewMode")
+            statusItem.length = NSStatusItem.variableLength
+        }
         updateStatusItemImage()
     }
 

@@ -62,6 +62,10 @@ class PacketTunnelProvider: NEPacketTunnelProvider {
                 errorNotifier.notify(PacketTunnelProviderError.couldNotStartBackend)
                 completionHandler(PacketTunnelProviderError.couldNotStartBackend)
 
+            case .updateWireGuardBackend(let errorCode):
+                wg_log(.error, message: "Tunnel configuration update failed (\(errorCode))")
+                completionHandler(adapterError)
+
             case .invalidState:
                 // Must never happen
                 fatalError()

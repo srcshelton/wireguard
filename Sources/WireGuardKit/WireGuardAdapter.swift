@@ -24,6 +24,9 @@ public enum WireGuardAdapterError: Error {
 
     /// Failure to start WireGuard backend.
     case startWireGuardBackend(Int32)
+
+    /// Failure to update a running WireGuard backend.
+    case updateWireGuardBackend(Int64)
 }
 
 /// Enum representing internal state of the `WireGuardAdapter`
@@ -48,7 +51,12 @@ public class WireGuardAdapter {
     private weak var packetTunnelProvider: NEPacketTunnelProvider?
 
     /// Log handler closure.
-    private let logHandler: LogHandler
+    private final class LogContext {
+        let handler: LogHandler
+        init(_ handler: @escaping LogHandler) { self.handler = handler }
+    }
+    private let logContext: LogContext
+    private var logHandler: LogHandler { logContext.handler }
 
     /// Private queue used to synchronize access to `WireGuardAdapter` members.
     private let workQueue = DispatchQueue(label: "WireGuardAdapterWorkQueue")
@@ -64,7 +72,15 @@ public class WireGuardAdapter {
                 _ = strcpy($0, "com.apple.net.utun_control")
             }
         }
-        for fd: Int32 in 0...1024 {
+        let expectedName: String?
+        if #available(iOS 18.0, macOS 15.0, *) {
+            guard let name = packetTunnelProvider?.virtualInterface?.name else { return nil }
+            expectedName = name
+        } else {
+            expectedName = nil
+        }
+        var candidate: (fd: Int32, name: String)?
+        for fd: Int32 in 0..<max(0, getdtablesize()) {
             var addr = sockaddr_ctl()
             var ret: Int32 = -1
             var len = socklen_t(MemoryLayout.size(ofValue: addr))
@@ -82,11 +98,17 @@ public class WireGuardAdapter {
                     continue
                 }
             }
-            if addr.sc_id == ctlInfo.ctl_id {
-                return fd
+            guard addr.sc_id == ctlInfo.ctl_id, let name = Self.interfaceName(for: fd) else { continue }
+            if let expectedName = expectedName {
+                if name == expectedName { return fd }
+            } else {
+                // Earlier releases cannot identify the provider's interface. Multiple
+                // file descriptors for one interface are safe, distinct interfaces are ambiguous.
+                if let candidate = candidate, candidate.name != name { return nil }
+                candidate = (fd, name)
             }
         }
-        return nil
+        return candidate?.fd
     }
 
     /// Returns a WireGuard version.
@@ -100,8 +122,10 @@ public class WireGuardAdapter {
     /// Returns the tunnel device interface name, or nil on error.
     /// - Returns: String.
     public var interfaceName: String? {
-        guard let tunnelFileDescriptor = self.tunnelFileDescriptor else { return nil }
+        return tunnelFileDescriptor.flatMap(Self.interfaceName(for:))
+    }
 
+    private static func interfaceName(for tunnelFileDescriptor: Int32) -> String? {
         var buffer = [UInt8](repeating: 0, count: Int(IFNAMSIZ))
 
         return buffer.withUnsafeMutableBufferPointer { mutableBufferPointer in
@@ -131,7 +155,7 @@ public class WireGuardAdapter {
     /// - Parameter logHandler: a log handler closure.
     public init(with packetTunnelProvider: NEPacketTunnelProvider, logHandler: @escaping LogHandler) {
         self.packetTunnelProvider = packetTunnelProvider
-        self.logHandler = logHandler
+        self.logContext = LogContext(logHandler)
 
         setupLogHandler()
     }
@@ -175,7 +199,7 @@ public class WireGuardAdapter {
     ///   - tunnelConfiguration: tunnel configuration.
     ///   - completionHandler: completion handler.
     public func start(tunnelConfiguration: TunnelConfiguration, completionHandler: @escaping (WireGuardAdapterError?) -> Void) {
-        workQueue.async {
+        workQueue.async { [self] in
             guard case .stopped = self.state else {
                 completionHandler(.invalidState)
                 return
@@ -262,7 +286,14 @@ public class WireGuardAdapter {
                     let (wgConfig, resolutionResults) = settingsGenerator.uapiConfiguration()
                     self.logEndpointResolutionResults(resolutionResults)
 
-                    wgSetConfig(handle, wgConfig)
+                    let result = wgSetConfig(handle, wgConfig)
+                    guard result == 0 else {
+                        // System routes and DNS already changed. A partially applied
+                        // IPC update cannot safely keep carrying the previous configuration.
+                        let error = WireGuardAdapterError.updateWireGuardBackend(result)
+                        self.packetTunnelProvider?.cancelTunnelWithError(error)
+                        throw error
+                    }
                     #if os(iOS)
                     wgDisableSomeRoamingForBrokenMobileSemantics(handle)
                     #endif
@@ -289,17 +320,17 @@ public class WireGuardAdapter {
 
     /// Setup WireGuard log handler.
     private func setupLogHandler() {
-        let context = Unmanaged.passUnretained(self).toOpaque()
+        let context = Unmanaged.passUnretained(logContext).toOpaque()
         wgSetLogger(context) { context, logLevel, message in
             guard let context = context, let message = message else { return }
 
-            let unretainedSelf = Unmanaged<WireGuardAdapter>.fromOpaque(context)
+            let logger = Unmanaged<LogContext>.fromOpaque(context)
                 .takeUnretainedValue()
 
             let swiftString = String(cString: message).trimmingCharacters(in: .newlines)
             let tunnelLogLevel = WireGuardLogLevel(rawValue: logLevel) ?? .verbose
 
-            unretainedSelf.logHandler(tunnelLogLevel, swiftString)
+            logger.handler(tunnelLogLevel, swiftString)
         }
     }
 
@@ -312,28 +343,17 @@ public class WireGuardAdapter {
     /// - Throws: an error of type `WireGuardAdapterError`.
     /// - Returns: `PacketTunnelSettingsGenerator`.
     private func setNetworkSettings(_ networkSettings: NEPacketTunnelNetworkSettings) throws {
+        let semaphore = DispatchSemaphore(value: 0)
         var systemError: Error?
-        let condition = NSCondition()
-
-        // Activate the condition
-        condition.lock()
-        defer { condition.unlock() }
-
-        self.packetTunnelProvider?.setTunnelNetworkSettings(networkSettings) { error in
+        packetTunnelProvider?.setTunnelNetworkSettings(networkSettings) { error in
             systemError = error
-            condition.signal()
+            semaphore.signal()
         }
-
-        // Packet tunnel's `setTunnelNetworkSettings` times out in certain
-        // scenarios & never calls the given callback.
-        let setTunnelNetworkSettingsTimeout: TimeInterval = 5 // seconds
-
-        if condition.wait(until: Date().addingTimeInterval(setTunnelNetworkSettingsTimeout)) {
-            if let systemError = systemError {
-                throw WireGuardAdapterError.setNetworkSettings(systemError)
-            }
-        } else {
-            self.logHandler(.error, "setTunnelNetworkSettings timed out after 5 seconds; proceeding anyway")
+        guard semaphore.wait(timeout: .now() + 5) == .success else {
+            throw WireGuardAdapterError.setNetworkSettings(URLError(.timedOut))
+        }
+        if let error = systemError {
+            throw WireGuardAdapterError.setNetworkSettings(error)
         }
     }
 
@@ -427,7 +447,9 @@ public class WireGuardAdapter {
                 let (wgConfig, resolutionResults) = settingsGenerator.endpointUapiConfiguration()
                 self.logEndpointResolutionResults(resolutionResults)
 
-                wgSetConfig(handle, wgConfig)
+                if wgSetConfig(handle, wgConfig) != 0 {
+                    self.logHandler(.error, "Could not update peer endpoints after network change")
+                }
                 wgDisableSomeRoamingForBrokenMobileSemantics(handle)
                 wgBumpSockets(handle)
             } else {

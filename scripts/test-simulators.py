@@ -14,7 +14,12 @@ SIM = ["xcrun", "simctl"]
 
 def test_family(family, runtimes):
     for runtime in runtimes:
-        for model in runtime["supportedDeviceTypes"]:
+        models = runtime["supportedDeviceTypes"]
+        if family == "ipad":
+            models = sorted(models, key=lambda item: not item["name"].startswith(("iPad (", "iPad mini")))
+        elif family == "iphone":
+            models = sorted(models, key=lambda item: "Pro" in item["name"] or "Max" in item["name"])
+        for model in models:
             name = model["name"]
             if ((family == "duo" and name == "iPhone Duo") or
                 (family == "ipad" and name.startswith("iPad")) or

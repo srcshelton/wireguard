@@ -16,6 +16,7 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private let tools = MainViewController()
     private var privacyCover: UIView?
+    private var pendingToolActions: [() -> Void] = []
     private var manager: TunnelsManager? { tools.tunnelsManager }
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
@@ -39,6 +40,11 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         let host = UIHostingController(rootView: browser)
         window.rootViewController = host
         self.tools.browserPresenter = host
+        defer {
+            let pending = pendingToolActions
+            pendingToolActions.removeAll()
+            for action in pending { presentTools(action) }
+        }
         if let url = options.urlContexts.first?.url {
             self.presentTools { self.tools.importFromDisposableFile(url: url) }
         } else if let shortcut = options.shortcutItem {
@@ -49,6 +55,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 
     private func presentTools(_ completion: (() -> Void)? = nil) {
+        if tools.browserPresenter == nil, let completion {
+            pendingToolActions.append(completion)
+            return
+        }
         guard let root = window?.rootViewController, root !== tools, tools.presentingViewController == nil else {
             completion?()
             return

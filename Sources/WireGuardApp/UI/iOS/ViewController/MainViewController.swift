@@ -11,6 +11,7 @@ class MainViewController: UISplitViewController {
     }
     var tunnelsManager: TunnelsManager?
     var onTunnelsManagerReady: ((TunnelsManager) -> Void)?
+    private var pendingManagerActions: [(TunnelsManager) -> Void] = []
     var tunnelsListVC: TunnelsListTableViewController?
 
     init() {
@@ -57,6 +58,9 @@ class MainViewController: UISplitViewController {
 
                 self.onTunnelsManagerReady?(tunnelsManager)
                 self.onTunnelsManagerReady = nil
+                let actions = self.pendingManagerActions
+                self.pendingManagerActions.removeAll()
+                for action in actions { action(tunnelsManager) }
             }
         }
     }
@@ -110,7 +114,7 @@ extension MainViewController {
         if let tunnelsManager = tunnelsManager {
             showTunnelDetailBlock(tunnelsManager)
         } else {
-            onTunnelsManagerReady = showTunnelDetailBlock
+            pendingManagerActions.append(showTunnelDetailBlock)
         }
     }
 
@@ -128,7 +132,7 @@ extension MainViewController {
         if let tunnelsManager = tunnelsManager {
             importFromFileBlock(tunnelsManager)
         } else {
-            onTunnelsManagerReady = importFromFileBlock
+            pendingManagerActions.append(importFromFileBlock)
         }
     }
 }

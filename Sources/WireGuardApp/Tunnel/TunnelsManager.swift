@@ -184,14 +184,14 @@ class TunnelsManager: ObservableObject {
         add(tunnelConfiguration: head) { [weak self, tail] result in
             DispatchQueue.main.async {
                 var numberSuccessfulCount = numberSuccessful
-                var lastError: TunnelsManagerError?
+                var latestError = lastError
                 switch result {
                 case .failure(let error):
-                    lastError = error
+                    latestError = error
                 case .success:
                     numberSuccessfulCount = numberSuccessful + 1
                 }
-                self?.addMultiple(tunnelConfigurations: tail, numberSuccessful: numberSuccessfulCount, lastError: lastError, completionHandler: completionHandler)
+                self?.addMultiple(tunnelConfigurations: tail, numberSuccessful: numberSuccessfulCount, lastError: latestError, completionHandler: completionHandler)
             }
         }
     }
@@ -521,11 +521,14 @@ class TunnelsManager: ObservableObject {
             if tunnelInOperation.status != .deactivating {
                 if tunnelInOperation.isActivateOnDemandEnabled {
                     setOnDemandEnabled(false, on: tunnelInOperation) { [weak self] error in
-                        guard error == nil else {
-                            wg_log(.error, message: "Unable to activate tunnel '\(tunnel.name)' because on-demand could not be disabled on active tunnel '\(tunnel.name)'")
+                        guard let self, self.waitingTunnel() === tunnel else { return }
+                        if let error {
+                            self.waiteeObservationToken = nil
+                            tunnel.status = .inactive
+                            self.activationDelegate?.tunnelActivationAttemptFailed(tunnel: tunnel, error: .cannotDisableOnDemand(error))
                             return
                         }
-                        self?.startDeactivation(of: tunnelInOperation)
+                        self.startDeactivation(of: tunnelInOperation)
                     }
                 } else {
                     startDeactivation(of: tunnelInOperation)
@@ -684,6 +687,7 @@ class TunnelContainer: NSObject {
     }
 
     var tunnelConfiguration: TunnelConfiguration? {
+        guard isTunnelAvailableToUser else { return nil }
         return tunnelProvider.tunnelConfiguration
     }
 
@@ -713,6 +717,7 @@ class TunnelContainer: NSObject {
     }
 
     func getRuntimeTunnelConfiguration(completionHandler: @escaping ((TunnelConfiguration?) -> Void)) {
+        guard isTunnelAvailableToUser else { completionHandler(nil); return }
         guard !TunnelsManager.isPreview, status != .inactive, let session = tunnelProvider.connection as? NETunnelProviderSession else {
             completionHandler(tunnelConfiguration)
             return

@@ -26,6 +26,14 @@ private final class TestManager: NETunnelProviderManager, @unchecked Sendable {
     override func removeFromPreferences(completionHandler: (@Sendable (Error?) -> Void)? = nil) { completionHandler?(writeError) }
 }
 
+private final class MixedImport: TunnelsManager {
+    override func add(tunnelConfiguration: TunnelConfiguration, onDemandOption: ActivateOnDemandOption = .off,
+                      completionHandler: @escaping (Result<TunnelContainer, TunnelsManagerError>) -> Void) {
+        if tunnelConfiguration.name == "test" { completionHandler(.failure(.configurationUnavailable)) }
+        else { completionHandler(.success(tunnel(at: 0))) }
+    }
+}
+
 @main
 private enum CheckStorage {
     static func main() throws {
@@ -79,7 +87,8 @@ private enum CheckStorage {
         registrations = [provider]
         manager.reload()
         let other = manager.tunnel(at: 0)
-        precondition(!other.isTunnelAvailableToUser)
+        precondition(!other.isTunnelAvailableToUser && other.tunnelConfiguration == nil)
+        other.getRuntimeTunnelConfiguration { precondition($0 == nil) }
         manager.remove(tunnel: other) { precondition($0 != nil) }
         manager.modify(tunnel: other, tunnelConfiguration: replacement, onDemandOption: .off) { precondition($0 != nil) }
         manager.setOnDemandEnabled(true, on: other) { precondition($0 != nil) }
@@ -114,6 +123,27 @@ private enum CheckStorage {
         enumerations[0]([], nil)
         enumerations[1]([], nil)
         precondition(Keychain.items[retired] == nil)
+        let activeProvider = TestManager(), nextProvider = TestManager()
+        precondition(activeProvider.setTunnelConfiguration(initial))
+        precondition(nextProvider.setTunnelConfiguration(replacement))
+        activeProvider.isOnDemandEnabled = true
+        activeProvider.isEnabled = true
+        activeProvider.writeError = NEVPNError(.configurationStale)
+        let switching = TunnelsManager(tunnelProviders: [activeProvider, nextProvider]) { $0([activeProvider, nextProvider], nil) }
+        let active = switching.tunnel(named: initial.name!)!
+        let next = switching.tunnel(named: replacement.name!)!
+        active.status = .active
+        switching.startActivation(of: next)
+        precondition(active.status == .active && next.status == .inactive && switching.waitingTunnel() == nil)
+        let mixed = MixedImport(tunnelProviders: [provider]) { $0([], nil) }
+        var finished = false
+        mixed.addMultiple(tunnelConfigurations: [initial, replacement]) { count, error in
+            precondition(count == 1 && error != nil)
+            finished = true
+        }
+        let deadline = Date().addingTimeInterval(3)
+        while !finished && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
+        precondition(finished)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }

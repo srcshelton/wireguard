@@ -36,6 +36,7 @@ enum TunnelsManagerError: WireGuardAppError {
 }
 
 enum TunnelsManagerActivationAttemptError: WireGuardAppError {
+    case cannotDisableOnDemand(TunnelsManagerError)
     case configurationUnavailable
     case tunnelIsNotInactive
     case failedWhileStarting(systemError: Error) // startTunnel() throwed
@@ -47,6 +48,8 @@ enum TunnelsManagerActivationAttemptError: WireGuardAppError {
         switch self {
         case .configurationUnavailable:
             return TunnelsManagerError.configurationUnavailable.alertText
+        case .cannotDisableOnDemand(let error):
+            return error.alertText
         case .tunnelIsNotInactive:
             return (tr("alertTunnelActivationErrorTunnelIsNotInactiveTitle"), tr("alertTunnelActivationErrorTunnelIsNotInactiveMessage"))
         case .failedWhileStarting(let systemError),

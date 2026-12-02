@@ -22,5 +22,5 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 xcodebuild test -project Tests/Interface/Interface.xcodeproj -scheme Interface \
     -sdk "$sdk" -destination "$destination" -parallel-testing-enabled NO \
-    -derivedDataPath ".build/interface-tests/${profile:-$sdk}" -resultBundlePath "$work/interface.xcresult" \
+    -derivedDataPath ".build/interface-tests/$sdk" -resultBundlePath "$work/interface.xcresult" \
     ${flags[@]+"${flags[@]}"} -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120

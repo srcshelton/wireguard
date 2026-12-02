@@ -527,3 +527,15 @@
 "macSettingsPreviewLogDetail" = "Preview connections are simulated. The VPN activity log is available in the provisioned app.";
 "macSettingsLogUnavailable" = "Activity log unavailable";
 "macSettingsLogUnavailableHint" = "WireGuard could not open its shared log file.";
+
+// macOS About
+"macAboutFork" = "Independent development fork · 2026 modernisation";
+"macAboutVersion" = "Version";
+"macAboutBuild" = "Build";
+"macAboutEngine" = "WireGuard Go";
+"macAboutUpstream" = "Original WireGuard app for Apple platforms";
+"macAboutTrademarks" = "“WireGuard” and the “WireGuard” logo are registered trademarks of Jason A. Donenfeld.";
+"macAboutProject" = "WireGuard project";
+"macAboutLicence" = "MIT licence";
+"macAboutLicenceUnavailable" = "The bundled licence could not be opened.";
+"macAboutDone" = "Done";

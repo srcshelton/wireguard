@@ -12,6 +12,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var tunnelsTracker: TunnelsTracker?
     var statusItemController: StatusItemController?
 
+    private var aboutWindow: NSWindow?
     private var toolsWindow: NSWindow?
     private let settingsSelection = SettingsSelection()
     var manageTunnelsWindowObject: NSWindow?
@@ -192,20 +193,18 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
 extension AppDelegate {
     @objc func aboutClicked() {
-        var appVersion = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "Unknown"
-        if let appBuild = Bundle.main.infoDictionary?["CFBundleVersion"] as? String {
-            appVersion += " (\(appBuild))"
+        if aboutWindow == nil {
+            let window = NSWindow(contentViewController: NSHostingController(rootView: MacAbout()))
+            window.title = tr("macMenuAbout")
+            window.identifier = NSUserInterfaceItemIdentifier("wireguard-about")
+            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.isReleasedWhenClosed = false
+            window.center()
+            aboutWindow = window
         }
-        let appVersionString = [
-            tr(format: "macAppVersion (%@)", appVersion),
-            tr(format: "macGoBackendVersion (%@)", WIREGUARD_GO_VERSION)
-        ].joined(separator: "\n")
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationVersion: appVersionString,
-            .version: "",
-            .credits: ""
-        ])
+        setDockIconAndMainMenuVisibility(isVisible: true) { [weak self] in
+            self?.aboutWindow?.makeKeyAndOrderFront(nil)
+        }
     }
 }
 

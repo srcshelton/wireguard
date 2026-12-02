@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: MIT
+import SwiftUI
+
+struct MacAbout: View {
+    private let bundle = Bundle.main
+    private let licence = Bundle.main.url(forResource: "COPYING", withExtension: nil)
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    @State private var showingLicence = false
+
+    var body: some View {
+        VStack(spacing: 18) {
+            VStack(spacing: 4) {
+                Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSWorkspace.shared.icon(forFile: bundle.bundlePath))
+                    .resizable().scaledToFit().frame(width: 94, height: 94)
+                    .accessibilityHidden(true)
+                Text("WireGuard").font(.system(size: 28, weight: .bold))
+                Text(tr("macAboutFork")).font(.subheadline).foregroundStyle(.secondary)
+            }
+
+            VStack(spacing: 9) {
+                metadata("macAboutVersion", info("CFBundleShortVersionString"), id: "about-version")
+                Divider()
+                metadata("macAboutBuild", info("CFBundleVersion"), id: "about-build")
+                Divider()
+                metadata("macAboutEngine", WIREGUARD_GO_VERSION, id: "about-engine")
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
+
+            VStack(spacing: 5) {
+                Text(tr("macAboutUpstream")).font(.subheadline.weight(.semibold))
+                Text(verbatim: licence?.components(separatedBy: .newlines).first ?? info("NSHumanReadableCopyright"))
+                Text(tr("macAboutTrademarks")).foregroundStyle(.secondary)
+            }
+            .font(.caption).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            .textSelection(.enabled)
+
+            HStack(spacing: 18) {
+                Link(tr("macAboutProject"), destination: URL(string: "https://www.wireguard.com/")!)
+                Button(tr("macAboutLicence")) { showingLicence = true }
+                    .accessibilityIdentifier("about-license")
+            }
+        }
+        .padding(.horizontal, 30).padding(.vertical, 20)
+        .frame(width: 440)
+        .sheet(isPresented: $showingLicence) { licenceSheet }
+    }
+
+    private func info(_ key: String) -> String {
+        bundle.infoDictionary?[key] as? String ?? "—"
+    }
+
+    private func metadata(_ label: String, _ value: String, id: String) -> some View {
+        HStack {
+            Text(tr(label)).foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            Text(verbatim: value).monospacedDigit().textSelection(.enabled).accessibilityIdentifier(id)
+        }
+    }
+
+    private var licenceSheet: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(tr("macAboutLicence")).font(.title2.bold())
+            ScrollView {
+                Text(verbatim: licence ?? tr("macAboutLicenceUnavailable"))
+                    .font(.body).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("about-license-text")
+            }
+            Divider()
+            HStack {
+                Spacer()
+                Button(tr("macAboutDone")) { showingLicence = false }
+                    .keyboardShortcut(.defaultAction)
+            }
+        }
+        .onExitCommand { showingLicence = false }
+        .padding(22).frame(width: 520, height: 420)
+    }
+}

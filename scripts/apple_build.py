@@ -23,7 +23,7 @@ PROFILES = {
     "legacy": ("macosx", "12.0", ("x86_64",)),
     "legacy-preview": ("macosx", "12.0", ("x86_64",)),
     "ios": ("iphoneos", "15.0", ("arm64",)),
-    "simulator": ("iphonesimulator", "15.0", ("arm64",)),
+    "simulator": ("iphonesimulator", "15.0", ("arm64", "x86_64")),
 }
 PREVIEW_PROFILES = {"preview", "legacy-preview", "simulator"}
 
@@ -167,7 +167,7 @@ def build_locked(profile, mode, release):
     destination = {"macosx": "macOS", "iphonesimulator": "iOS Simulator", "iphoneos": "iOS"}[sdk]
     args = ["xcodebuild", "-project", "WireGuard.xcodeproj", "-scheme", "WireGuardmacOS" if mac else "WireGuardiOS",
             "-configuration", "Release", "-sdk", sdk, "-destination", "generic/platform=" + destination,
-            "-derivedDataPath", derived, "-disableAutomaticPackageResolution", "-quiet",
+            "-derivedDataPath", derived, "-disableAutomaticPackageResolution",
             "ONLY_ACTIVE_ARCH=NO", "ARCHS=" + " ".join(archs),
             ("MACOSX" if mac else "IPHONEOS") + "_DEPLOYMENT_TARGET=" + deployment,
             "APP_ID_MACOS=" + name, "APP_ID_IOS=" + name, "GO_BINARY=" + go,
@@ -198,11 +198,12 @@ def build_locked(profile, mode, release):
         ext = contents / "PlugIns/WireGuardNetworkExtension.appex"
         helper = contents / "Library/LoginItems/WireGuardLoginItemHelper.app"
         nested = [ext] + ([helper] if mac else [])
-        if profile in PREVIEW_PROFILES:
-            for component in nested:
-                shutil.rmtree(component)
-            nested = []
         for component in nested + [bundle]:
+            if component == bundle and profile in PREVIEW_PROFILES:
+                # Verify the compiled provider (and helper) before omitting
+                # these services from the deliverable interactive preview.
+                for service in nested:
+                    shutil.rmtree(service)
             if not apple:
                 command = ["codesign", "--force", "--sign", "-", "--timestamp=none"]
                 if profile not in PREVIEW_PROFILES:
@@ -219,6 +220,14 @@ def build_locked(profile, mode, release):
                     command.extend(["--entitlements", entitlements])
                 run(*command, component)
             verify_bundle(component, archs, sdk, deployment)
+            if not apple:
+                details = subprocess.check_output(["codesign", "-dv", component], stderr=subprocess.STDOUT)
+                if b"Signature=adhoc" not in details.splitlines():
+                    raise ValueError("local signature identity verification failed")
+                if profile not in PREVIEW_PROFILES:
+                    signed = capture("codesign", "-d", "--entitlements", "-", component)
+                    if plistlib.loads(signed) != plistlib.loads(entitlements.read_bytes()):
+                        raise ValueError("local signature entitlements differ from target settings")
             if apple:
                 suffix = ".network-extension" if component == ext else ".login-item-helper" if component == helper else ""
                 verify_profile(component, name + suffix, cfg, release, component == helper)

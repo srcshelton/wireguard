@@ -21,11 +21,11 @@ make test-ui
 | legacy-preview | Intel x86_64, macOS 12+, isolated simulated backend for Monterey UI evaluation |
 | legacy | Intel x86_64, macOS 12+, same product identity as Modern |
 | ios | arm64 iPhone/iPad, iOS 15+ |
-| simulator | arm64 iOS Simulator, iOS 15+, isolated simulated backend |
+| simulator | arm64 and x86_64 iOS Simulator, iOS 15+, isolated simulated backend |
 
 `make build PROFILE=<profile> SIGNING=<mode>` puts the app and a machine-readable signing receipt in `.build/apple/<profile>/`. Open `.build/apple/preview/WireGuard.app` to use the macOS preview. Credential-free production builds compile the provider and retain its requested entitlements. They require Apple provisioning before physical-device VPN use. Only the preview and simulator packages omit the provider and use isolated mock profiles. The host SDK, patched compiler, deployment target and profile determine the build inputs. Keep the local Go module cache between builds. Reassess Legacy when the 1.26 series ceases receiving security fixes or an engine update requires a newer Go compiler.
 
-`make test` runs the signing policy, key generation, profile-storage, split-DNS and engine tests. `make test-ui` builds the two previews and runs the XCUITests on macOS and disposable iPhone, iPad and available Duo simulators. Use `python3 scripts/test-simulators.py iphone|ipad|duo` to select one family after building the simulator preview. Missing device types/runtime are reported as skips. `make test-network` exercises actual utun interfaces on an isolated, explicitly designated macOS worker with passwordless sudo. Run `make test-extended` on such a worker for all suites. [Hardware and resolver qualification](hardware-testing.md)
+`make test` runs the signing policy, key generation, profile-storage, split-DNS and engine tests. `make test-ui` builds the two previews and runs the XCUITests on macOS and disposable iPhone, iPad and available Duo simulators. Use `python3 scripts/test-simulators.py iphone|ipad|duo` to select one family after building the simulator preview. Missing device types/runtime are reported as skips. Extended CI also runs the cross-built Legacy preview on a hosted Intel Mac with macOS 15. Monterey runtime qualification uses the physical Intel Mac. `make test-network` exercises actual utun interfaces on an isolated, explicitly designated macOS worker with passwordless sudo. Run `make test-extended` on such a worker for all suites. [Hardware and resolver qualification](hardware-testing.md)
 
 ## Apple credentials
 

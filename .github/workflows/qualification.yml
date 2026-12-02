@@ -76,6 +76,48 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+      - if: matrix.profile == 'legacy' && github.event_name != 'push'
+        run: |
+          make build-legacy-preview SIGNING=adhoc
+          scripts/package-artifact.sh legacy-preview
+      - if: matrix.profile == 'legacy' && github.event_name != 'push'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: local-legacy-preview
+          path: |
+            .build/apple/legacy-preview/WireGuard-legacy-preview.zip
+            .build/apple/legacy-preview/signing-status.json
+            .build/apple/legacy-preview/SHA256SUMS
+            .build/apple/legacy-preview/COPYING
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 5
+
+  intel-interface:
+    if: github.event_name != 'push'
+    needs: build
+    runs-on: macos-15-intel
+    timeout-minutes: 15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: local-legacy-preview
+          path: .build/apple/preview
+      - name: Verify and run the prebuilt Intel UI
+        run: |
+          cd .build/apple/preview
+          test "$(uname -m)" = x86_64
+          shasum -a 256 -c SHA256SUMS
+          ditto -xk WireGuard-legacy-preview.zip .
+          codesign --verify --deep --strict WireGuard.app
+          cd ../../..
+          scripts/test-interface.sh macos
+
   network:
     runs-on: xcode-27
     timeout-minutes: 20

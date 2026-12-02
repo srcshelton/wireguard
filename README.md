@@ -55,6 +55,10 @@ The preview builds support configuration editing and simulated tunnel activity w
 Note that if you ship your app for both iOS and macOS, make sure to repeat the steps 2-4 twice, 
 once per platform.
 
+## Trademark
+
+“WireGuard” and the “WireGuard” logo are registered trademarks of Jason A. Donenfeld. The dragon artwork in this development fork is derived from the upstream vector. Public use of the fork’s branding requires review under the project’s trademark policy. [WireGuard](https://www.wireguard.com/) · [Trademark policy and permission requests](https://www.wireguard.com/trademark-policy/)
+
 ## MIT License
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of

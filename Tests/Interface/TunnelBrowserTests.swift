@@ -23,7 +23,7 @@ final class TunnelBrowserTests: XCTestCase {
         // First-boot system prompts can take keyboard focus. Preserve only the
         // system alert title when a test fails; the editor contains a private key.
         addTeardownBlock {
-            guard self.testRun?.hasSucceeded == false else { return }
+            guard let result = self.testRun, result.totalFailureCount > 0 else { return }
             let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
             for alert in springboard.alerts.allElementsBoundByIndex {
                 print("SpringBoard alert during UI test: " + alert.label)
@@ -47,7 +47,7 @@ final class TunnelBrowserTests: XCTestCase {
         #endif
         let activate = app.buttons["Activate"]
         if !activate.waitForExistence(timeout: 3) {
-            app.descendants(matching: .any).matching(identifier: "Qualification").firstMatch.pressControl()
+            app.descendants(matching: .any).matching(identifier: "profile-Qualification").firstMatch.pressControl()
         }
         XCTAssertTrue(activate.waitForExistence(timeout: 5))
         activate.pressControl()

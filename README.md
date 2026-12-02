@@ -9,6 +9,14 @@ Run `make build-preview` for the isolated macOS configuration preview,
 `make build-modern` for the universal macOS application, and `make test` for
 the ordinary qualification suite. [Build profiles, signing and CI instructions](docs/build-signing.md)
 
+## Domain-based DNS
+
+Set `DNSMatchDomains` in the interface section to send matching domain suffixes to the configured tunnel DNS servers. The Apple resolver applies these rules on a split-route tunnel. Profiles without the property retain the original resolver behavior. [Configuration examples, limitations and resolver tests](docs/split-dns.md)
+
+## Testing on hardware
+
+The preview builds support configuration editing and simulated tunnel activity without Developer Program membership. The standalone integration tests exercise the WireGuard engine with real encrypted traffic. The packet-tunnel app extension requires Apple provisioning for device testing. [Network integration tests](docs/go-network-tests.md) · [Installation and hardware qualification](docs/hardware-testing.md)
+
 ## WireGuardKit integration
 
 1. Open your Xcode project and add the Swift package with the following URL:
@@ -27,13 +35,8 @@ the ordinary qualification suite. [Build profiles, signing and CI instructions](
      placeholder with the name of the platform. For example, when targeting macOS use `macOS`, or 
      when targeting iOS use `iOS`.
      Make sure the build tool is set to: `/usr/bin/make` (default).
-   - In the appeared "Info" tab of a newly created target, type in the "Directory" path under 
-     the "External Build Tool Configuration":
-     
-     ```
-     ${BUILD_DIR%Build/*}SourcePackages/checkouts/wireguard-apple/Sources/WireGuardKitGo
-     ```
-     
+   - Under External Build Tool Configuration, set Directory to `Sources/WireGuardKitGo` in the matching checkout. Retain the checkout's `scripts/go-bridge` directory alongside its `Sources` directory.
+
    - Switch to "Build Settings" and find `SDKROOT`.
      Type in `macosx` if you target macOS, or type in `iphoneos` if you target iOS.
    

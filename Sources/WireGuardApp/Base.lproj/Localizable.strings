@@ -472,3 +472,25 @@
 "dnsServersList" = "DNS servers: %@";
 "dnsSearchList" = "DNS search domains: %@";
 "dnsMatchList" = "DNS match domains: %@";
+
+"browserTunnels" = "Tunnels";
+"browserPeers" = "Peers";
+"browserDNSServers" = "DNS servers";
+"browserDNSSearch" = "Search domains";
+
+// Configuration editor
+"editorProfileName" = "Profile name";
+"editorConfigurationSource" = "Configuration source";
+"editorPrivateKeyHint" = "This configuration contains the tunnel’s private key.";
+"editorInvalidLine" = "Use [Interface] or [Peer] for a section and write each setting as Key = Value.";
+"editorDuplicateSetting" = "Remove the duplicate setting from this section.";
+
+"browserNoActiveTunnel" = "No active tunnel";
+"browserSavedTunnels" = "Saved tunnels: %ld";
+
+"browserRoutesAll" = "All IPv4 and IPv6 traffic";
+"browserRoutesIPv4" = "All IPv4 traffic";
+"browserRoutesIPv6" = "All IPv6 traffic";
+"browserNoRoutes" = "No configured routes";
+
+"browserActions" = "Tunnel actions";

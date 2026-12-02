@@ -238,8 +238,11 @@ extension AppDelegate: StatusMenuWindowDelegate {
                 self?.showTunnelTools(manager: tunnelsManager)
             }
             let window = NSWindow(contentViewController: NSHostingController(rootView: browser))
-            window.title = tr(TunnelsManager.isPreview ? "previewMode" : "macWindowTitleManageTunnels")
-            window.setContentSize(NSSize(width: 800, height: 480))
+            window.title = tr("tunnelsListTitle")
+            window.styleMask.insert(.fullSizeContentView)
+            window.toolbarStyle = .unified
+            window.titlebarAppearsTransparent = true
+            window.setContentSize(NSSize(width: 960, height: 640))
             window.setFrameAutosaveName(NSWindow.FrameAutosaveName("ManageTunnelsWindow")) // Auto-save window position and size
             manageTunnelsWindowObject = window
             window.isReleasedWhenClosed = false

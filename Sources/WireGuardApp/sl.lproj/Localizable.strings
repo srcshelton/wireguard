@@ -446,3 +446,10 @@
 
 "donateLink" = "♥ Donirajte projektu WireGuard";
 "macTunnelsMenuTitle" = "Tunnels";
+
+// Configuration editor
+"editorProfileName" = "Ime profila";
+"editorConfigurationSource" = "Besedilo konfiguracije";
+"editorPrivateKeyHint" = "Ta konfiguracija vsebuje zasebni ključ predora.";
+"editorInvalidLine" = "Za razdelek uporabite [Interface] ali [Peer] in vsako nastavitev zapišite v obliki Ključ = Vrednost.";
+"editorDuplicateSetting" = "Iz tega razdelka odstranite podvojeno nastavitev.";

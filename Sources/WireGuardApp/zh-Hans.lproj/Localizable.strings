@@ -446,3 +446,10 @@
 
 "donateLink" = "♥ 为 WireGuard 捐赠";
 "macTunnelsMenuTitle" = "Tunnels";
+
+// Configuration editor
+"editorProfileName" = "配置名称";
+"editorConfigurationSource" = "配置文本";
+"editorPrivateKeyHint" = "此配置包含隧道的私钥。";
+"editorInvalidLine" = "请使用 [Interface] 或 [Peer] 作为节标题，并以“键 = 值”的格式填写每项设置。";
+"editorDuplicateSetting" = "请移除此节中重复的设置。";

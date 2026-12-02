@@ -277,3 +277,10 @@
 "tunnelOnDemandOptionWiFiOrEthernet" = "Wi-Fi or ethernet";
 "macToggleStatusButtonActivate" = "Activate";
 "macAlertNameIsEmpty" = "Name is required";
+
+// Configuration editor
+"editorProfileName" = "Nom del perfil";
+"editorConfigurationSource" = "Codi de configuració";
+"editorPrivateKeyHint" = "Aquesta configuració conté la clau privada del túnel.";
+"editorInvalidLine" = "Utilitzeu [Interface] o [Peer] per a cada secció i escriviu cada paràmetre com a Clau = Valor.";
+"editorDuplicateSetting" = "Elimineu el paràmetre duplicat d’aquesta secció.";

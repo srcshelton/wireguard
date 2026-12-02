@@ -686,6 +686,13 @@ class TunnelContainer: NSObject {
         }
     }
 
+    var endpointSummary: String? {
+        if TunnelsManager.isPreview { return tunnelConfiguration?.peers.first?.endpoint?.stringRepresentation }
+        guard isTunnelAvailableToUser, let address = tunnelProvider.protocolConfiguration?.serverAddress,
+              address != "Unspecified", address != "Multiple endpoints" else { return nil }
+        return address
+    }
+
     var tunnelConfiguration: TunnelConfiguration? {
         guard isTunnelAvailableToUser else { return nil }
         return tunnelProvider.tunnelConfiguration

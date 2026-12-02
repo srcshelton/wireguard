@@ -396,3 +396,10 @@
 "alertNoTunnelsInImportedZipArchiveMessage" = "No .conf tunnel files were found inside the zip archive.";
 "alertTunnelActivationFileDescriptorFailureMessage" = "Unable to determine TUN device file descriptor.";
 "macAlertNameIsEmpty" = "Name is required";
+
+// Configuration editor
+"editorProfileName" = "Nombre del perfil";
+"editorConfigurationSource" = "Texto de configuración";
+"editorPrivateKeyHint" = "Esta configuración contiene la clave privada del túnel.";
+"editorInvalidLine" = "Usa [Interface] o [Peer] para cada sección y escribe cada ajuste como Clave = Valor.";
+"editorDuplicateSetting" = "Elimina el ajuste duplicado de esta sección.";

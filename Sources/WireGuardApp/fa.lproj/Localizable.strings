@@ -406,3 +406,10 @@
 "alertCantOpenOutputZipFileForWritingTitle" = "Unable to create zip archive";
 "alertNoTunnelsInImportedZipArchiveMessage" = "No .conf tunnel files were found inside the zip archive.";
 "alertTunnelActivationFileDescriptorFailureMessage" = "Unable to determine TUN device file descriptor.";
+
+// Configuration editor
+"editorProfileName" = "نام نمایه";
+"editorConfigurationSource" = "متن پیکربندی";
+"editorPrivateKeyHint" = "این پیکربندی شامل کلید خصوصی تونل است.";
+"editorInvalidLine" = "برای هر بخش از [Interface] یا [Peer] استفاده کنید و هر تنظیم را به صورت Key = Value بنویسید.";
+"editorDuplicateSetting" = "تنظیم تکراری را از این بخش حذف کنید.";

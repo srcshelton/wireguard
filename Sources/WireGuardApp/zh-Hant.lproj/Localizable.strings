@@ -271,3 +271,10 @@
 "alertTunnelActivationFileDescriptorFailureMessage" = "Unable to determine TUN device file descriptor.";
 "tunnelOnDemandOptionWiFiOrEthernet" = "Wi-Fi or ethernet";
 "macAlertNameIsEmpty" = "Name is required";
+
+// Configuration editor
+"editorProfileName" = "設定檔名稱";
+"editorConfigurationSource" = "設定檔原文";
+"editorPrivateKeyHint" = "此設定檔包含通道的私密金鑰。";
+"editorInvalidLine" = "請使用 [Interface] 或 [Peer] 作為區段標題，並以「鍵 = 值」的格式填寫每項設定。";
+"editorDuplicateSetting" = "請移除此區段中重複的設定。";

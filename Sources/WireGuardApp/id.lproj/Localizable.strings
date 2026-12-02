@@ -273,3 +273,10 @@
 "alertTunnelActivationFileDescriptorFailureMessage" = "Unable to determine TUN device file descriptor.";
 "tunnelOnDemandOptionWiFiOrEthernet" = "Wi-Fi or ethernet";
 "macAlertNameIsEmpty" = "Name is required";
+
+// Configuration editor
+"editorProfileName" = "Nama profil";
+"editorConfigurationSource" = "Teks konfigurasi";
+"editorPrivateKeyHint" = "Konfigurasi ini berisi kunci privat terowongan.";
+"editorInvalidLine" = "Gunakan [Interface] atau [Peer] untuk setiap bagian dan tulis setiap pengaturan dalam bentuk Kunci = Nilai.";
+"editorDuplicateSetting" = "Hapus pengaturan yang berulang dari bagian ini.";

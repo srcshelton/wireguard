@@ -7,33 +7,27 @@ import NetworkExtension
 
 #if WG_PREVIEW || targetEnvironment(simulator)
 class MockTunnels {
-    static let tunnelNames = [
-        "demo",
-        "edgesecurity",
-        "home",
-        "office",
-        "infra-fr",
-        "infra-us",
-        "krantz",
-        "metheny",
-        "frisell"
+    // Reserved examples stay inside the preview's in-memory manager.
+    private static let profiles = [
+        (name: "Home", host: "home.example.net", subnet: 24, domain: "home.arpa"),
+        (name: "Office", host: "office.example.net", subnet: 37, domain: "office.example"),
+        (name: "Studio", host: "studio.example.net", subnet: 45, domain: "studio.example"),
+        (name: "Travel", host: "travel.example.net", subnet: 52, domain: ""),
+        (name: "demo", host: "demo.example.net", subnet: 80, domain: "")
     ]
-    static let address = "192.168.%d.%d/32"
-    static let dnsServers = ["8.8.8.8", "8.8.4.4"]
-    static let endpoint = "demo.wireguard.com:51820"
-    static let allowedIPs = "0.0.0.0/0"
 
     static func createMockTunnels() -> [NETunnelProviderManager] {
-        return tunnelNames.compactMap { tunnelName -> NETunnelProviderManager? in
+        return profiles.compactMap { profile -> NETunnelProviderManager? in
             guard let key = PrivateKey.generate(), let peerKey = PrivateKey.generate() else { return nil }
-
+            let tunnelName = profile.name
             var interface = InterfaceConfiguration(privateKey: key)
-            interface.addresses = [IPAddressRange(from: String(format: address, Int.random(in: 1 ... 10), Int.random(in: 1 ... 254)))!]
-            interface.dns = dnsServers.map { DNSServer(from: $0)! }
+            interface.addresses = [IPAddressRange(from: "10.\(profile.subnet).0.2/32")!]
+            interface.dns = [DNSServer(from: "10.\(profile.subnet).0.1")!]
+            if let domain = DNSMatchDomain(profile.domain) { interface.dnsMatchDomains = [domain] }
 
             var peer = PeerConfiguration(publicKey: peerKey.publicKey)
-            peer.endpoint = Endpoint(from: endpoint)
-            peer.allowedIPs = [IPAddressRange(from: allowedIPs)!]
+            peer.endpoint = Endpoint(from: "\(profile.host):51820")
+            peer.allowedIPs = [IPAddressRange(from: profile.domain.isEmpty ? "0.0.0.0/0" : "10.\(profile.subnet).0.0/24")!]
 
             let tunnelConfiguration = TunnelConfiguration(name: tunnelName, interface: interface, peers: [peer])
 

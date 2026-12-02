@@ -446,3 +446,10 @@
 
 "donateLink" = "♥ WireGuard Projesine Bağış Yapın";
 "macTunnelsMenuTitle" = "Tunnels";
+
+// Configuration editor
+"editorProfileName" = "Profil adı";
+"editorConfigurationSource" = "Yapılandırma metni";
+"editorPrivateKeyHint" = "Bu yapılandırma tünelin özel anahtarını içerir.";
+"editorInvalidLine" = "Her bölüm için [Interface] veya [Peer] kullanın ve her ayarı Anahtar = Değer biçiminde yazın.";
+"editorDuplicateSetting" = "Bu bölümde yinelenen ayarı kaldırın.";

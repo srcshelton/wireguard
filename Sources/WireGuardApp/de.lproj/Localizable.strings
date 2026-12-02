@@ -446,3 +446,10 @@
 
 "donateLink" = "♥ Spende an das WireGuard Projekt";
 "macTunnelsMenuTitle" = "Tunnels";
+
+// Configuration editor
+"editorProfileName" = "Profilname";
+"editorConfigurationSource" = "Konfigurationstext";
+"editorPrivateKeyHint" = "Diese Konfiguration enthält den privaten Schlüssel des Tunnels.";
+"editorInvalidLine" = "Verwende [Interface] oder [Peer] für einen Abschnitt und schreibe jede Einstellung als Schlüssel = Wert.";
+"editorDuplicateSetting" = "Entferne die doppelte Einstellung aus diesem Abschnitt.";

@@ -446,3 +446,10 @@
 
 "donateLink" = "♥ ਵਾਇਰਗਾਰਡ ਪਰੋਜੈਕਟ ਨੂੰ ਦਾਨ ਦਿਓ";
 "macTunnelsMenuTitle" = "Tunnels";
+
+// Configuration editor
+"editorProfileName" = "ਪ੍ਰੋਫਾਈਲ ਦਾ ਨਾਂ";
+"editorConfigurationSource" = "ਸੰਰਚਨਾ ਦਾ ਪਾਠ";
+"editorPrivateKeyHint" = "ਇਸ ਸੰਰਚਨਾ ਵਿੱਚ ਟਨਲ ਦੀ ਪ੍ਰਾਈਵੇਟ ਕੁੰਜੀ ਹੈ।";
+"editorInvalidLine" = "ਹਰੇਕ ਭਾਗ ਲਈ [Interface] ਜਾਂ [Peer] ਵਰਤੋ ਅਤੇ ਹਰੇਕ ਸੈਟਿੰਗ ਨੂੰ Key = Value ਦੇ ਰੂਪ ਵਿੱਚ ਲਿਖੋ।";
+"editorDuplicateSetting" = "ਇਸ ਭਾਗ ਵਿੱਚੋਂ ਦੁਹਰਾਈ ਹੋਈ ਸੈਟਿੰਗ ਹਟਾਓ।";

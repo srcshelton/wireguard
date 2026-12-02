@@ -55,7 +55,14 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Preview · Simulated VPN"].firstMatch.exists)
         app.buttons["Deactivate"].pressControl()
         XCTAssertTrue(app.staticTexts["Inactive"].waitForExistence(timeout: 5))
-        app.buttons["Delete"].pressControl()
+        let actions = app.descendants(matching: .any).matching(identifier: "tunnel-actions").firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 5))
+        actions.pressControl()
+        #if os(macOS)
+        app.menuItems["Delete"].firstMatch.pressControl()
+        #else
+        app.buttons["Delete"].firstMatch.pressControl()
+        #endif
         let confirmation = app.buttons.matching(identifier: "confirm-remove-profile").firstMatch
         // AppKit may expose the native alert button using its title alone.
         if confirmation.waitForExistence(timeout: 2) {

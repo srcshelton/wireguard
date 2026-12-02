@@ -404,3 +404,10 @@
 "alertCantOpenOutputZipFileForWritingTitle" = "Unable to create zip archive";
 "alertNoTunnelsInImportedZipArchiveMessage" = "No .conf tunnel files were found inside the zip archive.";
 "alertTunnelActivationFileDescriptorFailureMessage" = "Unable to determine TUN device file descriptor.";
+
+// Configuration editor
+"editorProfileName" = "Profiilin nimi";
+"editorConfigurationSource" = "Määritysteksti";
+"editorPrivateKeyHint" = "Määritys sisältää tunnelin yksityisen avaimen.";
+"editorInvalidLine" = "Aloita osio tunnisteella [Interface] tai [Peer] ja kirjoita jokainen asetus muodossa Avain = Arvo.";
+"editorDuplicateSetting" = "Poista osiosta päällekkäinen asetus.";

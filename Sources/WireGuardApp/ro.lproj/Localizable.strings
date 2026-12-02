@@ -446,3 +446,10 @@
 
 "donateLink" = "♥ Donează pentru proiectul WireGuard";
 "macTunnelsMenuTitle" = "Tunnels";
+
+// Configuration editor
+"editorProfileName" = "Numele profilului";
+"editorConfigurationSource" = "Textul configurației";
+"editorPrivateKeyHint" = "Această configurație conține cheia privată a tunelului.";
+"editorInvalidLine" = "Folosește [Interface] sau [Peer] pentru fiecare secțiune și scrie fiecare setare sub forma Cheie = Valoare.";
+"editorDuplicateSetting" = "Elimină setarea duplicată din această secțiune.";

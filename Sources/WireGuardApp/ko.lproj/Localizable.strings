@@ -254,3 +254,10 @@
 "tunnelOnDemandOptionWiFiOrEthernet" = "Wi-Fi or ethernet";
 "macToggleStatusButtonActivate" = "Activate";
 "macAlertNameIsEmpty" = "Name is required";
+
+// Configuration editor
+"editorProfileName" = "프로필 이름";
+"editorConfigurationSource" = "구성 원문";
+"editorPrivateKeyHint" = "이 구성에는 터널의 개인 키가 포함되어 있습니다.";
+"editorInvalidLine" = "각 섹션에 [Interface] 또는 [Peer]를 사용하고 각 설정을 키 = 값 형식으로 작성하세요.";
+"editorDuplicateSetting" = "이 섹션에서 중복된 설정을 삭제하세요.";

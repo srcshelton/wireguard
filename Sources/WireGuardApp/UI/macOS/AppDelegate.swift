@@ -68,29 +68,32 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc func confirmAndQuit() {
-        let alert = NSAlert()
-        alert.messageText = tr("macConfirmAndQuitAlertMessage")
-        if let currentTunnel = tunnelsTracker?.currentTunnel, currentTunnel.status == .active || currentTunnel.status == .activating {
-            alert.informativeText = tr(format: "macConfirmAndQuitInfoWithActiveTunnel (%@)", currentTunnel.name)
-        } else {
-            alert.informativeText = tr("macConfirmAndQuitAlertInfo")
+        let window = NSApp.keyWindow ?? NSApp.orderedWindows.first { $0.canBecomeKey && $0.isVisible }
+        if let sheet = window?.attachedSheet ?? (window?.sheetParent != nil ? window : nil) {
+            sheet.makeKeyAndOrderFront(nil)
+            return
         }
-        alert.addButton(withTitle: tr("macConfirmAndQuitAlertCloseWindow"))
+        let active = tunnelsTracker?.currentTunnel
+        let hasConnection = active?.status == .active || active?.status == .activating
+        guard window != nil || hasConnection else { NSApp.terminate(nil); return }
+        let alert = NSAlert()
+        alert.messageText = tr("macQuitConfirmationTitle")
+        if TunnelsManager.isPreview {
+            alert.informativeText = tr("macQuitPreviewDetail")
+        } else if hasConnection, let active {
+            alert.informativeText = tr(format: "macQuitConnectedDetail", active.name)
+        }
+        alert.addButton(withTitle: tr("actionCancel"))
         alert.addButton(withTitle: tr("macConfirmAndQuitAlertQuitWireGuard"))
-
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            if response == .alertSecondButtonReturn { NSApp.terminate(nil) }
+        }
         NSApp.activate(ignoringOtherApps: true)
-        if let manageWindow = manageTunnelsWindowObject {
-            manageWindow.orderFront(self)
-            alert.beginSheetModal(for: manageWindow) { response in
-                switch response {
-                case .alertFirstButtonReturn:
-                    manageWindow.close()
-                case .alertSecondButtonReturn:
-                    NSApp.terminate(nil)
-                default:
-                    break
-                }
-            }
+        if let window {
+            window.makeKeyAndOrderFront(nil)
+            alert.beginSheetModal(for: window, completionHandler: finish)
+        } else {
+            finish(alert.runModal())
         }
     }
 
@@ -147,10 +150,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ application: NSApplication) -> Bool {
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(200)) { [weak self] in
-            self?.setDockIconAndMainMenuVisibility(isVisible: false)
-        }
-        return false
+        // An interactive launch keeps its Dock icon and menu bar for reopening a window.
+        false
     }
 
     private func setDockIconAndMainMenuVisibility(isVisible: Bool, completion: (() -> Void)? = nil) {
@@ -274,8 +275,14 @@ extension AppDelegate: StatusMenuWindowDelegate {
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if flag { return true }
+        openTunnelsWindow()
+        return false
+    }
+
+    @objc func openTunnelsWindow() {
+        manageTunnelsWindowObject?.deminiaturize(nil)
         showManageTunnelsWindow(completion: nil)
-        return true
     }
 
     func showManageTunnelsWindow(completion: ((NSWindow?) -> Void)?) {
@@ -316,7 +323,9 @@ extension AppDelegate: NSMenuItemValidation {
         switch item.action {
         case #selector(showSettings):
             return tunnelsManager != nil && NSApp.keyWindow?.sheetParent == nil && NSApp.keyWindow?.attachedSheet == nil
-        case #selector(importProfiles), #selector(viewLog):
+        case #selector(openTunnelsWindow):
+            return tunnelsManager != nil
+        case #selector(importProfiles):
             return tunnelsManager != nil && toolPresenter != nil
         case #selector(exportProfiles):
             return tunnelsManager?.tunnels.isEmpty == false && toolPresenter != nil

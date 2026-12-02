@@ -420,6 +420,9 @@
 
 // Mac alert
 
+"macQuitConfirmationTitle" = "Quit WireGuard?";
+"macQuitPreviewDetail" = "Quitting clears the profiles and simulated connection in this preview session.";
+"macQuitConnectedDetail" = "The tunnel “%@” will stay active. You can disconnect it in VPN settings or by reopening WireGuard.";
 "macConfirmAndQuitAlertMessage" = "Do you want to close the tunnels manager or quit WireGuard entirely?";
 "macConfirmAndQuitAlertInfo" = "If you close the tunnels manager, WireGuard will continue to be available from the menu bar icon.";
 "macConfirmAndQuitInfoWithActiveTunnel (%@)" = "If you close the tunnels manager, WireGuard will continue to be available from the menu bar icon.\n\nNote that if you quit WireGuard entirely the currently active tunnel ('%@') will still remain active until you deactivate it from this application or through the Network panel in System Preferences.";

@@ -12,7 +12,9 @@ class MainMenu: NSMenu {
         addSubmenu(createFileMenu())
         addSubmenu(createEditMenu())
         addSubmenu(createTunnelMenu())
-        addSubmenu(createWindowMenu())
+        let windowMenu = createWindowMenu()
+        addSubmenu(windowMenu)
+        NSApp.windowsMenu = windowMenu
     }
 
     required init(coder decoder: NSCoder) {
@@ -34,7 +36,6 @@ class MainMenu: NSMenu {
         menu.addItem(NSMenuItem.separator())
 
         menu.addItem(withTitle: tr("macMenuSettings"), action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = NSApp.delegate
-        menu.addItem(withTitle: tr("macMenuViewLog"), action: #selector(AppDelegate.viewLog), keyEquivalent: "").target = NSApp.delegate
 
         menu.addItem(NSMenuItem.separator())
 
@@ -111,6 +112,9 @@ class MainMenu: NSMenu {
 
     private func createWindowMenu() -> NSMenu {
         let menu = NSMenu(title: tr("macMenuWindow"))
+
+        menu.addItem(withTitle: tr("macMenuManageTunnels"), action: #selector(AppDelegate.openTunnelsWindow), keyEquivalent: "").target = NSApp.delegate
+        menu.addItem(NSMenuItem.separator())
 
         menu.addItem(withTitle: tr("macMenuMinimize"), action: #selector(NSWindow.performMiniaturize(_:)), keyEquivalent:"m")
         menu.addItem(withTitle: tr("macMenuZoom"), action: #selector(NSWindow.performZoom(_:)), keyEquivalent:"")

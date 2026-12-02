@@ -2,6 +2,7 @@
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
 import Cocoa
+import UniformTypeIdentifiers
 
 protocol TunnelsListTableViewControllerDelegate: AnyObject {
     func tunnelsSelected(tunnelIndices: [Int])
@@ -40,7 +41,7 @@ class TunnelsListTableViewController: NSViewController {
         return button
     }()
 
-    let removeButton: NSButton = {
+    lazy var removeButton: NSButton = {
         let image = NSImage(named: NSImage.removeTemplateName)!
         let button = NSButton(image: image, target: self, action: #selector(handleRemoveTunnelAction))
         button.bezelStyle = .smallSquare
@@ -207,17 +208,19 @@ class TunnelsListTableViewController: NSViewController {
             guard let self = self else { return }
             guard let window = self.view.window else { return }
             let savePanel = NSSavePanel()
-            savePanel.allowedFileTypes = ["zip"]
+            savePanel.allowedContentTypes = [.zip]
             savePanel.prompt = tr("macSheetButtonExportZip")
             savePanel.nameFieldLabel = tr("macNameFieldExportZip")
             savePanel.nameFieldStringValue = "wireguard-export.zip"
             let tunnelsManager = self.tunnelsManager
-            savePanel.beginSheetModal(for: window) { [weak tunnelsManager] response in
+            savePanel.beginSheetModal(for: window) { [weak self, weak tunnelsManager] response in
                 guard let tunnelsManager = tunnelsManager else { return }
                 guard response == .OK else { return }
                 guard let destinationURL = savePanel.url else { return }
-                let count = tunnelsManager.numberOfTunnels()
-                let tunnelConfigurations = (0 ..< count).compactMap { tunnelsManager.tunnel(at: $0).tunnelConfiguration }
+                guard let tunnelConfigurations = try? tunnelsManager.configurationsForExport() else {
+                    ErrorPresenter.showErrorAlert(error: TunnelsManagerError.configurationUnavailable, from: self)
+                    return
+                }
                 ZipExporter.exportConfigFiles(tunnelConfigurations: tunnelConfigurations, to: destinationURL) { [weak self] error in
                     if let error = error {
                         ErrorPresenter.showErrorAlert(error: error, from: self)

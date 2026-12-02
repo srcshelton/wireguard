@@ -28,6 +28,7 @@ class SettingsTableViewController: UITableViewController {
         [.viewLog]
     ]
 
+    private var exportFolder: URL?
     let tunnelsManager: TunnelsManager?
     var wireguardCaptionedImage: (view: UIView, size: CGSize)?
 
@@ -89,24 +90,42 @@ class SettingsTableViewController: UITableViewController {
         PrivateDataConfirmation.confirmAccess(to: tr("iosExportPrivateData")) { [weak self] in
             guard let self = self else { return }
             guard let tunnelsManager = self.tunnelsManager else { return }
-            guard let destinationDir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else { return }
-
-            let destinationURL = destinationDir.appendingPathComponent("wireguard-export.zip")
-            _ = FileManager.deleteFile(at: destinationURL)
-
-            let count = tunnelsManager.numberOfTunnels()
-            let tunnelConfigurations = (0 ..< count).compactMap { tunnelsManager.tunnel(at: $0).tunnelConfiguration }
+            guard self.exportFolder == nil else { return }
+            guard let tunnelConfigurations = try? tunnelsManager.configurationsForExport() else {
+                ErrorPresenter.showErrorAlert(error: TunnelsManagerError.configurationUnavailable, from: self)
+                return
+            }
+            let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            do {
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false,
+                                                       attributes: [.protectionKey: FileProtectionType.complete, .posixPermissions: 0o700])
+            } catch {
+                ErrorPresenter.showErrorAlert(error: ZipArchiveError.cantOpenOutputZipFileForWriting, from: self)
+                return
+            }
+            self.exportFolder = directory
+            let destinationURL = directory.appendingPathComponent("wireguard-export.zip")
             ZipExporter.exportConfigFiles(tunnelConfigurations: tunnelConfigurations, to: destinationURL) { [weak self] error in
+                guard let self else { try? FileManager.default.removeItem(at: directory); return }
                 if let error = error {
+                    self.finishExport()
                     ErrorPresenter.showErrorAlert(error: error, from: self)
                     return
                 }
 
-                let fileExportVC = UIDocumentPickerViewController(url: destinationURL, in: .exportToService)
-                self?.present(fileExportVC, animated: true, completion: nil)
+                let fileExportVC = UIDocumentPickerViewController(forExporting: [destinationURL], asCopy: true)
+                fileExportVC.delegate = self
+                self.present(fileExportVC, animated: true, completion: nil)
             }
         }
     }
+
+    private func finishExport() {
+        if let exportFolder { try? FileManager.default.removeItem(at: exportFolder) }
+        exportFolder = nil
+    }
+
+    deinit { finishExport() }
 
     func presentLogView() {
         let logVC = LogViewController()
@@ -170,4 +189,9 @@ extension SettingsTableViewController {
         }
         fatalError()
     }
+}
+
+extension SettingsTableViewController: UIDocumentPickerDelegate {
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finishExport() }
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finishExport() }
 }

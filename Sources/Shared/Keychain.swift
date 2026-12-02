@@ -5,6 +5,13 @@ import Foundation
 import Security
 
 class Keychain {
+    private static var service: String? {
+        guard var identifier = Bundle.main.bundleIdentifier else { return nil }
+        let suffix = ".network-extension"
+        if identifier.hasSuffix(suffix) { identifier.removeLast(suffix.count) }
+        return identifier
+    }
+
     static func openReference(called ref: Data) -> String? {
         var result: CFTypeRef?
         let ret = SecItemCopyMatching([kSecValuePersistentRef: ref,
@@ -20,12 +27,9 @@ class Keychain {
 
     static func makeReference(containing value: String, called name: String) -> Data? {
         var ret: OSStatus
-        guard var bundleIdentifier = Bundle.main.bundleIdentifier else {
+        guard let bundleIdentifier = service else {
             wg_log(.error, staticMessage: "Unable to determine bundle identifier")
             return nil
-        }
-        if bundleIdentifier.hasSuffix(".network-extension") {
-            bundleIdentifier.removeLast(".network-extension".count)
         }
         let itemLabel = "WireGuard Tunnel: \(name)"
         var items: [CFString: Any] = [kSecClass: kSecClassGenericPassword,
@@ -80,6 +84,13 @@ class Keychain {
     }
 
     static func deleteReference(called ref: Data) {
+        // Imported VPN preferences can contain references the app did not create.
+        // Confirm ownership before retiring an item from the user's Keychain.
+        var attributes: CFTypeRef?
+        guard let service = service,
+              SecItemCopyMatching([kSecValuePersistentRef: ref, kSecReturnAttributes: true] as CFDictionary, &attributes) == errSecSuccess,
+              let values = attributes as? [String: Any],
+              values[kSecAttrService as String] as? String == service else { return }
         let ret = SecItemDelete([kSecValuePersistentRef: ref] as CFDictionary)
         if ret != errSecSuccess {
             wg_log(.error, message: "Unable to delete config from keychain: \(ret)")

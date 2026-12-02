@@ -19,15 +19,8 @@ class ZipExporter {
             return
         }
         DispatchQueue.global(qos: .userInitiated).async {
-            var inputsToArchiver: [(fileName: String, contents: Data)] = []
-            var lastTunnelName: String = ""
-            for tunnelConfiguration in tunnelConfigurations {
-                if let contents = tunnelConfiguration.asWgQuickConfig().data(using: .utf8) {
-                    let name = tunnelConfiguration.name ?? "untitled"
-                    if name.isEmpty || name == lastTunnelName { continue }
-                    inputsToArchiver.append((fileName: "\(name).conf", contents: contents))
-                    lastTunnelName = name
-                }
+            let inputsToArchiver = tunnelConfigurations.map { configuration in
+                (fileName: (configuration.name ?? "untitled") + ".conf", contents: Data(configuration.asWgQuickConfig().utf8))
             }
             do {
                 try ZipArchive.archive(inputs: inputsToArchiver, to: url)
@@ -35,7 +28,8 @@ class ZipExporter {
                 DispatchQueue.main.async { completion(error) }
                 return
             } catch {
-                fatalError()
+                DispatchQueue.main.async { completion(ZipArchiveError.cantOpenOutputZipFileForWriting) }
+                return
             }
             DispatchQueue.main.async { completion(nil) }
         }

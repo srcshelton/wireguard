@@ -28,20 +28,35 @@ enum ZipArchive {}
 extension ZipArchive {
 
     static func archive(inputs: [(fileName: String, contents: Data)], to destinationURL: URL) throws {
-        let destinationPath = destinationURL.path
-        guard let zipFile = zipOpen(destinationPath, APPEND_STATUS_CREATE) else {
+        // Stage next to the destination. A write or close error must leave an
+        // existing user-selected archive intact.
+        let directory = destinationURL.deletingLastPathComponent().appendingPathComponent(".wireguard-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let staged = directory.appendingPathComponent("export.zip")
+        guard FileManager.default.createFile(atPath: staged.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+              let zipFile = zipOpen(staged.path, APPEND_STATUS_CREATE) else {
             throw ZipArchiveError.cantOpenOutputZipFileForWriting
         }
-        for input in inputs {
-            let fileName = input.fileName
-            let contents = input.contents
-            zipOpenNewFileInZip(zipFile, fileName.cString(using: .utf8), nil, nil, 0, nil, 0, nil, Z_DEFLATED, Z_DEFAULT_COMPRESSION)
-            contents.withUnsafeBytes { rawBufferPointer -> Void in
-                zipWriteInFileInZip(zipFile, rawBufferPointer.baseAddress, UInt32(contents.count))
+        var closed = false
+        defer { if !closed { zipClose(zipFile, nil) } }
+        var names = Set<String>()
+        for (name, contents) in inputs {
+            guard !name.contains("/"), !name.contains("\\"), !name.contains("\0"),
+                  names.insert(name.lowercased()).inserted,
+                  let count = UInt32(exactly: contents.count),
+                  zipOpenNewFileInZip(zipFile, name, nil, nil, 0, nil, 0, nil, Z_DEFLATED, Z_DEFAULT_COMPRESSION) == ZIP_OK else {
+                throw ZipArchiveError.cantOpenOutputZipFileForWriting
             }
-            zipCloseFileInZip(zipFile)
+            let written = contents.withUnsafeBytes { zipWriteInFileInZip(zipFile, $0.baseAddress, count) }
+            let finished = zipCloseFileInZip(zipFile)
+            guard written == ZIP_OK, finished == ZIP_OK else { throw ZipArchiveError.cantOpenOutputZipFileForWriting }
         }
-        zipClose(zipFile, nil)
+        let result = zipClose(zipFile, nil)
+        closed = true
+        guard result == ZIP_OK, rename(staged.path, destinationURL.path) == 0 else {
+            throw ZipArchiveError.cantOpenOutputZipFileForWriting
+        }
     }
 
     static func unarchive(url: URL, requiredFileExtensions: [String]) throws -> [(fileBaseName: String, contents: Data)] {
@@ -62,7 +77,8 @@ extension ZipArchive {
             guard unzOpenCurrentFile(zipFile) == UNZ_OK else { throw ZipArchiveError.badArchive }
 
             let bufferSize = 16384 // 16 KiB
-            let fileNameBuffer = UnsafeMutablePointer<Int8>.allocate(capacity: bufferSize)
+            let fileNameBuffer = UnsafeMutablePointer<Int8>.allocate(capacity: bufferSize + 1)
+            fileNameBuffer[bufferSize] = 0
             let dataBuffer = UnsafeMutablePointer<Int8>.allocate(capacity: bufferSize)
 
             defer {
@@ -70,7 +86,8 @@ extension ZipArchive {
                 dataBuffer.deallocate()
             }
 
-            guard unzGetCurrentFileInfo64(zipFile, nil, fileNameBuffer, UInt(bufferSize), nil, 0, nil, 0) == UNZ_OK else { throw ZipArchiveError.badArchive }
+            var info = unz_file_info64()
+            guard unzGetCurrentFileInfo64(zipFile, &info, fileNameBuffer, UInt(bufferSize), nil, 0, nil, 0) == UNZ_OK, info.size_filename < bufferSize else { throw ZipArchiveError.badArchive }
 
             let lastChar = String(cString: fileNameBuffer).suffix(1)
             let isDirectory = (lastChar == "/" || lastChar == "\\")
@@ -88,6 +105,7 @@ extension ZipArchive {
                         unzippedData.append(dataRead)
                     }
                 } while bytesRead > 0
+                guard bytesRead == 0 else { throw ZipArchiveError.badArchive }
                 results.append((fileBaseName: fileURL.deletingPathExtension().lastPathComponent, contents: unzippedData))
             }
 

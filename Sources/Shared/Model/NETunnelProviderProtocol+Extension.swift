@@ -39,8 +39,8 @@ extension NETunnelProviderProtocol {
     }
 
     func asTunnelConfiguration(called name: String? = nil) -> TunnelConfiguration? {
-        if let passwordReference = passwordReference,
-            let config = Keychain.openReference(called: passwordReference) {
+        if let passwordReference = passwordReference {
+            guard let config = Keychain.openReference(called: passwordReference) else { return nil }
             return try? TunnelConfiguration(fromWgQuickConfig: config, called: name)
         }
         if let oldConfig = providerConfiguration?["WgQuickConfig"] as? String {

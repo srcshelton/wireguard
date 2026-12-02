@@ -249,7 +249,11 @@ class TunnelsManager: ObservableObject {
         tunnelProviderManager.isEnabled = true
 
         let isActivatingOnDemand = !tunnelProviderManager.isOnDemandEnabled && shouldEnsureOnDemandEnabled
-        onDemandOption.apply(on: tunnelProviderManager)
+        // Keep imported rules that the editor cannot represent when the option
+        // was left alone.
+        if onDemandOption != tunnel.onDemandOption {
+            onDemandOption.apply(on: tunnelProviderManager)
+        }
         if shouldEnsureOnDemandEnabled {
             tunnelProviderManager.isOnDemandEnabled = true
         }
@@ -444,6 +448,13 @@ class TunnelsManager: ObservableObject {
         }
     }
 
+    func configurationsForExport() throws -> [TunnelConfiguration] {
+        try tunnels.map { tunnel in
+            guard let config = tunnel.tunnelConfiguration else { throw TunnelsManagerError.configurationUnavailable }
+            return config
+        }
+    }
+
     func numberOfTunnels() -> Int {
         return tunnels.count
     }
@@ -558,7 +569,7 @@ class TunnelsManager: ObservableObject {
                 let tunnelProvider = session.manager as? NETunnelProviderManager,
                 let tunnel = self.tunnels.first(where: { $0.tunnelProvider == tunnelProvider }) else { return }
 
-            wg_log(.debug, message: "Tunnel '\(tunnel.name)' connection status changed to '\(tunnel.tunnelProvider.connection.status)'")
+            wg_log(.debug, message: "Tunnel '\(tunnel.name)' connection status changed to '\(tunnel.tunnelProvider.connection.status.logDescription)'")
 
             if tunnel.isAttemptingActivation {
                 if session.status == .connected {
@@ -632,7 +643,7 @@ class TunnelContainer: NSObject {
                 self.activationTimer?.invalidate()
                 let activationTimer = Timer(timeInterval: 5 /* seconds */, repeats: true) { [weak self] _ in
                     guard let self = self else { return }
-                    wg_log(.debug, message: "Status update notification timeout for tunnel '\(self.name)'. Tunnel status is now '\(self.tunnelProvider.connection.status)'.")
+                    wg_log(.debug, message: "Status update notification timeout for tunnel '\(self.name)'. Tunnel status is now '\(self.tunnelProvider.connection.status.logDescription)'.")
                     switch self.tunnelProvider.connection.status {
                     case .connected, .disconnected, .invalid:
                         self.activationTimer?.invalidate()

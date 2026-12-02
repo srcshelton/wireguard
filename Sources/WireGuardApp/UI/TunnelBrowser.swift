@@ -40,7 +40,7 @@ struct TunnelBrowser: View {
             }
             .navigationTitle(title)
             .toolbar { tools }
-            Text("Select a tunnel")
+            Text(tr("selectTunnel"))
         })
     }
 
@@ -73,13 +73,13 @@ struct TunnelBrowser: View {
                 draft = Draft(tunnel: nil, original: nil, name: "", text: "[Interface]\nPrivateKey = \(key.base64Key)\n")
             } label: { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
             .keyboardShortcut("n")
-            Button(action: showTools) { Label("Tunnel tools", systemImage: "slider.horizontal.3") }
+            Button(action: showTools) { Label(tr("tunnelTools"), systemImage: "slider.horizontal.3") }
         }
     }
 
     @ViewBuilder private var detail: some View {
         if let tunnel = selection, manager.tunnels.contains(tunnel) { inspector(tunnel) }
-        else { Text("Select a tunnel").foregroundStyle(.secondary) }
+        else { Text(tr("selectTunnel")).foregroundStyle(.secondary) }
     }
 
     private func inspector(_ tunnel: TunnelContainer) -> some View {
@@ -127,13 +127,13 @@ private struct TunnelInspector: View {
                         Text(config.interface.addresses[i].stringRepresentation)
                     }
                     if !config.interface.dns.isEmpty {
-                        Text("DNS: " + config.interface.dns.map(\.stringRepresentation).joined(separator: ", "))
+                        Text(tr(format: "dnsServersList", config.interface.dns.map(\.stringRepresentation).joined(separator: ", ")))
                     }
                     if !config.interface.dnsSearch.isEmpty {
-                        Text("DNS search: " + config.interface.dnsSearch.joined(separator: ", "))
+                        Text(tr(format: "dnsSearchList", config.interface.dnsSearch.joined(separator: ", ")))
                     }
                     if !config.interface.dnsMatchDomains.isEmpty {
-                        Text("DNS match: " + config.interface.dnsMatchDomains.map { $0.stringRepresentation }.joined(separator: ", "))
+                        Text(tr(format: "dnsMatchList", config.interface.dnsMatchDomains.map { $0.stringRepresentation }.joined(separator: ", ")))
                     }
                 }
                 ForEach(config.peers.indices, id: \.self) { i in

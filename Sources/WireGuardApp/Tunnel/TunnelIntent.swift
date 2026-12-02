@@ -20,20 +20,23 @@ struct SetTunnelState: AppIntent {
         let manager: TunnelsManager = try await withCheckedThrowingContinuation { continuation in
             TunnelsManager.create { continuation.resume(with: $0) }
         }
-        guard let tunnel = manager.tunnel(named: name), tunnel.tunnelConfiguration != nil else {
+        guard let tunnel = manager.tunnel(named: name), tunnel.isTunnelAvailableToUser,
+              let original = tunnel.tunnelConfiguration else {
             throw TunnelsManagerError.configurationUnavailable
         }
-        #if os(macOS)
-        guard tunnel.isTunnelAvailableToUser else { throw TunnelsManagerError.configurationUnavailable }
-        #endif
         let target: TunnelStatus = active ? .active : .inactive
+        guard tunnel.status != target else { return .result() }
+        try await requestConfirmation()
+        // Consent may outlive a profile edit or a change of the active VPN.
+        guard manager.tunnel(named: name) === tunnel, tunnel.isTunnelAvailableToUser,
+              tunnel.tunnelConfiguration == original else { throw TunnelsManagerError.configurationUnavailable }
+        manager.refreshStatuses()
         guard tunnel.status != target else { return .result() }
         guard !tunnel.isActivateOnDemandEnabled,
               tunnel.status == (active ? .inactive : .active),
               manager.tunnelInOperation().map({ $0 === tunnel }) ?? true else {
             throw TunnelsManagerError.configurationBusy
         }
-        try await requestConfirmation()
         if active { manager.startActivation(of: tunnel) } else { manager.startDeactivation(of: tunnel) }
         // Return success only after Network Extension reports the requested state.
         for _ in 0..<100 {

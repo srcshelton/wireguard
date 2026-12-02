@@ -466,3 +466,9 @@
 "previewMode" = "Preview · Simulated VPN";
 
 "previewStatusItem" = "Preview";
+
+"selectTunnel" = "Select a tunnel";
+"tunnelTools" = "Tunnel tools";
+"dnsServersList" = "DNS servers: %@";
+"dnsSearchList" = "DNS search domains: %@";
+"dnsMatchList" = "DNS match domains: %@";

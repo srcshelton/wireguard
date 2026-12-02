@@ -30,7 +30,10 @@ class TunnelsManager: ObservableObject {
     typealias ManagerLoader = (@escaping ([NETunnelProviderManager]?, Error?) -> Void) -> Void
     private let loadManagers: ManagerLoader
     private var storageRevision = 0
-    private var changePending = false
+    private var changeRevision = 0
+    private var changePending = false {
+        didSet { if changePending { changeRevision += 1 } }
+    }
     @Published private(set) var tunnels: [TunnelContainer]
     weak var tunnelsListDelegate: TunnelsManagerListDelegate?
     weak var activationDelegate: TunnelsManagerActivationDelegate?
@@ -362,11 +365,11 @@ class TunnelsManager: ObservableObject {
 
     private func retireReference(_ reference: Data?) {
         guard let reference, !Self.isPreview else { return }
-        let revision = storageRevision
+        let revision = changeRevision
         // A different process may have imported another registration using
         // this reference. Retain it if preferences cannot confirm retirement.
         loadManagers { [weak self] managers, error in
-            guard let self, !self.changePending, self.storageRevision == revision,
+            guard let self, !self.changePending, self.changeRevision == revision,
                   error == nil, let managers, !managers.contains(where: {
                       $0.protocolConfiguration?.passwordReference == reference
                   }) else { return }

@@ -103,6 +103,17 @@ private enum CheckStorage {
         listed = [external] // Another process registered it after our initial load.
         local.remove(tunnel: local.tunnel(at: 0)) { precondition($0 == nil) }
         precondition(Keychain.items[keep] != nil)
+        let removed = TestManager()
+        precondition(removed.setTunnelConfiguration(initial))
+        let retired = removed.protocolConfiguration!.passwordReference!
+        var enumerations = [([NETunnelProviderManager]?, Error?) -> Void]()
+        let retirement = TunnelsManager(tunnelProviders: [removed]) { enumerations.append($0) }
+        retirement.remove(tunnel: retirement.tunnel(at: 0)) { precondition($0 == nil) }
+        retirement.reload()
+        precondition(enumerations.count == 2 && Keychain.items[retired] != nil)
+        enumerations[0]([], nil)
+        enumerations[1]([], nil)
+        precondition(Keychain.items[retired] == nil)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }

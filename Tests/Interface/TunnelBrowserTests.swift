@@ -14,6 +14,17 @@ final class TunnelBrowserTests: XCTestCase {
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         addTeardownBlock { app.terminate() }
+        #if os(iOS)
+        // First-boot system prompts can take keyboard focus. Preserve only the
+        // system alert title when a test fails; the editor contains a private key.
+        addTeardownBlock {
+            guard self.testRun?.hasSucceeded == false else { return }
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            for alert in springboard.alerts.allElementsBoundByIndex {
+                print("SpringBoard alert during UI test: " + alert.label)
+            }
+        }
+        #endif
         let add = app.buttons["Add a tunnel"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 10))
         add.pressControl()

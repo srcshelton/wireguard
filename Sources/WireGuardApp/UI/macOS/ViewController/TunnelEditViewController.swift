@@ -114,7 +114,13 @@ class TunnelEditViewController: NSViewController {
             dnsServersAddedToAllowedIPs = excludePrivateIPsCheckbox.state == .on ? tunnelConfiguration.interface.dns.map { $0.stringRepresentation }.joined(separator: ", ") : nil
         } else {
             // Creating a new tunnel
-            let privateKey = PrivateKey()
+            guard let privateKey = PrivateKey.generate() else {
+                saveButton.isEnabled = false
+                DispatchQueue.main.async {
+                    ErrorPresenter.showErrorAlert(title: tr("keyGenerationFailed"), message: tr("randomSourceUnavailable"), from: self)
+                }
+                return
+            }
             let bootstrappingText = "[Interface]\nPrivateKey = \(privateKey.base64Key)\n"
             publicKeyRow.value = privateKey.publicKey.base64Key
             textView.string = bootstrappingText

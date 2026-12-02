@@ -24,14 +24,26 @@ public class PrivateKey: BaseKey {
         }
     }
 
+    /// Generate a private key, reporting a system random-source failure.
+    public static func generate() -> PrivateKey? {
+        newKeyBytes().flatMap(PrivateKey.init(rawValue:))
+    }
+
     /// Initialize new private key
     convenience public init() {
-        var privateKeyData = Data(repeating: 0, count: Int(WG_KEY_LEN))
-        privateKeyData.withUnsafeMutableBytes { (rawBufferPointer: UnsafeMutableRawBufferPointer) in
-            let privateKeyBytes = rawBufferPointer.baseAddress!.assumingMemoryBound(to: UInt8.self)
-            curve25519_generate_private_key(privateKeyBytes)
+        guard let bytes = PrivateKey.newKeyBytes() else {
+            fatalError("System random source unavailable")
         }
-        self.init(rawValue: privateKeyData)!
+        self.init(rawValue: bytes)!
+    }
+
+    private static func newKeyBytes() -> Data? {
+        var privateKeyData = Data(repeating: 0, count: Int(WG_KEY_LEN))
+        let success = privateKeyData.withUnsafeMutableBytes { (rawBufferPointer: UnsafeMutableRawBufferPointer) -> Bool in
+            let privateKeyBytes = rawBufferPointer.baseAddress!.assumingMemoryBound(to: UInt8.self)
+            return curve25519_generate_private_key(privateKeyBytes)
+        }
+        return success ? privateKeyData : nil
     }
 }
 

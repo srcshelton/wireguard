@@ -81,7 +81,11 @@
 "tunnelInterfaceAddresses" = "Addresses";
 "tunnelInterfaceListenPort" = "Listen port";
 "tunnelInterfaceMTU" = "MTU";
-"tunnelInterfaceDNS" = "DNS servers";
+"tunnelInterfaceDNS" = "DNS servers and search domains";
+"tunnelInterfaceDNSMatchDomains" = "DNS match domains";
+"alertInvalidDNSMatchDomain" = "Enter comma-separated DNS suffixes, such as example.test. Omit wildcards and empty entries.";
+"alertDNSMatchDomainsRequireServer" = "Add at least one DNS server IP address to use DNS match domains.";
+"alertInvalidSplitDNSEntry" = "Enter comma-separated DNS server IP addresses and optional search domains.";
 "tunnelInterfaceStatus" = "Status";
 
 "tunnelSectionTitlePeer" = "Peer";
@@ -389,7 +393,7 @@
 "macAlertMTUInvalid (%@)" = "MTU ‘%@’ is invalid.";
 
 "macAlertUnrecognizedInterfaceKey (%@)" = "Interface contains unrecognized key ‘%@’";
-"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’ and ‘MTU’.";
+"macAlertInfoUnrecognizedInterfaceKey" = "Valid keys are: ‘PrivateKey’, ‘ListenPort’, ‘Address’, ‘DNS’, ‘DNSMatchDomains’ and ‘MTU’.";
 
 "macAlertPublicKeyInvalid" = "Public key is invalid";
 "macAlertPreSharedKeyInvalid" = "Preshared key is invalid";
@@ -452,3 +456,6 @@
 // Donation
 
 "donateLink" = "♥ Donate to the WireGuard Project";
+
+"keyGenerationFailed" = "Could not generate a private key";
+"randomSourceUnavailable" = "The system random source is unavailable. Try again before saving.";

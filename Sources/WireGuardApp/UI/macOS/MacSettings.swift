@@ -78,8 +78,17 @@ struct MacSettings: View {
                 Text(tr(detail)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            Button(tr(actionTitle), action: action)
+            actionButton(tr(actionTitle), action: action)
                 .accessibilityIdentifier(identifier)
+        }
+    }
+
+    @ViewBuilder private func actionButton(_ title: String, action: @escaping () -> Void) -> some View {
+        let button = Button(title, action: action)
+        if #available(macOS 26, *) {
+            button.buttonStyle(.glass)
+        } else {
+            button.buttonStyle(.bordered)
         }
     }
 }

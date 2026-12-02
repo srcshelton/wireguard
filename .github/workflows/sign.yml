@@ -19,6 +19,8 @@ jobs:
   qualification:
     if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
     uses: ./.github/workflows/qualification.yml
+    with:
+      require-utun: true
   sign:
     needs: qualification
     environment: apple-${{ inputs.purpose }}-${{ inputs.profile == 'ios' && 'ios' || 'macos' }}

@@ -278,7 +278,7 @@ class TunnelsManager: ObservableObject {
             guard let self = self else { completionHandler(nil); return }
             self.endChange()
             if isTunnelConfigurationChanged {
-                self.retireReference(oldProtocol?.passwordReference, replacedOn: tunnel)
+                self.retireReference(oldProtocol?.passwordReference)
             }
             if isNameChanged {
                 tunnel.name = tunnelName
@@ -335,7 +335,7 @@ class TunnelsManager: ObservableObject {
                 completionHandler(.systemErrorOnRemoveTunnel(systemError: error))
                 return
             }
-            self?.retireReference(reference, replacedOn: tunnel)
+            self?.retireReference(reference)
             if let self = self, let index = self.tunnels.firstIndex(of: tunnel) {
                 self.tunnels.remove(at: index)
                 self.tunnelsListDelegate?.tunnelRemoved(at: index, tunnel: tunnel)
@@ -360,12 +360,18 @@ class TunnelsManager: ObservableObject {
         DispatchQueue.main.async { [weak self] in self?.reload() }
     }
 
-    private func retireReference(_ reference: Data?, replacedOn tunnel: TunnelContainer) {
-        guard let reference = reference else { return }
-        guard !tunnels.contains(where: {
-            $0 !== tunnel && $0.tunnelProvider.protocolConfiguration?.passwordReference == reference
-        }) else { return }
-        Keychain.deleteReference(called: reference)
+    private func retireReference(_ reference: Data?) {
+        guard let reference, !Self.isPreview else { return }
+        let revision = storageRevision
+        // A different process may have imported another registration using
+        // this reference. Retain it if preferences cannot confirm retirement.
+        loadManagers { [weak self] managers, error in
+            guard let self, !self.changePending, self.storageRevision == revision,
+                  error == nil, let managers, !managers.contains(where: {
+                      $0.protocolConfiguration?.passwordReference == reference
+                  }) else { return }
+            Keychain.deleteReference(called: reference)
+        }
     }
 
     func removeMultiple(tunnels: [TunnelContainer], completionHandler: @escaping (TunnelsManagerError?) -> Void) {
@@ -687,7 +693,7 @@ class TunnelContainer: NSObject {
         if TunnelsManager.isPreview { return true }
         guard let proto = tunnelProvider.protocolConfiguration as? NETunnelProviderProtocol else { return false }
         if let uid = proto.providerConfiguration?["UID"] as? uid_t { return uid == getuid() }
-        return proto.verifyConfigurationReference() || proto.providerConfiguration?["WgQuickConfig"] is String
+        return proto.verifyConfigurationReference()
         #else
         return true
         #endif

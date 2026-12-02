@@ -15,6 +15,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private let tools = MainViewController()
+    private var privacyCover: UIView?
     private var manager: TunnelsManager? { tools.tunnelsManager }
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
@@ -61,9 +62,20 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         presentTools { self.tools.importFromDisposableFile(url: url) }
     }
 
-    func sceneDidBecomeActive(_ scene: UIScene) { manager?.refreshStatuses() }
+    func sceneDidBecomeActive(_ scene: UIScene) {
+        privacyCover?.removeFromSuperview()
+        privacyCover = nil
+        manager?.refreshStatuses()
+    }
 
     func sceneWillResignActive(_ scene: UIScene) {
+        if privacyCover == nil, let window {
+            let cover = UIView(frame: window.bounds)
+            cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            cover.backgroundColor = .systemBackground
+            window.addSubview(cover)
+            privacyCover = cover
+        }
         guard let names = tools.allTunnelNames() else { return }
         UIApplication.shared.shortcutItems = QuickActionItem.createItems(allTunnelNames: names)
     }

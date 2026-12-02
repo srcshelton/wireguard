@@ -35,8 +35,9 @@ private enum CheckStorage {
         precondition(provider.setTunnelConfiguration(initial))
         let original = provider.protocolConfiguration!.passwordReference!
         var readFails = true
+        var registrations = [provider]
         let manager = TunnelsManager(tunnelProviders: [provider]) { completion in
-            completion(readFails ? nil : [provider], readFails ? NEVPNError(.configurationReadWriteFailed) : nil)
+            completion(readFails ? nil : registrations, readFails ? NEVPNError(.configurationReadWriteFailed) : nil)
         }
         let tunnel = manager.tunnel(at: 0)
         manager.reload()
@@ -67,6 +68,7 @@ private enum CheckStorage {
         precondition(tunnel.name == "renamed" && Keychain.items.count == 1 && Keychain.items[original] == nil)
         manager.reload()
         precondition(manager.tunnel(at: 0) === tunnel)
+        registrations = []
         manager.remove(tunnel: tunnel) { precondition($0 == nil) }
         precondition(Keychain.items.isEmpty && manager.numberOfTunnels() == 0)
         // macOS can return a registration owned by another local account.
@@ -74,6 +76,7 @@ private enum CheckStorage {
         let foreign = provider.protocolConfiguration as! NETunnelProviderProtocol
         foreign.providerConfiguration = ["UID": getuid() &+ 1]
         provider.protocolConfiguration = foreign
+        registrations = [provider]
         manager.reload()
         let other = manager.tunnel(at: 0)
         precondition(!other.isTunnelAvailableToUser)
@@ -85,6 +88,21 @@ private enum CheckStorage {
             _ = try manager.configurationsForExport()
             preconditionFailure("Exported another account's profile")
         } catch TunnelsManagerError.configurationUnavailable {}
+        foreign.passwordReference = nil
+        foreign.providerConfiguration = ["WgQuickConfig": initial.asWgQuickConfig()]
+        provider.protocolConfiguration = foreign
+        precondition(!other.isTunnelAvailableToUser)
+
+        let shared = TestManager()
+        precondition(shared.setTunnelConfiguration(initial))
+        let keep = shared.protocolConfiguration!.passwordReference!
+        let external = TestManager()
+        external.protocolConfiguration = shared.protocolConfiguration
+        var listed = [shared]
+        let local = TunnelsManager(tunnelProviders: [shared]) { $0(listed, nil) }
+        listed = [external] // Another process registered it after our initial load.
+        local.remove(tunnel: local.tunnel(at: 0)) { precondition($0 == nil) }
+        precondition(Keychain.items[keep] != nil)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
         defer { try? FileManager.default.removeItem(at: folder) }

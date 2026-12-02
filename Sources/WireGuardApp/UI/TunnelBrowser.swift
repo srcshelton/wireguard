@@ -169,7 +169,12 @@ struct TunnelBrowser: View {
         ToolbarItemGroup {
             Button(action: addTunnel) { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
             .keyboardShortcut("n")
+            #if os(macOS)
+            Button(action: showTools) { Label(tr("settingsViewTitle"), systemImage: "slider.horizontal.3") }
+                .help(tr("settingsViewTitle"))
+            #else
             Button(action: showTools) { Label(tr("tunnelTools"), systemImage: "slider.horizontal.3") }
+            #endif
         }
     }
 

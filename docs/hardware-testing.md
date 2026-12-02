@@ -11,7 +11,7 @@ Use a disposable account and test profiles. Keep private keys out of screenshots
 
 ## Credential-free packet-tunnel testing
 
-On macOS 27.2 the repository ships an `.appex` containing an `NEPacketTunnelProvider`. Its host uses `NETunnelProviderManager`. The product has no system-extension installation request or system-extension entry point. Apple's packet-provider table specifies App Store distribution for this macOS packaging and supports system-extension packaging for direct distribution. Development builds of this app require a signing identity and profiles granting its capabilities. [Apple TN3134](https://developer.apple.com/documentation/technotes/tn3134-network-extension-provider-deployment)
+On macOS 27.2 the repository ships an `.appex` containing an `NEPacketTunnelProvider`. Its host uses `NETunnelProviderManager`. The product has no system-extension installation request or system-extension entry point. Apple's packet-provider table specifies App Store distribution for this macOS packaging and supports system-extension packaging for direct distribution. Development builds of this app require a signing identity and profiles granting its capabilities. [Apple TN3134](https://developer.apple.com/documentation/technotes/tn3134-network-extension-provider-deployment) · [Apple’s macOS capability matrix](https://developer.apple.com/help/account/reference/supported-capabilities-macos/)
 
 Apple's debugging guidance applies to system extensions loaded through the system-extension mechanism. Mullvad demonstrates a DNS proxy packaged that way in a guest with reduced security. Neither establishes a supported method for launching this app extension without provisioning. A local signature, successful control-socket lookup or an entry in the extension inventory supplies no evidence of provider launch. The Tailscale action maintainers also distinguish their standalone daemon from the provider whose installation requires consent. A supported, unattended credential-free procedure for this app extension has not been established. [Apple system-extension debugging](https://developer.apple.com/documentation/driverkit/debugging-and-testing-system-extensions) · [Mullvad example](https://github.com/mullvad/app-rust-network-extension) · [Tailscale runner discussion](https://github.com/tailscale/github-action/issues/287)
 
@@ -36,21 +36,19 @@ Build the isolated app with `make build-simulator SIGNING=adhoc`, then drag
 automated smoke test is `python3 scripts/test-simulators.py duo`. It uses its
 own disposable device. A runtime skip leaves pose qualification outstanding.
 
-Apple illustrates six physical poses and demonstrates separate Split View
-placements. Its guidance does not define seven named Device Hub presets. Use
-the bottom controls to open, close, rotate and partially fold the running
-simulator. Exercise these seven **test cases** with the same selected preview
-profile. [Device Hub controls and Split View gestures](https://developer.apple.com/videos/play/tech-talks/111461/) · [Apple design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo)
+Apple illustrates six physical poses. Rotating the closed device adds a second outer-display layout. Keep the same selected preview profile through all seven checks. Device Hub provides Closed, Partially Open and Open controls, rotation and a hinge-angle slider. Record the active display and orientation for each observation. [Apple’s device poses](https://support.apple.com/guide/iphone/pose-iphone-duo-iphv3p93k1bm/ios) · [Device Hub controls](https://developer.apple.com/documentation/xcode/interacting-with-your-app-in-device-hub)
 
-| Case | Action |
+| Configuration | Action |
 | --- | --- |
-| Outer portrait | Close the device. Select the profile and use compact back navigation. |
-| Outer landscape | Rotate in each direction and check the toolbar on both edges. Also check the outer display with the device standing like a tent. |
-| Open inner display | Open flat and rotate between portrait and landscape. Inspect the wider sidebar and detail. |
-| Partially folded, book | Keep the hinge vertical and fold partway. Inspect both sides of the fold. |
-| Partially folded, table | Rotate the partially folded device so the lower half rests horizontally. Open the editor and keyboard. |
-| Inner Split View, left | Open flat. Drag the app by the home indicator into the left drop area alongside another app. |
-| Inner Split View, right | Move the app to the right drop area. Check controls against the opposite safe area. |
+| Closed, outer portrait | Select a profile and use compact back navigation. |
+| Closed, outer landscape | Rotate the closed device. Check controls on both edges. |
+| Open, inner portrait | Open flat in the tall orientation. Check selection and detail. |
+| Open, inner landscape | Rotate the open device. Check the wider sidebar and detail. |
+| Partially open like a book | Keep the inner display in landscape with a vertical fold. Inspect both sides of the fold. |
+| Seated | Use the partially folded inner display in portrait. Open the editor and keyboard. |
+| Standing like a tent | Use the outer display in landscape with the device partially folded. Record whether the OS presents the app or a system experience such as StandBy. If Device Hub cannot select this presentation, reserve the observation for hardware. |
+
+Also test Split View on the open inner display. Drag the app by its home indicator to the left drop area alongside another app, then to the right. Check that controls remain accessible at both safe-area edges. [Apple’s Split View walkthrough](https://developer.apple.com/videos/play/tech-talks/111461/)
 
 Repeat the sequence with an unsaved test name and configuration draft. Verify
 selection and edits survive folding, rotation and multitasking. Reach Save

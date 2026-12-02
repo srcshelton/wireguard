@@ -2,11 +2,51 @@
 import SwiftUI
 import Combine
 import NetworkExtension
+#if os(macOS)
+import AppKit
+
+/// The active browser handles the same menu selectors as the AppKit tunnel list.
+final class BrowserMenuCommands {
+    enum Action { case new, edit, toggle, remove }
+    let actions = PassthroughSubject<Action, Never>()
+    weak var selected: TunnelContainer?
+}
+
+final class TunnelBrowserHostingController: NSHostingController<TunnelBrowser>, NSMenuItemValidation {
+    @objc func handleAddEmptyTunnelAction() { rootView.menu.actions.send(.new) }
+    @objc func handleEditTunnelAction() { rootView.menu.actions.send(.edit) }
+    @objc func handleToggleActiveStatusAction() { rootView.menu.actions.send(.toggle) }
+    @objc func handleRemoveTunnelAction() { rootView.menu.actions.send(.remove) }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        guard view.window?.isKeyWindow == true, view.window?.attachedSheet == nil else { return false }
+        if item.action == #selector(handleAddEmptyTunnelAction) { return true }
+        guard let selected = rootView.menu.selected, rootView.manager.tunnels.contains(selected),
+              selected.isTunnelAvailableToUser else { return false }
+        if item.action == #selector(handleToggleActiveStatusAction) { return selected.canToggleConnection }
+        return item.action == #selector(handleEditTunnelAction) || item.action == #selector(handleRemoveTunnelAction)
+    }
+}
+#endif
+
+private extension TunnelContainer {
+    var canToggleConnection: Bool {
+        isTunnelAvailableToUser && !isActivateOnDemandEnabled && (status == .inactive || status == .active)
+    }
+
+    func toggleConnection(using manager: TunnelsManager) {
+        guard canToggleConnection else { return }
+        if status == .inactive { manager.startActivation(of: self) } else { manager.startDeactivation(of: self) }
+    }
+}
 
 /// Shares the selection and editor across window sizes. Advanced tools use the same manager.
 struct TunnelBrowser: View {
     @ObservedObject var manager: TunnelsManager
     let showTools: () -> Void
+    #if os(macOS)
+    let menu = BrowserMenuCommands()
+    #endif
     @State private var selection: TunnelContainer?
     @State private var draft: Draft?
     @State private var message: String?
@@ -59,7 +99,20 @@ struct TunnelBrowser: View {
     var body: some View {
         navigation
         #if os(macOS)
-        .onAppear { selectInitialTunnel() }
+        .onAppear {
+            selectInitialTunnel()
+            menu.selected = selection
+        }
+        .onChange(of: selection) { menu.selected = $0 }
+        .onReceive(menu.actions) { action in
+            guard draft == nil, !confirmingDelete else { return }
+            switch action {
+            case .new: addTunnel()
+            case .edit: if let selection = selection { editTunnel(selection) }
+            case .toggle: selection?.toggleConnection(using: manager)
+            case .remove: if selection?.isTunnelAvailableToUser == true { confirmingDelete = true }
+            }
+        }
         #else
         .onAppear { if !compact { selectInitialTunnel() } }
         #endif
@@ -110,10 +163,7 @@ struct TunnelBrowser: View {
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         ToolbarItemGroup {
-            Button {
-                guard let key = PrivateKey.generate() else { message = tr("randomSourceUnavailable"); return }
-                draft = Draft(tunnel: nil, original: nil, name: "", text: "[Interface]\nPrivateKey = \(key.base64Key)\n")
-            } label: { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
+            Button(action: addTunnel) { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
             .keyboardShortcut("n")
             Button(action: showTools) { Label(tr("tunnelTools"), systemImage: "slider.horizontal.3") }
         }
@@ -124,15 +174,24 @@ struct TunnelBrowser: View {
         else { emptyDetail }
     }
 
+    private func addTunnel() {
+        guard let key = PrivateKey.generate() else { message = tr("randomSourceUnavailable"); return }
+        draft = Draft(tunnel: nil, original: nil, name: "", text: "[Interface]\nPrivateKey = \(key.base64Key)\n")
+    }
+
+    private func editTunnel(_ tunnel: TunnelContainer) {
+        guard tunnel.isTunnelAvailableToUser else { return }
+        let open = {
+            guard let config = tunnel.tunnelConfiguration else { message = tr("configurationUnavailable"); return }
+            draft = Draft(tunnel: tunnel, original: config, name: tunnel.name, text: config.asWgQuickConfig())
+        }
+        if TunnelsManager.isPreview { open() }
+        else { PrivateDataConfirmation.confirmAccess(to: tr("macViewPrivateData"), open) }
+    }
+
     private func inspector(_ tunnel: TunnelContainer) -> some View {
-        TunnelInspector(manager: manager, tunnel: tunnel, edit: {
-            let open = {
-                guard let config = tunnel.tunnelConfiguration else { message = tr("configurationUnavailable"); return }
-                draft = Draft(tunnel: tunnel, original: config, name: tunnel.name, text: config.asWgQuickConfig())
-            }
-            if TunnelsManager.isPreview { open() }
-            else { PrivateDataConfirmation.confirmAccess(to: tr("macViewPrivateData"), open) }
-        }, remove: { confirmingDelete = true }, report: { message = $0.alertText.message })
+        TunnelInspector(manager: manager, tunnel: tunnel, edit: { editTunnel(tunnel) },
+                        remove: { confirmingDelete = true }, report: { message = $0.alertText.message })
         .id(ObjectIdentifier(tunnel))
     }
 }
@@ -171,21 +230,22 @@ private struct TunnelSidebarRow: View {
 private struct ConnectionOverview: View {
     @ObservedObject var manager: TunnelsManager
     @State private var active: String?
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Image(systemName: active == nil ? "circle.dashed" : "checkmark.circle.fill")
-                .font(.title2).foregroundStyle(active == nil ? Color.secondary : .green)
-            Text(active ?? tr("browserNoActiveTunnel")).font(.headline)
-            Text(tr(format: "browserSavedTunnels", manager.tunnels.count)).font(.subheadline).foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 5) {
+                Image(systemName: active == nil ? "circle.dashed" : "checkmark.circle.fill")
+                    .font(.title2).foregroundStyle(active == nil ? Color.secondary : .green)
+                Text(active ?? tr("browserNoActiveTunnel")).font(.headline)
+                Text(tr(format: "browserSavedTunnels", manager.tunnels.count)).font(.subheadline).foregroundStyle(.secondary)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if !typeSize.isAccessibilitySize {
+                DragonArtwork(onBrandColor: false).frame(width: 72, height: 72)
+            }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            ZStack {
-                Color.primary.opacity(0.035)
-                DragonArtwork(onBrandColor: false)
-            }
-        }.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .padding(.bottom, 8)
         .onReceive(Publishers.MergeMany(manager.tunnels.map { $0.publisher(for: \.status) })) { _ in
             active = manager.tunnels.first { $0.status == .active }?.name
@@ -199,15 +259,11 @@ private struct DragonArtwork: View {
     let onBrandColor: Bool
 
     var body: some View {
-        GeometryReader { geometry in
-            let size = min(geometry.size.height * 0.86, geometry.size.width * 0.44)
-            let brandRed = Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)
-            Image("WireGuardDragon").renderingMode(.template)
-                .resizable().scaledToFit()
-                .foregroundStyle(onBrandColor ? Color.white.opacity(0.92) : brandRed.opacity(0.56))
-                .frame(width: size, height: size)
-                .position(x: geometry.size.width * 0.77, y: geometry.size.height * 0.50)
-        }.accessibilityHidden(true).allowsHitTesting(false)
+        let brandRed = Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)
+        Image("WireGuardDragon").renderingMode(.template)
+            .resizable().scaledToFit()
+            .foregroundStyle(onBrandColor ? Color.white.opacity(0.92) : brandRed.opacity(0.70))
+            .accessibilityHidden(true).allowsHitTesting(false)
     }
 }
 
@@ -228,9 +284,43 @@ private struct TunnelInspector: View {
     }
 
     var body: some View {
+        GeometryReader { viewport in
+            inspectorContent(width: viewport.size.width)
+        }
+        #if os(iOS)
+        .navigationTitle(TunnelsManager.isPreview ? tr("previewMode") : tr("tunnelsListTitle"))
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button(action: edit) { Label(tr("macButtonEdit"), systemImage: "pencil") }
+                    .keyboardShortcut("e").disabled(!available)
+                Button(role: .destructive, action: remove) {
+                    Label(tr("tunnelsListDeleteButtonTitle"), systemImage: "trash")
+                }.accessibilityIdentifier("remove-profile").disabled(!available)
+                    .help(tr("tunnelsListDeleteButtonTitle"))
+            }
+        }
+        .onReceive(tunnel.publisher(for: \.isActivateOnDemandEnabled)) { onDemandEnabled = $0 }
+        .onReceive(tunnel.publisher(for: \.status)) { status = $0 }
+        .task(id: status) {
+            runtime = nil
+            guard connected, available, !TunnelsManager.isPreview else { return }
+            while !Task.isCancelled {
+                let snapshot = await withCheckedContinuation { continuation in
+                    tunnel.getRuntimeTunnelConfiguration { continuation.resume(returning: $0) }
+                }
+                guard !Task.isCancelled else { return }
+                runtime = snapshot
+                do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
+            }
+        }
+    }
+
+    private func inspectorContent(width: CGFloat) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                header
+                header(width: max(0, min(width, 800) - 40))
                 if available, let config = tunnel.tunnelConfiguration {
                     let iface = config.interface
                     VStack(alignment: .leading, spacing: 10) {
@@ -269,64 +359,45 @@ private struct TunnelInspector: View {
             .padding(20).frame(maxWidth: 800)
             .frame(maxWidth: .infinity)
         }
-        #if os(iOS)
-        .navigationTitle(TunnelsManager.isPreview ? tr("previewMode") : tr("tunnelsListTitle"))
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
-                Button(action: edit) { Label(tr("macButtonEdit"), systemImage: "pencil") }
-                    .keyboardShortcut("e").disabled(!available)
-                Menu {
-                    Button(role: .destructive, action: remove) { Label(tr("tunnelsListDeleteButtonTitle"), systemImage: "trash") }
-                } label: { Label(tr("browserActions"), systemImage: "ellipsis") }
-                    .accessibilityIdentifier("tunnel-actions").disabled(!available)
-            }
-        }
-        .onReceive(tunnel.publisher(for: \.isActivateOnDemandEnabled)) { onDemandEnabled = $0 }
-        .onReceive(tunnel.publisher(for: \.status)) { status = $0 }
-        .task(id: status) {
-            runtime = nil
-            guard connected, available, !TunnelsManager.isPreview else { return }
-            while !Task.isCancelled {
-                let snapshot = await withCheckedContinuation { continuation in
-                    tunnel.getRuntimeTunnelConfiguration { continuation.resume(returning: $0) }
-                }
-                guard !Task.isCancelled else { return }
-                runtime = snapshot
-                do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
-            }
-        }
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Image(systemName: connected ? "checkmark.circle.fill" : status == .inactive ? "circle" : "ellipsis.circle")
-                    .foregroundStyle(connected ? Color.mint : .white.opacity(0.75))
-                Text(tr("tunnelStatus" + status.debugDescription.capitalized)).font(.subheadline.weight(.semibold))
+    private func header(width: CGFloat) -> some View {
+        #if os(macOS)
+        let minimumArtWidth: CGFloat = 420
+        #else
+        let minimumArtWidth: CGFloat = 295
+        #endif
+        let showDragon = width >= minimumArtWidth && !typeSize.isAccessibilitySize
+        let inset: CGFloat = width < 300 ? 14 : 22
+        return HStack(spacing: 0) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 7) {
+                    Image(systemName: connected ? "checkmark.circle.fill" : status == .inactive ? "circle" : "ellipsis.circle")
+                        .foregroundStyle(connected ? Color.mint : .white.opacity(0.75))
+                    Text(tr("tunnelStatus" + status.debugDescription.capitalized)).font(.subheadline.weight(.semibold))
+                }
+                Text(tunnel.name).font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tunnel-hero-name")
+                connectionButton.padding(.top, 7)
             }
-            Text(tunnel.name).font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                .lineLimit(3).fixedSize(horizontal: false, vertical: true)
-            connectionButton.padding(.top, 7)
-        }
-        .padding(22).frame(maxWidth: .infinity, minHeight: 172, alignment: .leading)
-        .background {
-            ZStack {
-                let highlight = Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)
-                LinearGradient(colors: [heroGround, highlight], startPoint: .bottomLeading, endPoint: .topTrailing)
+            .padding(inset).frame(maxWidth: .infinity, alignment: .leading)
+            if showDragon {
                 DragonArtwork(onBrandColor: true)
-                LinearGradient(stops: [.init(color: heroGround, location: 0.05), .init(color: heroGround.opacity(0.65), location: 0.32),
-                                       .init(color: heroGround.opacity(0), location: 0.70)], startPoint: .leading, endPoint: .trailing)
+                    .frame(height: min(148, width * 0.34))
+                    .frame(width: min(310, width * 0.36))
             }
         }
+        .frame(maxWidth: .infinity, minHeight: showDragon ? 172 : 136, alignment: .leading)
+        .background(LinearGradient(colors: [heroGround, Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)],
+                                   startPoint: .bottomLeading, endPoint: .topTrailing))
         .foregroundStyle(.white)
         .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
     }
 
     @ViewBuilder private var connectionButton: some View {
         let button = Button {
-            if status == .inactive { manager.startActivation(of: tunnel) } else { manager.startDeactivation(of: tunnel) }
+            tunnel.toggleConnection(using: manager)
         } label: {
             Label(tr(status == .inactive ? "macToggleStatusButtonActivate" : "macToggleStatusButtonDeactivate"), systemImage: "power")
                 .font(.body.weight(.semibold)).padding(.horizontal, 3)

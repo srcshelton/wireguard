@@ -4,6 +4,10 @@ cd "$(dirname "$0")/.."
 uname -sm
 go version
 git rev-parse HEAD
+# Icon Composer needs an embedded copy of the shared vector.
+assets=Sources/WireGuardApp/Resources
+cmp "$assets/Identity.xcassets/WireGuardDragon.imageset/WireGuardDragon.svg" \
+    "$assets/WireGuard.icon/Assets/Dragon.svg"
 if [[ "$(uname -s)" != Darwin ]]; then exit 0; fi
 sw_vers
 xcodebuild -version

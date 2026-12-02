@@ -53,6 +53,27 @@ def prepare(compiler, version, base):
     return dest
 
 
+def engine_revision():
+    match = re.search(r"^\s*golang\.zx2c4\.com/wireguard v[\d.]+-\d+-([0-9a-f]{12})$", (MODULE / "go.mod").read_text(), re.M)
+    if not match:
+        sys.exit("missing wireguard-go revision in go.mod")
+    return match[1]
+
+
+def test_abi(legacy):
+    arch = "x86_64" if legacy else os.uname().machine
+    with tempfile.TemporaryDirectory() as stage:
+        library = Path(stage) / "libwg-go.a"
+        binary = Path(stage) / "abi"
+        child_env = dict(env, ARCHS=arch, PLATFORM_NAME="macosx", DESTDIR=stage,
+                         MACOSX_DEPLOYMENT_TARGET="12.0" if legacy else "13.0")
+        subprocess.run([sys.executable, __file__, "build"], env=child_env, check=True)
+        run("xcrun", "--sdk", "macosx", "clang", "-arch", arch, "-Wall", "-Wextra", "-Werror",
+            "-I", str(MODULE), str(HERE / "abi.c"), str(library), "-framework", "CoreFoundation",
+            "-framework", "Security", "-lresolv", "-o", str(binary))
+        run(str(binary), engine_revision()[:7])
+
+
 def main(action):
     dest = Path(env.get("DESTDIR", env.get("CONFIGURATION_BUILD_DIR", MODULE / "out"))).resolve()
     library = dest / "libwg-go.a"
@@ -63,11 +84,8 @@ def main(action):
                 artifact.unlink()
         return
     if action == "version-header":
-        match = re.search(r"^\s*golang\.zx2c4\.com/wireguard v[\d.]+-\d+-([0-9a-f]{12})$", (MODULE / "go.mod").read_text(), re.M)
-        if not match:
-            sys.exit("missing wireguard-go revision in go.mod")
         dest.mkdir(parents=True, exist_ok=True)
-        header.write_text('#define WIREGUARD_GO_VERSION "' + match[1][:8] + '"\n')
+        header.write_text('#define WIREGUARD_GO_VERSION "' + engine_revision()[:8] + '"\n')
         return
     profile = env.get("WG_PROFILE", "modern")
     if profile not in ("modern", "legacy"):
@@ -88,6 +106,7 @@ def main(action):
         env["GOCACHE"] = str(base / "test-cache")
         run(go, "mod", "verify")
         if action == "test":
+            test_abi(legacy)
             run(go, "test", "-mod=readonly", ".", "golang.zx2c4.com/wireguard/device", "golang.zx2c4.com/wireguard/conn")
         else:
             with tempfile.TemporaryDirectory() as tmp:

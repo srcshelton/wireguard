@@ -7,7 +7,12 @@ final class TunnelBrowserTests: XCTestCase {
         #if os(macOS)
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
-        let app = XCUIApplication(url: root.appendingPathComponent(".build/apple/preview/WireGuard.app"))
+        #if TEST_LEGACY_PREVIEW
+        let product = ".build/apple/legacy-preview/WireGuard.app"
+        #else
+        let product = ".build/apple/preview/WireGuard.app"
+        #endif
+        let app = XCUIApplication(url: root.appendingPathComponent(product))
         #else
         let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
         #endif

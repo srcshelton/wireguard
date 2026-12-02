@@ -2,9 +2,15 @@
 # Run against the credential-free preview installed on a disposable simulator.
 set -eu
 cd "$(dirname "$0")/.."
-target=${1:?pass macos or a booted disposable simulator UUID}
-if [[ $target == macos ]]; then
-    [[ -d .build/apple/preview/WireGuard.app ]]
+target=${1:?pass macos, macos-legacy or a booted disposable simulator UUID}
+flags=()
+if [[ $target == macos || $target == macos-legacy ]]; then
+    profile=preview
+    if [[ $target == macos-legacy ]]; then
+        profile=legacy-preview
+        flags+=('SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) TEST_LEGACY_PREVIEW')
+    fi
+    [[ -d .build/apple/$profile/WireGuard.app ]]
     destination="platform=macOS,arch=$(uname -m)"
     sdk=macosx
 else
@@ -16,5 +22,5 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 xcodebuild test -project Tests/Interface/Interface.xcodeproj -scheme Interface \
     -sdk "$sdk" -destination "$destination" -parallel-testing-enabled NO \
-    -derivedDataPath ".build/interface-tests/$sdk" -resultBundlePath "$work/interface.xcresult" \
-    -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120
+    -derivedDataPath ".build/interface-tests/${profile:-$sdk}" -resultBundlePath "$work/interface.xcresult" \
+    ${flags[@]+"${flags[@]}"} -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120

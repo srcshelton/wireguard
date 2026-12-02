@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: MIT
+#if os(macOS)
+import AppKit
+import XCTest
+
+final class WindowLifecycleTests: XCTestCase {
+    private func launchFixture() throws -> (XCUIApplication, Bundle) {
+        let path = try XCTUnwrap(ProcessInfo.processInfo.environment["WIREGUARD_UI_TEST_APP"],
+                                 "Run scripts/test-interface.sh with a macOS preview")
+        let url = URL(fileURLWithPath: path)
+        let bundle = try XCTUnwrap(Bundle(url: url))
+        let app = XCUIApplication(url: url)
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        addTeardownBlock { if app.state != .notRunning { app.terminate() } }
+        XCTAssertTrue(app.buttons["Activate"].firstMatch.waitForExistence(timeout: 10))
+        return (app, bundle)
+    }
+
+    func testAboutShowsBundleAndLicenceInformation() throws {
+        continueAfterFailure = false
+        let (app, bundle) = try launchFixture()
+        let appMenu = app.menuBars.menuBarItems["WireGuard"]
+        let about = app.windows["wireguard-about"]
+        appMenu.click()
+        XCTAssertFalse(appMenu.menuItems["View Log"].exists)
+        appMenu.menuItems["About WireGuard"].click()
+        XCTAssertTrue(about.waitForExistence(timeout: 5))
+        appMenu.click()
+        appMenu.menuItems["About WireGuard"].click()
+        XCTAssertEqual(app.windows.matching(identifier: "wireguard-about").count, 1)
+
+        let version = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String)
+        let build = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "CFBundleVersion") as? String)
+        let copyright = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String)
+        let source = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "WGSourceRevision") as? String)
+        let modified = try XCTUnwrap(bundle.object(forInfoDictionaryKey: "WGSourceModified") as? String)
+        XCTAssertTrue(["YES", "NO"].contains(modified))
+        let revisionText = String(source.prefix(12)) + (modified == "YES" ? " · modified" : "")
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+        let module = try String(contentsOf: root.appendingPathComponent("Sources/WireGuardKitGo/go.mod"), encoding: .utf8)
+        let engineLine = try XCTUnwrap(module.split(separator: "\n").first {
+            $0.trimmingCharacters(in: .whitespaces).hasPrefix("golang.zx2c4.com/wireguard v")
+        })
+        let engineRevision = try XCTUnwrap(engineLine.split(separator: "-").last).prefix(8)
+        for (id, expected) in [("about-version", version), ("about-build", build), ("about-engine", String(engineRevision)),
+                               ("about-source-revision", revisionText)] {
+            let field = about.staticTexts[id].firstMatch
+            XCTAssertEqual(field.value as? String, expected, "Incorrect About field " + id)
+        }
+        XCTAssertTrue(about.staticTexts["Independent development fork · 2026 modernisation"].exists)
+        XCTAssertTrue(about.staticTexts[copyright].exists)
+        XCTAssertTrue(about.descendants(matching: .any).matching(identifier: "WireGuard project").firstMatch.exists)
+        let panel = XCTAttachment(screenshot: about.screenshot())
+        panel.name = "WireGuard About"
+        panel.lifetime = .keepAlways
+        add(panel)
+
+        about.buttons["about-license"].click()
+        let licence = about.descendants(matching: .any).matching(identifier: "about-license-text").firstMatch
+        XCTAssertTrue(licence.waitForExistence(timeout: 5))
+        let expectedLicence = try String(contentsOf: root.appendingPathComponent("COPYING"), encoding: .utf8)
+        XCTAssertEqual((licence.value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+                       expectedLicence.trimmingCharacters(in: .whitespacesAndNewlines))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(licence.waitForNonExistence(timeout: 5))
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Close Window"].firstMatch.click()
+        XCTAssertTrue(about.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Activate"].firstMatch.isHittable)
+    }
+
+    func testCloseAndReopenPreserveTheSessionUntilQuit() throws {
+        continueAfterFailure = false
+        let (app, bundle) = try launchFixture()
+        let id = try XCTUnwrap(bundle.bundleIdentifier)
+        let running = try XCTUnwrap(NSRunningApplication.runningApplications(withBundleIdentifier: id).first)
+        let pid = running.processIdentifier
+        app.typeKey("t", modifierFlags: .command)
+        let active = app.buttons["Deactivate"].firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Close Window"].firstMatch.click()
+        XCTAssertTrue(app.windows.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(running.isTerminated)
+        XCTAssertEqual(running.activationPolicy, .regular)
+        app.menuBars.menuBarItems["Window"].click()
+        app.menuItems["Manage Tunnels"].firstMatch.click()
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+
+        app.typeKey("w", modifierFlags: .command)
+        XCTAssertTrue(app.windows.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(running.isTerminated)
+        XCTAssertEqual(running.activationPolicy, .regular)
+        let reopened = expectation(description: "Launch Services reopens the same fixture")
+        let options = NSWorkspace.OpenConfiguration()
+        options.addsToRecentItems = false
+        NSWorkspace.shared.openApplication(at: bundle.bundleURL, configuration: options) { result, error in
+            XCTAssertNil(error)
+            XCTAssertEqual(result?.processIdentifier, pid)
+            reopened.fulfill()
+        }
+        wait(for: [reopened], timeout: 10)
+        XCTAssertTrue(active.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["tunnel-hero-name"].firstMatch.value as? String, "Home")
+
+        app.typeKey("q", modifierFlags: .command)
+        let confirmation = app.sheets.firstMatch
+        let cancel = confirmation.buttons["Cancel"]
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        cancel.click()
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(active.isHittable)
+        app.typeKey("q", modifierFlags: .command)
+        XCTAssertTrue(confirmation.buttons["Quit WireGuard"].waitForExistence(timeout: 5))
+        confirmation.buttons["Quit WireGuard"].click()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+    }
+}
+#endif

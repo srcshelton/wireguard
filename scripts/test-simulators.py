@@ -48,14 +48,23 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("families", choices=["all", "iphone", "ipad", "duo"], nargs="?", default="all")
     options = parser.parse_args()
-    data = json.loads(subprocess.check_output(SIM + ["list", "runtimes", "--json"]))
-    runtimes = sorted((r for r in data["runtimes"] if r["isAvailable"] and r["name"].startswith("iOS ")),
-                      key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
     families = ["iphone", "ipad", "duo"] if options.families == "all" else [options.families]
-    ran = [test_family(f, runtimes) for f in families]
-    if not any(ran):
-        return 77
-    return 0
+    tested = False
+    failures = []
+    for family in families:
+        data = json.loads(subprocess.check_output(SIM + ["list", "runtimes", "--json"]))
+        runtimes = sorted((r for r in data["runtimes"] if r["isAvailable"] and r["name"].startswith("iOS ")),
+                          key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
+        try:
+            if test_family(family, runtimes):
+                tested = True
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
+            print(f"{family} failed: {error}", file=sys.stderr, flush=True)
+            failures.append(family)
+    if failures:
+        print("Failed simulator families: " + ", ".join(failures), file=sys.stderr)
+        return 1
+    return 0 if tested else 77
 
 
 if __name__ == "__main__":

@@ -18,3 +18,28 @@ class ImportPanelPresenter {
         }
     }
 }
+
+enum ConfigurationExportPresenter {
+    static func present(manager: TunnelsManager, from presenter: NSViewController) {
+        let showPanel = { [weak presenter] in
+            guard let presenter, let window = presenter.view.window, window.attachedSheet == nil else { return }
+            let panel = NSSavePanel()
+            panel.allowedContentTypes = [.zip]
+            panel.prompt = tr("macSheetButtonExportZip")
+            panel.nameFieldLabel = tr("macNameFieldExportZip")
+            panel.nameFieldStringValue = "wireguard-export.zip"
+            panel.beginSheetModal(for: window) { response in
+                guard response == .OK, let url = panel.url else { return }
+                guard let configurations = try? manager.configurationsForExport() else {
+                    ErrorPresenter.showErrorAlert(error: TunnelsManagerError.configurationUnavailable, from: presenter)
+                    return
+                }
+                ZipExporter.exportConfigFiles(tunnelConfigurations: configurations, to: url) { error in
+                    if let error { ErrorPresenter.showErrorAlert(error: error, from: presenter) }
+                }
+            }
+        }
+        if TunnelsManager.isPreview { showPanel() }
+        else { PrivateDataConfirmation.confirmAccess(to: tr("macExportPrivateData"), showPanel) }
+    }
+}

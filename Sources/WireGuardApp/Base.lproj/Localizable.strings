@@ -493,4 +493,34 @@
 "browserRoutesIPv6" = "All IPv6 traffic";
 "browserNoRoutes" = "No configured routes";
 
-"browserActions" = "Tunnel actions";
+// macOS Settings
+"macMenuSettings" = "Settings…";
+"macSettingsConfigurations" = "Configurations";
+"macSettingsImport" = "Import configurations";
+"macSettingsImportHint" = "Add tunnels from configuration files or a ZIP archive.";
+"macSettingsImportButton" = "Import…";
+"macSettingsExport" = "Export configurations";
+"macSettingsExportHint" = "The ZIP archive includes your profiles’ private keys.";
+"macSettingsExportButton" = "Export…";
+"macSettingsManage" = "Remove profiles";
+"macSettingsManageHint" = "Choose saved profiles to remove from this Mac.";
+"macSettingsManageButton" = "Choose…";
+"macSettingsRemoveHint" = "Select the profiles you want to remove.";
+"macSettingsRemoveButton" = "Remove…";
+"macSettingsConfirmRemove" = "Remove the selected profiles?";
+"macSettingsConnection" = "Connection";
+"macSettingsProfile" = "Profile";
+"macSettingsNoProfiles" = "No available profiles";
+"macSettingsOptions" = "Connection options";
+"macSettingsOptionsHint" = "Set on-demand networks and routing for this profile.";
+"macSettingsConfigure" = "Configure…";
+"macSettingsNetworksHint" = "Wi-Fi network names, one per line";
+"macSettingsRouting" = "Routing";
+"macSettingsDiagnostics" = "Diagnostics";
+"macSettingsActivityLog" = "Activity log";
+"macSettingsLogHint" = "Inspect and save WireGuard’s diagnostic messages.";
+"macSettingsLogButton" = "View log…";
+"macSettingsPreviewLogTitle" = "No tunnel activity in preview";
+"macSettingsPreviewLogDetail" = "Preview connections are simulated. The VPN activity log is available in the provisioned app.";
+"macSettingsLogUnavailable" = "Activity log unavailable";
+"macSettingsLogUnavailableHint" = "WireGuard could not open its shared log file.";

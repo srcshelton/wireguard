@@ -6,7 +6,6 @@ import Cocoa
 // Keeps track of tunnels and informs the following objects of changes in tunnels:
 //   - Status menu
 //   - Status item controller
-//   - Tunnels list view controller in the Manage Tunnels window
 
 class TunnelsTracker {
 
@@ -20,7 +19,6 @@ class TunnelsTracker {
             statusItemController?.currentTunnel = currentTunnel
         }
     }
-    weak var manageTunnelsRootVC: ManageTunnelsRootViewController?
 
     private var tunnelsManager: TunnelsManager
     private var tunnelStatusObservers = [AnyObject]()
@@ -69,36 +67,27 @@ extension TunnelsTracker: TunnelsManagerListDelegate {
         tunnelStatusObservers.insert(statusObservationToken, at: index)
 
         statusMenu?.insertTunnelMenuItem(for: tunnel, at: index)
-        manageTunnelsRootVC?.tunnelsListVC?.tunnelAdded(at: index)
     }
 
-    func tunnelModified(at index: Int) {
-        manageTunnelsRootVC?.tunnelsListVC?.tunnelModified(at: index)
-    }
+    func tunnelModified(at index: Int) { }
 
     func tunnelMoved(from oldIndex: Int, to newIndex: Int) {
         let statusObserver = tunnelStatusObservers.remove(at: oldIndex)
         tunnelStatusObservers.insert(statusObserver, at: newIndex)
 
         statusMenu?.moveTunnelMenuItem(from: oldIndex, to: newIndex)
-        manageTunnelsRootVC?.tunnelsListVC?.tunnelMoved(from: oldIndex, to: newIndex)
     }
 
     func tunnelRemoved(at index: Int, tunnel: TunnelContainer) {
         tunnelStatusObservers.remove(at: index)
 
         statusMenu?.removeTunnelMenuItem(at: index)
-        manageTunnelsRootVC?.tunnelsListVC?.tunnelRemoved(at: index)
     }
 }
 
 extension TunnelsTracker: TunnelsManagerActivationDelegate {
     func tunnelActivationAttemptFailed(tunnel: TunnelContainer, error: TunnelsManagerActivationAttemptError) {
-        if let manageTunnelsRootVC = manageTunnelsRootVC, manageTunnelsRootVC.view.window?.isVisible ?? false {
-            ErrorPresenter.showErrorAlert(error: error, from: manageTunnelsRootVC)
-        } else {
-            ErrorPresenter.showErrorAlert(error: error, from: nil)
-        }
+        ErrorPresenter.showErrorAlert(error: error, from: NSApp.keyWindow?.contentViewController)
     }
 
     func tunnelActivationAttemptSucceeded(tunnel: TunnelContainer) {
@@ -106,11 +95,7 @@ extension TunnelsTracker: TunnelsManagerActivationDelegate {
     }
 
     func tunnelActivationFailed(tunnel: TunnelContainer, error: TunnelsManagerActivationError) {
-        if let manageTunnelsRootVC = manageTunnelsRootVC, manageTunnelsRootVC.view.window?.isVisible ?? false {
-            ErrorPresenter.showErrorAlert(error: error, from: manageTunnelsRootVC)
-        } else {
-            ErrorPresenter.showErrorAlert(error: error, from: nil)
-        }
+        ErrorPresenter.showErrorAlert(error: error, from: NSApp.keyWindow?.contentViewController)
     }
 
     func tunnelActivationSucceeded(tunnel: TunnelContainer) {

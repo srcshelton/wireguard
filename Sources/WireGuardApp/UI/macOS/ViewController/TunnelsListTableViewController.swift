@@ -204,31 +204,7 @@ class TunnelsListTableViewController: NSViewController {
     }
 
     @objc func handleExportTunnelsAction() {
-        PrivateDataConfirmation.confirmAccess(to: tr("macExportPrivateData")) { [weak self] in
-            guard let self = self else { return }
-            guard let window = self.view.window else { return }
-            let savePanel = NSSavePanel()
-            savePanel.allowedContentTypes = [.zip]
-            savePanel.prompt = tr("macSheetButtonExportZip")
-            savePanel.nameFieldLabel = tr("macNameFieldExportZip")
-            savePanel.nameFieldStringValue = "wireguard-export.zip"
-            let tunnelsManager = self.tunnelsManager
-            savePanel.beginSheetModal(for: window) { [weak self, weak tunnelsManager] response in
-                guard let tunnelsManager = tunnelsManager else { return }
-                guard response == .OK else { return }
-                guard let destinationURL = savePanel.url else { return }
-                guard let tunnelConfigurations = try? tunnelsManager.configurationsForExport() else {
-                    ErrorPresenter.showErrorAlert(error: TunnelsManagerError.configurationUnavailable, from: self)
-                    return
-                }
-                ZipExporter.exportConfigFiles(tunnelConfigurations: tunnelConfigurations, to: destinationURL) { [weak self] error in
-                    if let error = error {
-                        ErrorPresenter.showErrorAlert(error: error, from: self)
-                        return
-                    }
-                }
-            }
-        }
+        ConfigurationExportPresenter.present(manager: tunnelsManager, from: self)
     }
 
     @objc func listDoubleClicked(sender: AnyObject) {

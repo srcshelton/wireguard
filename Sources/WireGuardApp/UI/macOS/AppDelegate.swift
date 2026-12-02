@@ -12,8 +12,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var tunnelsTracker: TunnelsTracker?
     var statusItemController: StatusItemController?
 
-    var manageTunnelsRootVC: ManageTunnelsRootViewController?
     private var toolsWindow: NSWindow?
+    private let settingsSelection = SettingsSelection()
     var manageTunnelsWindowObject: NSWindow?
     var onAppDeactivation: (() -> Void)?
 
@@ -209,18 +209,68 @@ extension AppDelegate {
 }
 
 extension AppDelegate: StatusMenuWindowDelegate {
-    private func showTunnelTools(manager: TunnelsManager) {
+    @objc func showSettings() {
+        guard let manager = tunnelsManager else { return }
+        guard NSApp.keyWindow?.sheetParent == nil else { return }
+        if toolsWindow?.isKeyWindow != true,
+           let browser = manageTunnelsWindowObject?.contentViewController as? TunnelBrowserHostingController,
+           let selected = browser.rootView.menu.selected, selected.isTunnelAvailableToUser {
+            settingsSelection.tunnel = selected
+        }
         if toolsWindow == nil {
-            let controller = ManageTunnelsRootViewController(tunnelsManager: manager)
-            let window = NSWindow(contentViewController: controller)
-            window.title = tr(TunnelsManager.isPreview ? "previewMode" : "macWindowTitleManageTunnels")
-            window.setContentSize(NSSize(width: 800, height: 480))
+            let settings = MacSettings(manager: manager, importProfiles: { [weak self] in self?.importProfiles() },
+                                       exportProfiles: { [weak self] in self?.exportProfiles() },
+                                       viewLog: { [weak self] in self?.viewLog() }, selection: settingsSelection)
+            let window = NSWindow(contentViewController: NSHostingController(rootView: settings))
+            window.title = tr("settingsViewTitle")
+            window.identifier = NSUserInterfaceItemIdentifier("tunnel-settings")
+            window.setContentSize(NSSize(width: 560, height: 568))
+            window.contentMinSize = NSSize(width: 440, height: 360)
             window.isReleasedWhenClosed = false
-            manageTunnelsRootVC = controller
-            tunnelsTracker?.manageTunnelsRootVC = controller
+            window.center()
             toolsWindow = window
         }
-        toolsWindow?.makeKeyAndOrderFront(nil)
+        setDockIconAndMainMenuVisibility(isVisible: true) { [weak self] in
+            self?.toolsWindow?.makeKeyAndOrderFront(nil)
+        }
+    }
+
+    private var toolPresenter: NSViewController? {
+        let window = NSApp.keyWindow ?? manageTunnelsWindowObject
+        guard let window, window.isVisible, window.attachedSheet == nil, window.sheetParent == nil else { return nil }
+        return window.contentViewController
+    }
+
+    private func withToolPresenter(_ perform: (NSViewController, TunnelsManager) -> Void) {
+        guard let manager = tunnelsManager, let presenter = toolPresenter else { return }
+        perform(presenter, manager)
+    }
+
+    @objc func importProfiles() {
+        withToolPresenter { presenter, manager in
+            ImportPanelPresenter.presentImportPanel(tunnelsManager: manager, sourceVC: presenter)
+        }
+    }
+
+    @objc func exportProfiles() {
+        withToolPresenter { presenter, manager in
+            ConfigurationExportPresenter.present(manager: manager, from: presenter)
+        }
+    }
+
+    @objc func viewLog() {
+        withToolPresenter { presenter, _ in
+            if TunnelsManager.isPreview {
+                ErrorPresenter.showErrorAlert(title: tr("macSettingsPreviewLogTitle"), message: tr("macSettingsPreviewLogDetail"), from: presenter)
+            } else {
+                let log = LogViewController()
+                guard log.logViewHelper != nil else {
+                    ErrorPresenter.showErrorAlert(title: tr("macSettingsLogUnavailable"), message: tr("macSettingsLogUnavailableHint"), from: presenter)
+                    return
+                }
+                presenter.presentAsSheet(log)
+            }
+        }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -235,21 +285,43 @@ extension AppDelegate: StatusMenuWindowDelegate {
         }
         if manageTunnelsWindowObject == nil {
             let browser = TunnelBrowser(manager: tunnelsManager) { [weak self] in
-                self?.showTunnelTools(manager: tunnelsManager)
+                self?.showSettings()
             }
-            let window = NSWindow(contentViewController: NSHostingController(rootView: browser))
+            let window = NSWindow(contentViewController: TunnelBrowserHostingController(rootView: browser))
             window.title = tr("tunnelsListTitle")
             window.styleMask.insert(.fullSizeContentView)
             window.toolbarStyle = .unified
             window.titlebarAppearsTransparent = true
+            let minimum = NSSize(width: 620, height: 400)
+            window.contentMinSize = minimum
             window.setContentSize(NSSize(width: 960, height: 640))
             window.setFrameAutosaveName(NSWindow.FrameAutosaveName("ManageTunnelsWindow")) // Auto-save window position and size
+            // Restore the saved position while retiring undersized frames saved by older builds.
+            let restored = window.contentRect(forFrameRect: window.frame).size
+            if restored.width < minimum.width || restored.height < minimum.height {
+                window.setContentSize(NSSize(width: max(minimum.width, restored.width), height: max(minimum.height, restored.height)))
+            }
             manageTunnelsWindowObject = window
             window.isReleasedWhenClosed = false
         }
         setDockIconAndMainMenuVisibility(isVisible: true) { [weak manageTunnelsWindowObject] in
             manageTunnelsWindowObject?.makeKeyAndOrderFront(self)
             completion?(manageTunnelsWindowObject)
+        }
+    }
+}
+
+extension AppDelegate: NSMenuItemValidation {
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(showSettings):
+            return tunnelsManager != nil && NSApp.keyWindow?.sheetParent == nil && NSApp.keyWindow?.attachedSheet == nil
+        case #selector(importProfiles), #selector(viewLog):
+            return tunnelsManager != nil && toolPresenter != nil
+        case #selector(exportProfiles):
+            return tunnelsManager?.tunnels.isEmpty == false && toolPresenter != nil
+        default:
+            return true
         }
     }
 }

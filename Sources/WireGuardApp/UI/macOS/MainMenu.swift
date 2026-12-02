@@ -33,8 +33,8 @@ class MainMenu: NSMenu {
 
         menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(withTitle: tr("macMenuViewLog"),
-                     action: #selector(TunnelsListTableViewController.handleViewLogAction), keyEquivalent: "")
+        menu.addItem(withTitle: tr("macMenuSettings"), action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = NSApp.delegate
+        menu.addItem(withTitle: tr("macMenuViewLog"), action: #selector(AppDelegate.viewLog), keyEquivalent: "").target = NSApp.delegate
 
         menu.addItem(NSMenuItem.separator())
 
@@ -63,12 +63,12 @@ class MainMenu: NSMenu {
         menu.addItem(withTitle: tr("macMenuAddEmptyTunnel"),
             action: #selector(TunnelsListTableViewController.handleAddEmptyTunnelAction), keyEquivalent: "n")
         menu.addItem(withTitle: tr("macMenuImportTunnels"),
-            action: #selector(TunnelsListTableViewController.handleImportTunnelAction), keyEquivalent: "o")
+            action: #selector(AppDelegate.importProfiles), keyEquivalent: "o").target = NSApp.delegate
 
         menu.addItem(NSMenuItem.separator())
 
         menu.addItem(withTitle: tr("macMenuExportTunnels"),
-            action: #selector(TunnelsListTableViewController.handleExportTunnelsAction), keyEquivalent: "")
+            action: #selector(AppDelegate.exportProfiles), keyEquivalent: "").target = NSApp.delegate
 
         menu.addItem(NSMenuItem.separator())
 

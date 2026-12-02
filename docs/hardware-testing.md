@@ -1,0 +1,34 @@
+# Apple VPN qualification
+
+Use a disposable account and test profiles. Keep private keys out of screenshots, CI output, diagnostic attachments and source control. Record the Git commit, artifact checksum, signing classification, OS build, device, expected result and any failure.
+
+| Test | Evidence it supplies |
+| --- | --- |
+| Launch the local Mac preview or simulator app | UI, editing and simulated state changes. Preview profiles last for the running process. |
+| Run the Go bridge tests | Real WireGuard handshakes and encrypted UDP traffic over loopback with in-memory plaintext interfaces. |
+| Run `make test-network` on a disposable macOS runner or VM | Real Darwin utun lifecycle, IPv4/IPv6 traffic and reconfiguration. Requires privilege. |
+| Start the provisioned app and provider, inspect peer and DNS results | Platform VPN consent, Keychain sharing, routing, resolver selection and restoration for this OS and signing method. |
+
+## Credential-free packet-tunnel testing
+
+On macOS 27.2 the repository ships an `.appex` containing an `NEPacketTunnelProvider`. Its host uses `NETunnelProviderManager`. The product has no system-extension installation request or system-extension entry point. Apple's packet-provider table specifies App Store distribution for this macOS packaging and supports system-extension packaging for direct distribution. Development builds of this app require a signing identity and profiles granting its capabilities. [Apple TN3134](https://developer.apple.com/documentation/technotes/tn3134-network-extension-provider-deployment)
+
+Apple's debugging guidance applies to system extensions loaded through the system-extension mechanism. Mullvad demonstrates a DNS proxy packaged that way in a guest with reduced security. Neither establishes a supported method for launching this app extension without provisioning. A local signature, successful control-socket lookup or an entry in the extension inventory supplies no evidence of provider launch. The Tailscale action maintainers also distinguish their standalone daemon from the provider whose installation requires consent. A supported, unattended credential-free procedure for this app extension has not been established. [Apple system-extension debugging](https://developer.apple.com/documentation/driverkit/debugging-and-testing-system-extensions) · [Mullvad example](https://github.com/mullvad/app-rust-network-extension) · [Tailscale runner discussion](https://github.com/tailscale/github-action/issues/287)
+
+For a disposable Mac guest with normal security, clone the exact commit, install the specified Go and Xcode versions, then run `make preflight test test-network`. The test configures only temporary point-to-point host addresses. Keep the guest and its networking separate from production VPNs. Native resolver tests require the provisioned provider. A reduced-security guest experiment would need separate user approval and separate evidence for this packaging.
+
+## Provisioned hardware run
+
+1. Verify the archive checksum and signing status. On Mac run `scripts/verify-installed-mac.sh /Applications/WireGuard.app`. For iOS install the development build on the registered device through Xcode. Keep system security enabled. Allow the OS VPN consent prompt interactively.
+2. Use a controlled peer with IPv4 and IPv6 addresses and tunnel-accessible DNS. Create unique keys for this run. Configure only the peer host routes and DNS host routes first. With the tunnel inactive, record the baseline default routes, resolver configuration and reachability.
+3. Activate the test profile. Confirm a fresh handshake and increasing RX and TX counters at **both peers**. Send traffic in both directions over both address families. Check the exact answer and query path for each private DNS suffix and the public control name using the [split DNS test](split-dns.md). Repeat after changing a peer endpoint, DNS suffix and configuration.
+4. Exercise sleep/resume, Wi-Fi to Ethernet or cellular and back, loss and return of the endpoint, on-demand reconnect, and repeated disable/enable. Record time to the first new handshake and successful application traffic. Confirm the expected resolver returns after each disconnect. Test full-tunnel behavior only on hardware expressly set aside for that test.
+5. On a Ventura-or-newer Intel test Mac, turn off on-demand, stop the tunnel and quit the app before replacing Modern with the same release of Legacy at the same path. Both artifacts must use the same Apple team, identifiers, application groups and distribution method. Re-run verification, compare the public key, all peers, match domains and on-demand settings, then connect. Reverse the replacement and repeat. Inspect VPN settings for duplicate registrations. Monterey can exercise the Legacy half only.
+6. Exercise the same preview-tested editing and navigation with the provisioned build. Test Shortcuts with the device locked and unlocked. Use a disposable profile to verify explicit import/export from the official app if required. Handle exported configurations like passwords.
+7. Deactivate, turn off on-demand, verify restoration of baseline routing and DNS, and remove only the profiles created for this run. Release users should review the fork's name, icons and WireGuard trademark permissions before public distribution.
+
+## Storage compatibility
+
+The existing macOS file-based Keychain ACL names the app and its embedded provider. Startup and preference reload keep unreadable profiles intact. A successful explicit profile edit writes a fresh Keychain item before retiring the previous reference. An interrupted operation can leave a recoverable item. The app does not sweep the Keychain at startup. Profiles with a legacy inline configuration remain readable until an explicit edit.
+
+The proposed data-protection Keychain migration targets MDM account-driven enrollment on macOS. Its author reports a macOS 12 type check but no signed runtime test. Adopting it requires a provisioned app and extension sharing the correct Keychain access group, reads of existing file-based items, and a bidirectional edition-replacement test. The current profiles retain the existing storage convention. [Upstream migration proposal](https://lore-kernel.gnuweeb.org/wireguard/e591acc2-e451-c000-7d85-25d99de77e2f@kilian-ries.de/T/)

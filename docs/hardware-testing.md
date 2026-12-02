@@ -27,6 +27,39 @@ For a disposable Mac guest with normal security, clone the exact commit, install
 6. Exercise the same preview-tested editing and navigation with the provisioned build. Test Shortcuts with the device locked and unlocked. Use a disposable profile to verify explicit import/export from the official app if required. Handle exported configurations like passwords.
 7. Deactivate, turn off on-demand, verify restoration of baseline routing and DNS, and remove only the profiles created for this run. Release users should review the fork's name, icons and WireGuard trademark permissions before public distribution.
 
+## iPhone Duo in Device Hub
+
+Use Xcode 27.2 with an installed iOS 27.1-or-later simulator runtime. Check
+`xcrun simctl list runtimes` and select a dedicated iPhone Duo in Device Hub.
+Build the isolated app with `make build-simulator SIGNING=adhoc`, then drag
+`.build/apple/simulator/WireGuard.app` onto that booted simulator. The
+automated smoke test is `python3 scripts/test-simulators.py duo`. It uses its
+own disposable device. A runtime skip leaves pose qualification outstanding.
+
+Apple illustrates six physical poses and demonstrates separate Split View
+placements. Its guidance does not define seven named Device Hub presets. Use
+the bottom controls to open, close, rotate and partially fold the running
+simulator. Exercise these seven **test cases** with the same selected preview
+profile. [Device Hub controls and Split View gestures](https://developer.apple.com/videos/play/tech-talks/111461/) · [Apple design guidance](https://developer.apple.com/design/human-interface-guidelines/designing-for-iphone-duo)
+
+| Case | Action |
+| --- | --- |
+| Outer portrait | Close the device. Select the profile and use compact back navigation. |
+| Outer landscape | Rotate in each direction and check the toolbar on both edges. Also check the outer display with the device standing like a tent. |
+| Open inner display | Open flat and rotate between portrait and landscape. Inspect the wider sidebar and detail. |
+| Partially folded, book | Keep the hinge vertical and fold partway. Inspect both sides of the fold. |
+| Partially folded, table | Rotate the partially folded device so the lower half rests horizontally. Open the editor and keyboard. |
+| Inner Split View, left | Open flat. Drag the app by the home indicator into the left drop area alongside another app. |
+| Inner Split View, right | Move the app to the right drop area. Check controls against the opposite safe area. |
+
+Repeat the sequence with an unsaved test name and configuration draft. Verify
+selection and edits survive folding, rotation and multitasking. Reach Save
+and Cancel with the keyboard visible and at a large Dynamic Type size.
+Confirm simulated status survives resizing. Record the runtime build and any
+clipped or inaccessible controls, with screenshots limited to non-secret
+content. Use a provisioned physical device and an approved test peer to check
+continuous VPN traffic across these transitions.
+
 ## Storage compatibility
 
 The existing macOS file-based Keychain ACL names the app and its embedded provider. Startup and preference reload keep unreadable profiles intact. A successful explicit profile edit writes a fresh Keychain item before retiring the previous reference. An interrupted operation can leave a recoverable item. The app does not sweep the Keychain at startup. Profiles with a legacy inline configuration retain their stored data. On macOS a legacy inline profile without an owning UID or accessible Keychain reference remains unavailable to the app. Its owner can import a trusted copy of the original configuration.

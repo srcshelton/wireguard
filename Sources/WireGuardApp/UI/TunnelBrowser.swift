@@ -182,7 +182,7 @@ private struct ConnectionOverview: View {
         .background {
             ZStack {
                 Color.primary.opacity(0.035)
-                TunnelRibbon(connected: active != nil).mask(LinearGradient(colors: [.clear, .clear, .white], startPoint: .leading, endPoint: .trailing))
+                DragonArtwork(onBrandColor: false)
             }
         }.clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .padding(.bottom, 8)
@@ -193,36 +193,19 @@ private struct ConnectionOverview: View {
 }
 #endif
 
-// A cross-section of a tunnel, drawn at the view's actual size. It has no
-// animation clock and makes no claims about traffic or handshake activity.
-private struct TunnelRibbon: View {
-    let connected: Bool
-    @Environment(\.colorScheme) private var scheme
+// The two platforms use the same unmodified dragon silhouette at every scale.
+private struct DragonArtwork: View {
+    let onBrandColor: Bool
 
     var body: some View {
-        Canvas { context, size in
-            let w = size.width, h = size.height
-            let dark = scheme == .dark
-            let base = connected ? Color(red: 0.10, green: 0.48, blue: 0.42) :
-                Color(red: 0.59, green: 0.10, blue: 0.22)
-            let rim = connected ? Color(red: 0.40, green: 0.95, blue: 0.75) :
-                Color(red: 1.0, green: 0.48, blue: 0.49)
-            for i in 0..<44 {
-                let t = CGFloat(i) / 43
-                let x = w * (0.38 + 0.67 * t)
-                let y = h * (0.97 - 0.96 * t + 0.10 * sin(t * .pi * 2))
-                let radius = h * (0.10 + 0.35 * sin(t * .pi * 0.8))
-                var ring = Path()
-                ring.addEllipse(in: CGRect(x: x - radius * 0.73, y: y - radius,
-                                           width: radius * 1.46, height: radius * 2))
-                let transform = CGAffineTransform(translationX: x, y: y).rotated(by: -.pi / 3)
-                    .translatedBy(x: -x, y: -y)
-                context.stroke(ring.applying(transform), with: .linearGradient(
-                    Gradient(colors: [base.opacity(dark ? 0.18 : 0.20), rim.opacity(dark ? 0.92 : 0.80),
-                                      base.opacity(dark ? 0.76 : 0.65)]),
-                    startPoint: CGPoint(x: x - radius, y: y - radius),
-                    endPoint: CGPoint(x: x + radius * 0.7, y: y + radius)), lineWidth: 1.2)
-            }
+        GeometryReader { geometry in
+            let size = min(geometry.size.height * 0.86, geometry.size.width * 0.44)
+            let brandRed = Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)
+            Image("WireGuardDragon").renderingMode(.template)
+                .resizable().scaledToFit()
+                .foregroundStyle(onBrandColor ? Color.white.opacity(0.92) : brandRed.opacity(0.56))
+                .frame(width: size, height: size)
+                .position(x: geometry.size.width * 0.77, y: geometry.size.height * 0.50)
         }.accessibilityHidden(true).allowsHitTesting(false)
     }
 }
@@ -240,7 +223,7 @@ private struct TunnelInspector: View {
     private var available: Bool { tunnel.isTunnelAvailableToUser }
     private var connected: Bool { status == .active }
     private var heroGround: Color {
-        connected ? Color(red: 0.045, green: 0.19, blue: 0.17) : Color(red: 0.235, green: 0.07, blue: 0.125)
+        Color(red: 0.20, green: 0.045, blue: 0.065)
     }
 
     var body: some View {
@@ -329,9 +312,9 @@ private struct TunnelInspector: View {
         .padding(22).frame(maxWidth: .infinity, minHeight: 172, alignment: .leading)
         .background {
             ZStack {
-                let highlight = connected ? Color(red: 0.10, green: 0.36, blue: 0.32) : Color(red: 0.53, green: 0.13, blue: 0.23)
+                let highlight = Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)
                 LinearGradient(colors: [heroGround, highlight], startPoint: .bottomLeading, endPoint: .topTrailing)
-                TunnelRibbon(connected: connected).environment(\.colorScheme, .dark)
+                DragonArtwork(onBrandColor: true)
                 LinearGradient(stops: [.init(color: heroGround, location: 0.05), .init(color: heroGround.opacity(0.65), location: 0.32),
                                        .init(color: heroGround.opacity(0), location: 0.70)], startPoint: .leading, endPoint: .trailing)
             }

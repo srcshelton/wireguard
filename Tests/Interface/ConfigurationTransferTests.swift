@@ -498,10 +498,15 @@ final class MobileConfigurationEditorTests: XCTestCase {
     }
 
     private func reveal(_ element: XCUIElement, in scroller: XCUIElement, towardBottom: Bool = true) {
-        for _ in 0..<6 where !(element.exists && element.isHittable) {
+        func isVisible() -> Bool {
+            guard element.exists else { return false }
+            let frame = element.frame
+            return !frame.isEmpty && frame.intersects(scroller.frame) && element.isHittable
+        }
+        for _ in 0..<6 where !isVisible() {
             if towardBottom { scroller.swipeUp() } else { scroller.swipeDown() }
         }
-        XCTAssertTrue(element.isHittable)
+        XCTAssertTrue(isVisible())
     }
 
     func testProfileInspectorAndEditorSecondaryViews() {
@@ -596,7 +601,9 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(privateKey.waitForExistence(timeout: 5))
         let exposedValue = (privateKey.value as? String) ?? ""
         XCTAssertNil(exposedValue.range(of: #"^[a-zA-Z0-9+/]{43}=$"#, options: .regularExpression))
-        let form = app.tables.containing(.secureTextField, identifier: "tool-private-key").firstMatch
+        // The private-key cell can leave the accessibility tree when the table scrolls.
+        let form = app.tables.allElementsBoundByIndex.first { $0.secureTextFields["tool-private-key"].exists }
+        guard let form else { return XCTFail("Expected the profile editor table") }
         let wifi = form.cells.containing(.staticText, identifier: "Wi-Fi").switches.firstMatch
         reveal(wifi, in: form)
         if wifi.value as? String == "0" { wifi.tap() }

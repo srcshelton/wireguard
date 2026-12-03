@@ -1,6 +1,7 @@
 #include "../WireGuardKitC/WireGuardKitC.h"
 #include "wireguard-go-version.h"
 
+#include "ZipArchive/ArchiveCodec.h"
 #include "unzip.h"
 #include "zip.h"
 #include "ringlogger.h"

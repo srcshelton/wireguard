@@ -15,6 +15,7 @@ test: test-portable
 	scripts/test-keys.sh
 	scripts/test-dns.sh
 	scripts/test-storage.sh
+	scripts/test-archives.sh
 	scripts/test-log.sh
 	$(MAKE) -C Sources/WireGuardKitGo test WG_PROFILE=$(if $(filter legacy legacy-preview,$(PROFILE)),legacy,modern)
 test-network:

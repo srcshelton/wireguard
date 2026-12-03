@@ -237,20 +237,6 @@ private enum CheckStorage {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
         try verifyEditorTransfer(in: folder)
-        let archive = folder.appendingPathComponent("profiles.zip")
-        let inputs = [(fileName: "first.conf", contents: Data("first".utf8)), (fileName: "second.conf", contents: Data("second".utf8))]
-        try ZipArchive.archive(inputs: inputs, to: archive)
-        let restored = try ZipArchive.unarchive(url: archive, requiredFileExtensions: ["conf"])
-        precondition(restored.map(\.contents) == inputs.map(\.contents))
-        let mode = try FileManager.default.attributesOfItem(atPath: archive.path)[.posixPermissions] as? Int
-        precondition(mode == 0o600)
-        let before = try Data(contentsOf: archive)
-        do {
-            try ZipArchive.archive(inputs: [inputs[0], inputs[0]], to: archive)
-            preconditionFailure("Accepted ambiguous duplicate archive entries")
-        } catch is ZipArchiveError {}
-        let after = try Data(contentsOf: archive)
-        precondition(before == after)
-        print("Profile storage and archive tests passed")
+        print("Profile storage tests passed")
     }
 }

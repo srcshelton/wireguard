@@ -65,7 +65,11 @@ final class TunnelBrowserTests: XCTestCase {
         addTeardownBlock { app.terminate() }
         let log = app.buttons["view-log"].firstMatch
         XCTAssertTrue(log.waitForExistence(timeout: 10))
-        XCTAssertFalse(log.isEnabled)
+        XCTAssertTrue(log.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        log.click()
+        let logSheet = app.sheets.firstMatch
+        XCTAssertTrue(logSheet.buttons["Save…"].firstMatch.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        logSheet.buttons["Close"].click()
         func profile(_ name: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: "profile-" + name).firstMatch
         }

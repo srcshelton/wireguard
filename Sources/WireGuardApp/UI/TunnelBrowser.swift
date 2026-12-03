@@ -76,6 +76,7 @@ struct TunnelBrowser: View {
     @StateObject private var activityLog = ActivityLogAvailability()
     @State private var importing = false
     @State private var showingAbout = false
+    @Environment(\.accessibilityReduceMotion) private var reduceSelectionMotion
     @State private var choosingProfiles = false
     @State private var chosenProfiles = Set<TunnelContainer>()
     @State private var compactShowsDetail = false
@@ -135,7 +136,7 @@ struct TunnelBrowser: View {
         }
         return AnyView(NavigationView {
             List {
-                if compact { overview }
+                if compact || choosingProfiles { overview }
                 ForEach(manager.tunnels, id: \.self) { tunnel in
                     if choosingProfiles { selectionRow(tunnel) } else {
                         NavigationLink(tag: tunnel, selection: $actions.selection) { profileDetail(tunnel) } label: {
@@ -181,7 +182,7 @@ struct TunnelBrowser: View {
     @available(iOS 16, *)
     private var mobileList: some View {
         List(selection: choosingProfiles ? nil : $actions.selection) {
-            if compact { overview }
+            if compact || choosingProfiles { overview }
             ForEach(manager.tunnels, id: \.self) { tunnel in
                 if choosingProfiles { selectionRow(tunnel) } else if !compact {
                     Button { showProfile(tunnel) } label: {
@@ -194,6 +195,7 @@ struct TunnelBrowser: View {
             }
         }
         .disabled(draft?.tunnel != nil)
+        .animation(reduceSelectionMotion ? nil : .easeInOut(duration: 0.2), value: choosingProfiles)
         .modifier(MobileSidebarStyle(footer: sidebarFooter))
         .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
         .modifier(MobileColumnBounds(column: .sidebar))
@@ -211,7 +213,9 @@ struct TunnelBrowser: View {
         } label: {
             HStack {
                 Image(systemName: chosenProfiles.contains(tunnel) ? "checkmark.circle.fill" : "circle")
-                TunnelSidebarRow(tunnel: tunnel)
+                    .accessibilityHidden(true)
+                    .transition(.move(edge: .leading).combined(with: .opacity))
+                TunnelSidebarRow(tunnel: tunnel, showsActivity: false)
             }.contentShape(Rectangle())
         }.accessibilityIdentifier("select-profile-" + tunnel.name)
             .accessibilityAddTraits(chosenProfiles.contains(tunnel) ? .isSelected : [])
@@ -376,7 +380,7 @@ struct TunnelBrowser: View {
             }
             .buttonStyle(.borderless).disabled(!activityLog.hasEntries)
             .accessibilityIdentifier("view-log")
-            .help(tr(activityLog.hasEntries ? "macSettingsLogHint" : (TunnelsManager.isPreview ? "macSettingsPreviewLogEmpty" : "macSettingsLogEmpty")))
+            .help(tr(activityLog.hasEntries ? "macSettingsLogHint" : "macSettingsLogEmpty"))
             .padding(.horizontal, 12).padding(.vertical, 4)
             previewNotice
         }
@@ -550,11 +554,12 @@ private struct ConnectionIndicator: View {
 
 private struct TunnelSidebarRow: View {
     let tunnel: TunnelContainer
+    var showsActivity = true
     @State private var status = TunnelStatus.inactive
 
     var body: some View {
         HStack(spacing: 10) {
-            ConnectionIndicator(status: status)
+            if showsActivity { ConnectionIndicator(status: status) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(tunnel.name).font(.body.weight(.medium)).lineLimit(2)
                 if let address = tunnel.endpointSummary {
@@ -565,7 +570,7 @@ private struct TunnelSidebarRow: View {
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(status.localizedName)
+        .accessibilityValue(showsActivity ? status.localizedName : "")
         .onReceive(tunnel.publisher(for: \.status)) { status = $0 }
     }
 }
@@ -754,12 +759,18 @@ private struct TunnelInspector: View {
                 Text(tunnel.name).font(.title.weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("tunnel-hero-name")
-                Toggle(tr("tunnelStatusActive"), isOn: Binding(
-                    get: { connected }, set: { value in if value != connected { tunnel.toggleConnection(using: manager) } }
-                )).toggleStyle(.switch)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .disabled(!available || (status != .inactive && !connected) || onDemandEnabled)
+                HStack(spacing: 10) {
+                    Text(tr("tunnelStatusActive")).accessibilityHidden(true)
+                    Toggle(tr("tunnelStatusActive"), isOn: Binding(
+                        get: { connected }, set: { value in if value != connected { tunnel.toggleConnection(using: manager) } }
+                    ))
+                    .toggleStyle(.switch).labelsHidden().fixedSize()
+                    .tint(.green)
+                    .background(Capsule().fill(Color(white: 0.44)))
+                    .overlay(Capsule().strokeBorder(.white.opacity(0.8), lineWidth: 1).allowsHitTesting(false))
                     .accessibilityIdentifier("connection-active")
+                }
+                .disabled(!available || (status != .inactive && !connected) || onDemandEnabled)
                 if status != .active && status != .inactive { Text(status.localizedName).font(.caption) }
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !typeSize.isAccessibilitySize {

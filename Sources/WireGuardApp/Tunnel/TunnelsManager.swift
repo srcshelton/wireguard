@@ -51,7 +51,10 @@ class TunnelsManager: ObservableObject {
 
     static func create(completionHandler: @escaping (Result<TunnelsManager, TunnelsManagerError>) -> Void) {
         #if WG_PREVIEW || targetEnvironment(simulator)
-        completionHandler(.success(TunnelsManager(tunnelProviders: MockTunnels.createMockTunnels())))
+        let profiles = MockTunnels.createMockTunnels()
+        Logger.global?.log(message: "Preview session started with simulated VPN connections.")
+        Logger.global?.log(message: "Loaded \(profiles.count) sample tunnel configurations.")
+        completionHandler(.success(TunnelsManager(tunnelProviders: profiles)))
         #else
         NETunnelProviderManager.loadAllFromPreferences { managers, error in
             if let error = error {
@@ -501,7 +504,11 @@ class TunnelsManager: ObservableObject {
             return
         }
         if Self.isPreview {
-            for other in tunnels where other !== tunnel { other.status = .inactive }
+            for other in tunnels where other !== tunnel && other.status != .inactive {
+                Logger.global?.log(message: "Simulated tunnel deactivated: \(other.name)")
+                other.status = .inactive
+            }
+            Logger.global?.log(message: "Simulated tunnel activated: \(tunnel.name)")
             tunnel.status = .active
             return
         }
@@ -553,6 +560,7 @@ class TunnelsManager: ObservableObject {
         tunnel.isAttemptingActivation = false
         guard tunnel.status != .inactive && tunnel.status != .deactivating else { return }
         #if WG_PREVIEW || targetEnvironment(simulator)
+        Logger.global?.log(message: "Simulated tunnel deactivated: \(tunnel.name)")
         tunnel.status = .inactive
         let action = tunnel.onDeactivated
         tunnel.onDeactivated = nil

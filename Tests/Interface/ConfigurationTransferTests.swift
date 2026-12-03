@@ -390,11 +390,10 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
     }
 
-    private func mobileApp(logFixture: Bool = false) -> XCUIApplication {
+    private func mobileApp() -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        if logFixture { app.launchArguments.append("-WireGuardUITestActivityLog") }
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         addTeardownBlock { app.terminate() }
@@ -512,7 +511,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
     }
 
     func testBrowserLogCameraAndImportPicker() {
-        let app = mobileApp(logFixture: true)
+        let app = mobileApp()
         let actions = app.buttons["browser-actions"].firstMatch
         XCTAssertTrue(actions.waitForExistence(timeout: 10))
         actions.tap()
@@ -522,7 +521,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
         let text = app.textViews.firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 5))
         let fixture = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            (text.value as? String)?.contains("Simulator activity log fixture") == true
+            (text.value as? String)?.contains("Preview session started with simulated VPN connections.") == true
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [fixture], timeout: 10), .completed)
         XCTAssertFalse(app.buttons["Save"].firstMatch.frame.intersects(text.frame))

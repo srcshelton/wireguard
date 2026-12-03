@@ -553,7 +553,6 @@
 "macSettingsSwitchDetail" = "Switching from %@ to %@ will discard these edits.";
 "macSettingsDiscardSwitch" = "Discard and switch";
 "macSettingsLogEmpty" = "No activity has been logged yet.";
-"macSettingsPreviewLogEmpty" = "Simulated connections do not write to the activity log.";
 
 // Configuration editor
 "editorImportFile" = "Import configuration…";

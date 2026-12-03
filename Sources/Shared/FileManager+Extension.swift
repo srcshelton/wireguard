@@ -32,12 +32,12 @@ extension FileManager {
     }
 
     static var logFileURL: URL? {
-        #if os(iOS) && targetEnvironment(simulator)
-        if ProcessInfo.processInfo.arguments.contains("-WireGuardUITestActivityLog") {
-            return FileManager.default.temporaryDirectory.appendingPathComponent("wireguard-simulator-ui-test-log.bin")
-        }
-        #endif
+        #if WG_PREVIEW || targetEnvironment(simulator)
+        guard let identifier = Bundle.main.bundleIdentifier else { return nil }
+        return FileManager.default.temporaryDirectory.appendingPathComponent(identifier + "-preview-log.bin")
+        #else
         return sharedFolderURL?.appendingPathComponent("tunnel-log.bin")
+        #endif
     }
 
     static var networkExtensionLastErrorFileURL: URL? {

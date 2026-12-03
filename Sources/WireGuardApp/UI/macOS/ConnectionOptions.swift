@@ -105,10 +105,14 @@ private struct ConnectionOptionsForm: View {
                                     TextField(tr("macSettingsNetworkName"), text: $network.name)
                                         .accessibilityIdentifier("on-demand-network-name")
                                         .focused($focusedNetwork, equals: id)
-                                    Button {
-                                        networks.removeAll { $0.id == id }
-                                    } label: { Image(systemName: "minus.circle") }
-                                        .buttonStyle(.borderless).accessibilityLabel(tr("macSettingsRemoveNetwork"))
+                                    ListEntryRemovalButton(value: network.name, label: tr("macSettingsRemoveNetwork"),
+                                                           identifier: "remove-on-demand-network") {
+                                        guard let index = networks.firstIndex(where: { $0.id == id }) else { return }
+                                        networks.remove(at: index)
+                                        if focusedNetwork == id {
+                                            focusedNetwork = networks.dropFirst(index).first?.id ?? networks.last?.id
+                                        }
+                                    }
                                 }
                             }
                             Button {

@@ -456,16 +456,13 @@ struct ConfigurationListField: View {
                     .focused($focused, equals: entry.id)
                     .accessibilityLabel(tr(format: "editorListEntry", title, index + 1))
                     .accessibilityIdentifier(identifier)
-                    Button {
+                    ListEntryRemovalButton(value: entry.text,
+                        label: tr(format: "editorRemoveListEntry", title, index + 1), identifier: identifier + "-remove") {
                         structureEdited()
                         rows.remove(entry.id)
                         if value != rows.value { value = rows.value }
                         if focused == entry.id { focused = rows.entries.dropFirst(index).first?.id ?? rows.entries.last?.id }
-                    } label: {
-                        listControl("minus.circle")
                     }
-                    .buttonStyle(.borderless).accessibilityLabel(tr(format: "editorRemoveListEntry", title, index + 1))
-                    .accessibilityIdentifier(identifier + "-remove")
                 }
             }
         }
@@ -483,6 +480,36 @@ struct ConfigurationListField: View {
             .frame(minWidth: 44, minHeight: 44)
             #endif
             .contentShape(Rectangle())
+    }
+}
+
+struct ListEntryRemovalButton: View {
+    let value: String
+    let label: String
+    let identifier: String
+    let remove: () -> Void
+    @State private var confirming = false
+
+    var body: some View {
+        Button {
+            if value.isEmpty { remove() } else { confirming = true }
+        } label: {
+            Image(systemName: "minus.circle")
+                #if os(iOS)
+                .frame(minWidth: 44, minHeight: 44)
+                #endif
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+        .confirmationDialog(Text(verbatim: label), isPresented: $confirming, titleVisibility: .visible) {
+            Button(tr("tunnelsListDeleteButtonTitle"), role: .destructive, action: remove)
+                .accessibilityIdentifier(identifier + "-confirm")
+            Button(tr("actionCancel"), role: .cancel) {}
+        } message: {
+            Text(verbatim: value)
+        }
     }
 }
 

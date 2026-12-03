@@ -72,8 +72,22 @@ final class ConfigurationTransferTests: XCTestCase {
         app.buttons["configuration-addresses-add"].click()
         let third = addresses.element(boundBy: 2)
         XCTAssertTrue(third.waitForExistence(timeout: 5))
-        app.buttons.matching(identifier: "configuration-addresses-remove").element(boundBy: 2).click()
+        third.click()
+        third.typeText("203.0.113.42/32")
+        let removeThird = app.buttons.matching(identifier: "configuration-addresses-remove").element(boundBy: 2)
+        removeThird.click()
+        let identified = app.buttons["configuration-addresses-remove-confirm"].firstMatch
+        let confirmRemoval = identified.waitForExistence(timeout: 2) ? identified :
+            app.sheets.containing(.staticText, identifier: "203.0.113.42/32").buttons["Delete"].firstMatch
+        XCTAssertTrue(confirmRemoval.waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(confirmRemoval.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(third.value as? String, "203.0.113.42/32")
+        removeThird.click()
+        XCTAssertTrue(confirmRemoval.waitForExistence(timeout: 5))
+        confirmRemoval.click()
         XCTAssertTrue(third.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(address.value as? String, "192.0.2.99/32")
         XCTAssertEqual(ipv6.value as? String, "2001:db8::99/128")
         name.click()
         app.typeKey("a", modifierFlags: .command)
@@ -220,6 +234,22 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(app.buttons["editor-export"].exists)
         XCTAssertFalse(app.buttons["editor-import"].exists)
         attachConcealedScreen(app, title: "Edit configuration")
+        let homeAddress = app.textFields["configuration-addresses"].firstMatch
+        XCTAssertTrue(homeAddress.exists)
+        let saved = homeAddress.value as? String
+        XCTAssertEqual(saved, "10.24.0.2/32")
+        app.buttons["configuration-addresses-remove"].firstMatch.tap()
+        let identified = app.buttons["configuration-addresses-remove-confirm"].firstMatch
+        let confirmRemoval = identified.waitForExistence(timeout: 2) ? identified :
+            app.sheets.containing(.staticText, identifier: "10.24.0.2/32").buttons["Delete"].firstMatch
+        XCTAssertTrue(confirmRemoval.waitForExistence(timeout: 5))
+        confirmRemoval.tap()
+        XCTAssertTrue(homeAddress.waitForNonExistence(timeout: 5))
+        app.buttons["Cancel"].firstMatch.tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        edit.tap()
+        XCTAssertTrue(homeAddress.waitForExistence(timeout: 5))
+        XCTAssertEqual(homeAddress.value as? String, saved)
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
     }

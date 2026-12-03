@@ -9,6 +9,14 @@ int main(void)
     NSString *appGroupId = [NSBundle.mainBundle objectForInfoDictionaryKey:@"com.wireguard.macos.app_group_id"];
     if (!appId || !appGroupId)
         return 1;
+    // The helper lives in <app>/Contents/Library/LoginItems/<helper>.app.
+    // Launch its own copy even when another edition has the same identifier.
+    NSURL *appURL = NSBundle.mainBundle.bundleURL;
+    for (int level = 0; level < 4; ++level)
+        appURL = appURL.URLByDeletingLastPathComponent;
+    if (![appId isEqualToString:[NSBundle bundleWithURL:appURL].bundleIdentifier])
+        return 4;
+
     NSURL *containerUrl = [[NSFileManager defaultManager] containerURLForSecurityApplicationGroupIdentifier:appGroupId];
     if (!containerUrl)
         return 2;
@@ -16,17 +24,17 @@ int main(void)
     if (![[NSData dataWithBytes:&now length:sizeof(now)] writeToURL:[containerUrl URLByAppendingPathComponent:@"login-helper-timestamp.bin"] atomically:YES])
         return 3;
 
-    NSCondition *condition = [[NSCondition alloc] init];
-    NSURL *appURL = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:appId];
-    if (!appURL)
-        return 4;
     NSWorkspaceOpenConfiguration *openConfiguration = [NSWorkspaceOpenConfiguration configuration];
     openConfiguration.activates = NO;
     openConfiguration.addsToRecentItems = NO;
     openConfiguration.hides = YES;
-    [NSWorkspace.sharedWorkspace openApplicationAtURL:appURL configuration:openConfiguration completionHandler:^(__unused NSRunningApplication *app, __unused NSError *error) {
-        [condition signal];
+    dispatch_semaphore_t completed = dispatch_semaphore_create(0);
+    __block BOOL launched = NO;
+    [NSWorkspace.sharedWorkspace openApplicationAtURL:appURL configuration:openConfiguration completionHandler:^(NSRunningApplication *app, NSError *error) {
+        launched = app != nil && error == nil;
+        dispatch_semaphore_signal(completed);
     }];
-    [condition wait];
-    return 0;
+    // AppKit delivers completion on a concurrent queue, including when the app is already running.
+    dispatch_semaphore_wait(completed, DISPATCH_TIME_FOREVER);
+    return launched ? 0 : 5;
 }

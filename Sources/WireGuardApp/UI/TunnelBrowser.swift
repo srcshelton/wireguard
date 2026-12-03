@@ -7,9 +7,10 @@ import AppKit
 
 /// The active browser handles the same menu selectors as the AppKit tunnel list.
 final class BrowserMenuCommands {
-    enum Action { case new, edit, toggle, remove, removeProfiles }
+    enum Action { case new, edit, toggle, remove }
     let actions = PassthroughSubject<Action, Never>()
-    weak var selected: TunnelContainer?
+    var selection = Set<TunnelContainer>()
+    var selected: TunnelContainer? { selection.count == 1 ? selection.first : nil }
 }
 
 final class TunnelBrowserHostingController: NSHostingController<TunnelBrowser>, NSMenuItemValidation {
@@ -17,8 +18,6 @@ final class TunnelBrowserHostingController: NSHostingController<TunnelBrowser>, 
     @objc func handleEditTunnelAction() { rootView.menu.actions.send(.edit) }
     @objc func handleToggleActiveStatusAction() { rootView.menu.actions.send(.toggle) }
     @objc func handleRemoveTunnelAction() { rootView.menu.actions.send(.remove) }
-
-    @objc func handleRemoveProfilesAction() { rootView.menu.actions.send(.removeProfiles) }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         if item.action == #selector(handleToggleActiveStatusAction) {
@@ -30,13 +29,22 @@ final class TunnelBrowserHostingController: NSHostingController<TunnelBrowser>, 
         }
         guard view.window?.isKeyWindow == true, view.window?.attachedSheet == nil else { return false }
         if item.action == #selector(handleAddEmptyTunnelAction) { return true }
-        if item.action == #selector(handleRemoveProfilesAction) { return rootView.manager.tunnels.contains(where: \.isTunnelAvailableToUser) }
+        if item.action == #selector(handleRemoveTunnelAction) {
+            let selection = rootView.menu.selection
+            return !selection.isEmpty && selection.allSatisfy { rootView.manager.tunnels.contains($0) && $0.isTunnelAvailableToUser }
+        }
         guard let selected = rootView.menu.selected, rootView.manager.tunnels.contains(selected),
               selected.isTunnelAvailableToUser else { return false }
         if item.action == #selector(handleToggleActiveStatusAction) { return selected.canToggleConnection }
-        return item.action == #selector(handleEditTunnelAction) || item.action == #selector(handleRemoveTunnelAction)
+        return item.action == #selector(handleEditTunnelAction)
     }
 }
+#endif
+
+#if os(macOS)
+private let removalButtonTitle = "browserRemoveAction"
+#else
+private let removalButtonTitle = "tunnelsListDeleteButtonTitle"
 #endif
 
 private extension TunnelContainer {
@@ -57,14 +65,20 @@ struct TunnelBrowser: View {
     @ObservedObject var activityLog: ActivityLogAvailability
     let showLog: () -> Void
     let menu = BrowserMenuCommands()
-    @State private var removingProfiles = false
+    @State private var selectedProfiles = Set<TunnelContainer>()
+
+    private var selection: TunnelContainer? {
+        get { selectedProfiles.count == 1 ? selectedProfiles.first : nil }
+        nonmutating set { selectedProfiles = newValue.map { [$0] } ?? [] }
+    }
     #else
     let showTools: () -> Void
-    #endif
     @State private var selection: TunnelContainer?
+    #endif
+
     @State private var draft: Draft?
     @State private var message: String?
-    @State private var removalCandidate: TunnelContainer?
+    @State private var removalCandidates: [TunnelContainer]?
 
     private struct Draft: Identifiable {
         let id = UUID()
@@ -75,20 +89,26 @@ struct TunnelBrowser: View {
     // Erase the availability-dependent navigation type at the boundary so
     // Monterey and iOS 15 never instantiate NavigationSplitView metadata.
     private var navigation: AnyView {
+        #if os(macOS)
+        if #available(macOS 13, *) {
+            return AnyView(NavigationSplitView {
+                profileList.navigationSplitViewColumnWidth(min: 182, ideal: 220, max: 300)
+            } detail: { detail })
+        }
+        return AnyView(NavigationView {
+            profileList
+            detail
+        })
+        #else
         if #available(iOS 16, macOS 13, *) {
             return AnyView(NavigationSplitView {
                 List(selection: $selection) {
-                    #if os(iOS)
                     if compact { ConnectionOverview(manager: manager).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-                    #endif
                     ForEach(manager.tunnels, id: \.self) { tunnel in
                         NavigationLink(value: tunnel) { TunnelSidebarRow(tunnel: tunnel) }
                             .accessibilityIdentifier("profile-" + tunnel.name)
                     }
                 }
-                #if os(macOS)
-                .navigationSplitViewColumnWidth(min: 182, ideal: 220, max: 300)
-                #endif
                 .safeAreaInset(edge: .bottom, spacing: 0) { sidebarFooter }
                 .navigationTitle(title)
                 .toolbar { tools }
@@ -106,27 +126,42 @@ struct TunnelBrowser: View {
             .toolbar { tools }
             emptyDetail
         })
+        #endif
     }
+
+    #if os(macOS)
+    private var profileList: some View {
+        List(manager.tunnels, id: \.self, selection: $selectedProfiles) { tunnel in
+            TunnelSidebarRow(tunnel: tunnel).tag(tunnel)
+                .accessibilityIdentifier("profile-" + tunnel.name)
+        }
+        .listStyle(.sidebar)
+        .safeAreaInset(edge: .bottom, spacing: 0) { sidebarFooter }
+        .navigationTitle(title)
+        .toolbar { tools }
+    }
+
+    private var selectedInOrder: [TunnelContainer] { manager.tunnels.filter(selectedProfiles.contains) }
+    #endif
 
     var body: some View {
         navigation
         #if os(macOS)
         .onAppear {
-            selectInitialTunnel()
-            menu.selected = selection
+            if selectedProfiles.isEmpty { selectInitialTunnel() }
+            menu.selection = selectedProfiles
         }
-        .onChange(of: selection) { menu.selected = $0 }
+        .onChange(of: selectedProfiles) { menu.selection = $0 }
+        .onChange(of: manager.tunnels) { selectedProfiles.formIntersection($0) }
         .onReceive(menu.actions) { action in
-            guard draft == nil, removalCandidate == nil, !removingProfiles else { return }
+            guard draft == nil, removalCandidates == nil else { return }
             switch action {
-            case .removeProfiles: removingProfiles = true
             case .new: addTunnel()
             case .edit: if let selection = selection { editTunnel(selection) }
             case .toggle: selection?.toggleConnection(using: manager)
-            case .remove: if selection?.isTunnelAvailableToUser == true { removalCandidate = selection }
+            case .remove: requestRemoval(selectedInOrder)
             }
         }
-        .sheet(isPresented: $removingProfiles) { ProfileRemoval(manager: manager) }
         #else
         .onAppear { if !compact { selectInitialTunnel() } }
         #endif
@@ -139,17 +174,34 @@ struct TunnelBrowser: View {
         .alert(tr("alertSystemErrorOnModifyTunnelTitle"), isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }
         )) { Button("OK") {} } message: { Text(message ?? "") }
-        .confirmationDialog(tr("tunnelsListDeleteButtonTitle"), isPresented: Binding(
-            get: { removalCandidate != nil }, set: { if !$0 { removalCandidate = nil } }
-        ), presenting: removalCandidate) { tunnel in
-            Button(tr("tunnelsListDeleteButtonTitle"), role: .destructive) {
-                guard manager.tunnels.contains(tunnel), tunnel.isTunnelAvailableToUser else { return }
-                manager.remove(tunnel: tunnel) { error in
-                    if let error = error { message = error.alertText.message }
-                    else if selection === tunnel { selection = nil }
+        .confirmationDialog(tr(removalCandidates?.count == 1 ? "browserRemoveOne" : "macSettingsConfirmRemove"), isPresented: Binding(
+            get: { removalCandidates != nil }, set: { if !$0 { removalCandidates = nil } }
+        ), titleVisibility: .visible, presenting: removalCandidates) { candidates in
+            Button(tr(removalButtonTitle), role: .destructive) {
+                // Keep the confirmed identities even if the list changes while the prompt is open.
+                let remaining = candidates.filter { manager.tunnels.contains($0) && $0.isTunnelAvailableToUser }
+                guard !remaining.isEmpty else { return }
+                let completed: (TunnelsManagerError?) -> Void = { error in
+                    if let error { message = error.alertText.message }
+                    #if os(macOS)
+                    selectedProfiles.formIntersection(manager.tunnels)
+                    #else
+                    if let selection, !manager.tunnels.contains(selection) { self.selection = nil }
+                    #endif
+                }
+                if remaining.count == 1 {
+                    manager.remove(tunnel: remaining[0], completionHandler: completed)
+                } else {
+                    manager.removeMultiple(tunnels: remaining, completionHandler: completed)
                 }
             }.accessibilityIdentifier("confirm-remove-profile")
-        } message: { Text($0.name) }
+            Button(tr("actionCancel"), role: .cancel) {}
+        } message: { profiles in Text(verbatim: profiles.map(\.name).joined(separator: ", ")) }
+    }
+
+    private func requestRemoval(_ profiles: [TunnelContainer]) {
+        guard !profiles.isEmpty, profiles.allSatisfy(\.isTunnelAvailableToUser) else { return }
+        removalCandidates = profiles
     }
 
     #if os(iOS)
@@ -202,7 +254,9 @@ struct TunnelBrowser: View {
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         ToolbarItemGroup {
             Button(action: addTunnel) { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
+            #if os(iOS)
             .keyboardShortcut("n")
+            #endif
             #if os(iOS)
             Button(action: showTools) { Label(tr("tunnelTools"), systemImage: "slider.horizontal.3") }
             #endif
@@ -211,7 +265,23 @@ struct TunnelBrowser: View {
 
     @ViewBuilder private var detail: some View {
         if let tunnel = selection, manager.tunnels.contains(tunnel) { inspector(tunnel) }
-        else { emptyDetail }
+        else {
+            #if os(macOS)
+            if selectedProfiles.count > 1 {
+                Text(tr(format: "browserSelectedProfiles", selectedProfiles.count))
+                    .font(.title2).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .toolbar {
+                        Button(role: .destructive) { requestRemoval(selectedInOrder) } label: {
+                            Label(tr(removalButtonTitle), systemImage: "trash")
+                        }.disabled(!selectedProfiles.allSatisfy(\.isTunnelAvailableToUser))
+                        .accessibilityIdentifier("remove-profile")
+                    }
+            } else { emptyDetail }
+            #else
+            emptyDetail
+            #endif
+        }
     }
 
     private func addTunnel() {
@@ -238,7 +308,7 @@ struct TunnelBrowser: View {
 
     private func inspector(_ tunnel: TunnelContainer) -> some View {
         TunnelInspector(manager: manager, tunnel: tunnel, edit: { editTunnel(tunnel) },
-                        remove: { removalCandidate = tunnel }, report: { message = $0.alertText.message })
+                        remove: { requestRemoval([tunnel]) }, report: { message = $0.alertText.message })
         .id(ObjectIdentifier(tunnel))
     }
 }
@@ -376,9 +446,9 @@ private struct TunnelInspector: View {
                 Button(action: edit) { Label(tr("macButtonEdit"), systemImage: "pencil") }
                     .keyboardShortcut("e").disabled(!available)
                 Button(role: .destructive, action: remove) {
-                    Label(tr("tunnelsListDeleteButtonTitle"), systemImage: "trash")
+                    Label(tr(removalButtonTitle), systemImage: "trash")
                 }.accessibilityIdentifier("remove-profile").disabled(!available)
-                    .help(tr("tunnelsListDeleteButtonTitle"))
+                    .help(tr(removalButtonTitle))
             }
         }
         .onReceive(tunnel.publisher(for: \.isActivateOnDemandEnabled)) { onDemandEnabled = $0 }

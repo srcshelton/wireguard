@@ -27,6 +27,8 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertEqual(name.value as? String, "Home")
         let tunnelMenu = app.menuBars.menuBarItems["Tunnel"]
         tunnelMenu.click()
+        let commands = tunnelMenu.menuItems.allElementsBoundByIndex.map(\.title).filter { !$0.isEmpty }
+        XCTAssertEqual(commands, ["Add…", "Edit…", "Remove…", "Activate"])
         tunnelMenu.menuItems["Activate"].click()
         XCTAssertTrue(app.buttons["Deactivate"].waitForExistence(timeout: 5))
         tunnelMenu.click()
@@ -48,7 +50,7 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertEqual(field.value as? String, "Home")
         app.buttons["Cancel"].click()
         tunnelMenu.click()
-        app.menuItems["Delete Selected"].firstMatch.click()
+        tunnelMenu.menuItems["Remove…"].click()
         let cancel = app.sheets.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.click()
@@ -64,24 +66,42 @@ final class TunnelBrowserTests: XCTestCase {
         let log = app.buttons["view-log"].firstMatch
         XCTAssertTrue(log.waitForExistence(timeout: 10))
         XCTAssertFalse(log.isEnabled)
-        let profiles = app.buttons["profile-Home"].firstMatch
-        XCTAssertGreaterThan(log.frame.minY, profiles.frame.maxY)
+        func profile(_ name: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(identifier: "profile-" + name).firstMatch
+        }
+        let home = profile("Home")
+        let office = profile("Office")
+        XCTAssertTrue(home.exists)
+        XCTAssertGreaterThan(log.frame.minY, home.frame.maxY)
         let appMenu = app.menuBars.menuBarItems["WireGuard"]
         appMenu.click()
         XCTAssertFalse(appMenu.menuItems["Settings…"].exists)
         app.typeKey(.escape, modifierFlags: [])
 
-        app.menuBars.menuBarItems["Tunnel"].click()
-        app.menuItems["Remove Profiles…"].click()
-        let removalList = app.descendants(matching: .any).matching(identifier: "profile-removal-list").firstMatch
-        let home = removalList.staticTexts["Home"].firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 5))
-        home.click()
-        app.buttons["Remove…"].click()
-        XCTAssertTrue(app.buttons["Delete"].firstMatch.waitForExistence(timeout: 5))
+        app.typeKey("n", modifierFlags: .command)
+        XCTAssertTrue(app.textFields["configuration-name"].waitForExistence(timeout: 5))
         app.buttons["Cancel"].click()
-        XCTAssertTrue(home.exists)
-        app.buttons["Close"].click()
+        home.click()
+        XCUIElement.perform(withKeyModifiers: .shift) { profile("Studio").click() }
+        XCTAssertTrue(app.staticTexts["3 profiles selected"].waitForExistence(timeout: 5))
+        home.click()
+        XCUIElement.perform(withKeyModifiers: .command) { office.click() }
+        XCTAssertTrue(app.staticTexts["2 profiles selected"].waitForExistence(timeout: 5))
+        let menu = app.menuBars.menuBarItems["Tunnel"]
+        menu.click()
+        XCTAssertFalse(menu.menuItems["Edit…"].isEnabled)
+        XCTAssertFalse(menu.menuItems["Activate"].isEnabled)
+        menu.menuItems["Remove…"].click()
+        let prompt = app.sheets.firstMatch
+        XCTAssertTrue(prompt.staticTexts["Home, Office"].waitForExistence(timeout: 5))
+        prompt.buttons["Cancel"].click()
+        XCTAssertTrue(home.exists && office.exists)
+
+        app.buttons["remove-profile"].firstMatch.click()
+        prompt.buttons["Remove"].firstMatch.click()
+        XCTAssertTrue(home.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(office.exists)
+        XCTAssertTrue(profile("Studio").exists)
 
         app.typeKey("o", modifierFlags: .command)
         let cancel = app.sheets.buttons["Cancel"].firstMatch
@@ -273,7 +293,11 @@ final class TunnelBrowserTests: XCTestCase {
         if confirmation.waitForExistence(timeout: 2) {
             confirmation.pressControl()
         } else {
+            #if os(macOS)
+            let nativeButton = app.sheets.buttons["Remove"].firstMatch
+            #else
             let nativeButton = app.sheets.buttons["Delete"].firstMatch
+            #endif
             XCTAssertTrue(nativeButton.waitForExistence(timeout: 5))
             nativeButton.pressControl()
         }

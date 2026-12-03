@@ -335,8 +335,10 @@
 "macMenuToggleStatus" = "Toggle Status";
 "macMenuEditTunnel" = "Edit…";
 "macMenuDeleteSelected" = "Delete Selected";
-"macMenuRemoveProfiles" = "Remove Profiles…";
-"menuNewConfiguration" = "New Configuration…";
+"menuAddProfile" = "Add…";
+"browserRemoveAction" = "Remove";
+"browserRemoveOne" = "Remove the selected profile?";
+"browserSelectedProfiles" = "%ld profiles selected";
 
 "macMenuWindow" = "Window";
 "macMenuMinimize" = "Minimize";

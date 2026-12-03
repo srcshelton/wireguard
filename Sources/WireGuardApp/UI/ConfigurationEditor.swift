@@ -588,6 +588,7 @@ struct ListEntryRemovalButton: View {
 
 private struct EditorActionLabel: View {
     let title: String
+
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var widthClass
     @ScaledMetric(relativeTo: .body) private var touchSize: CGFloat = 44
@@ -609,6 +610,7 @@ private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
     let cancel: Cancel
     let confirm: Confirm
     @ViewBuilder let content: () -> Content
+
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var widthClass
     #endif

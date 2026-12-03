@@ -37,7 +37,8 @@ struct ProfileOnDemandFields: View {
                         }, set: { draft.updateNetwork(network.id, to: $0) }))
                         .textFieldStyle(.roundedBorder).disableAutocorrection(true)
                         #if os(iOS)
-                        .textInputAutocapitalization(.never)
+                        .textInputAutocapitalization(.never).submitLabel(.done)
+                        .onSubmit { focusedNetwork = nil }
                         #endif
                         .focused($focusedNetwork, equals: network.id)
                         .accessibilityIdentifier("on-demand-network-name")

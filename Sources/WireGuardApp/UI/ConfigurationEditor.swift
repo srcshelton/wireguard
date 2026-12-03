@@ -119,12 +119,12 @@ struct ConfigurationEditor: View {
     }
 
     private var cancelButton: some View {
-        Button(tr("actionCancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button { dismiss() } label: { EditorActionLabel(title: tr("actionCancel")) }.keyboardShortcut(.cancelAction)
             .disabled(busy).accessibilityIdentifier("editor-cancel")
     }
 
     private var saveButton: some View {
-        Button(tr("actionSave"), action: save).keyboardShortcut("s", modifiers: .command)
+        Button(action: save) { EditorActionLabel(title: tr("actionSave")) }.keyboardShortcut("s", modifiers: .command)
             .disabled(!named || busy || draft.onDemand.needsNetwork).accessibilityIdentifier("editor-save")
     }
 
@@ -586,20 +586,73 @@ struct ListEntryRemovalButton: View {
     }
 }
 
+private struct EditorActionLabel: View {
+    let title: String
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    @ScaledMetric(relativeTo: .body) private var touchSize: CGFloat = 44
+    #endif
+
+    var body: some View {
+        #if os(iOS)
+        if widthClass == .compact {
+            Text(verbatim: title).frame(minWidth: max(44, touchSize), minHeight: max(44, touchSize)).contentShape(Rectangle())
+        } else { Text(verbatim: title) }
+        #else
+        Text(verbatim: title)
+        #endif
+    }
+}
+
 private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
     let title: String
     let cancel: Cancel
     let confirm: Confirm
     @ViewBuilder let content: () -> Content
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var widthClass
+    #endif
 
     var body: some View {
         #if os(iOS)
-        if #available(iOS 16, *) {
-            NavigationStack { mobileEditor }
-        } else {
-            NavigationView { mobileEditor }.navigationViewStyle(.stack)
-        }
+        if widthClass == .regular {
+            if #available(iOS 16, *) {
+                NavigationStack { regularEditor }
+            } else {
+                NavigationView { regularEditor }.navigationViewStyle(.stack)
+            }
+        } else { compactEditor }
         #else
+        desktopEditor
+        #endif
+    }
+
+    #if os(iOS)
+    private var regularEditor: some View {
+        content().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { cancel }
+                ToolbarItem(placement: .confirmationAction) { confirm }
+            }
+    }
+
+    private var compactEditor: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                cancel.buttonStyle(.bordered)
+                Text(verbatim: title).font(.headline).multilineTextAlignment(.center)
+                    .lineLimit(2).frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+                confirm.buttonStyle(.borderedProminent)
+            }
+            .buttonBorderShape(.capsule)
+            .padding(.horizontal, 16).frame(minHeight: 52)
+            .background(.bar)
+            Divider()
+            content()
+        }
+    }
+    #else
+    private var desktopEditor: some View {
         content().safeAreaInset(edge: .top, spacing: 0) {
             HStack(spacing: 10) {
                 Text(title).font(.headline).accessibilityAddTraits(.isHeader)
@@ -608,16 +661,6 @@ private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
                 confirm.buttonStyle(.borderedProminent)
             }.padding(.horizontal, 18).padding(.vertical, 10).background(.bar)
         }
-        #endif
-    }
-
-    #if os(iOS)
-    private var mobileEditor: some View {
-        content().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { cancel }
-                ToolbarItem(placement: .confirmationAction) { confirm }
-            }
     }
     #endif
 }
@@ -649,12 +692,12 @@ private struct ConfigurationSourceEditor: View {
     }
 
     private var cancelButton: some View {
-        Button(tr("actionCancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+        Button { dismiss() } label: { EditorActionLabel(title: tr("actionCancel")) }.keyboardShortcut(.cancelAction)
             .accessibilityIdentifier("editor-source-cancel")
     }
 
     private var applyButton: some View {
-        Button(tr("editorApply")) {
+        Button {
             do {
                 try apply(TunnelConfiguration(fromWgQuickConfig: source, called: name))
             } catch let error as TunnelConfiguration.ParseError {
@@ -673,6 +716,7 @@ private struct ConfigurationSourceEditor: View {
             } catch {
                 errorMessage = tr("alertSystemErrorMessageTunnelConfigurationInvalid")
             }
-        }.keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("editor-source-apply")
+        } label: { EditorActionLabel(title: tr("editorApply")) }
+        .keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("editor-source-apply")
     }
 }

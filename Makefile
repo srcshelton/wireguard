@@ -2,9 +2,13 @@
 PROFILE ?= modern
 SIGNING ?= auto
 export GOTOOLCHAIN := local
-.PHONY: preflight build build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator test test-portable test-network release
+.PHONY: preflight lint test-lint build build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator test test-portable test-network release
 preflight:
 	scripts/preflight.sh
+lint:
+	python3 scripts/lint/check.py
+test-lint:
+	python3 Tests/Lint/test_checks.py
 build:
 	python3 scripts/apple_build.py $(PROFILE) --signing $(SIGNING)
 build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator:
@@ -20,7 +24,7 @@ test: test-portable
 	$(MAKE) -C Sources/WireGuardKitGo test WG_PROFILE=$(if $(filter legacy legacy-preview,$(PROFILE)),legacy,modern)
 test-network:
 	$(MAKE) -C Sources/WireGuardKitGo test-network
-release: test
+release: lint test
 	python3 scripts/apple_build.py $(PROFILE) --signing required --release
 
 .PHONY: test-ui test-extended

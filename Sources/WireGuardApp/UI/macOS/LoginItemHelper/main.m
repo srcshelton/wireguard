@@ -3,7 +3,7 @@
 
 #import <Cocoa/Cocoa.h>
 
-int main(int argc, char *argv[])
+int main(void)
 {
     NSString *appId = [NSBundle.mainBundle objectForInfoDictionaryKey:@"com.wireguard.macos.app_id"];
     NSString *appGroupId = [NSBundle.mainBundle objectForInfoDictionaryKey:@"com.wireguard.macos.app_group_id"];
@@ -14,17 +14,17 @@ int main(int argc, char *argv[])
         return 2;
     uint64_t now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW);
     if (![[NSData dataWithBytes:&now length:sizeof(now)] writeToURL:[containerUrl URLByAppendingPathComponent:@"login-helper-timestamp.bin"] atomically:YES])
-    return 3;
+        return 3;
 
     NSCondition *condition = [[NSCondition alloc] init];
     NSURL *appURL = [NSWorkspace.sharedWorkspace URLForApplicationWithBundleIdentifier:appId];
     if (!appURL)
-       return 4;
+        return 4;
     NSWorkspaceOpenConfiguration *openConfiguration = [NSWorkspaceOpenConfiguration configuration];
     openConfiguration.activates = NO;
     openConfiguration.addsToRecentItems = NO;
     openConfiguration.hides = YES;
-    [NSWorkspace.sharedWorkspace openApplicationAtURL:appURL configuration:openConfiguration completionHandler:^(NSRunningApplication * _Nullable app, NSError * _Nullable error) {
+    [NSWorkspace.sharedWorkspace openApplicationAtURL:appURL configuration:openConfiguration completionHandler:^(__unused NSRunningApplication *app, __unused NSError *error) {
         [condition signal];
     }];
     [condition wait];

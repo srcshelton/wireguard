@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
+#ifndef WIREGUARD_KIT_C_H
+#define WIREGUARD_KIT_C_H
+
 #include <sys/types.h>
 
 #include "dns_domain.h"
@@ -21,3 +24,5 @@ struct sockaddr_ctl {
     u_int32_t   sc_unit;
     u_int32_t   sc_reserved[5];
 };
+
+#endif

@@ -57,7 +57,11 @@ jobs:
           go-version: ${{ matrix.profile == 'legacy' && '1.26.11' || '1.27.4' }}
           cache: false
       - if: matrix.profile == 'modern'
-        run: make preflight test
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.2'
+      - if: matrix.profile == 'modern'
+        run: make preflight lint test-lint test
       - run: make build PROFILE=${{ matrix.profile }} SIGNING=auto
       - name: Signing advisory
         run: |

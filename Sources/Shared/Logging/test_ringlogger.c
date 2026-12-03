@@ -35,9 +35,9 @@ static void writetext(const char *text)
 	close_log(log);
 }
 
-static void show_line(const char *line, uint64_t time_ns)
+static void show_line(const char *line, uint64_t time_ns, void *context)
 {
-	printf("%" PRIu64 ": %s\n", time_ns, line);
+	fprintf(context, "%" PRIu64 ": %s\n", time_ns, line);
 }
 
 static void follow(void)
@@ -46,18 +46,20 @@ static void follow(void)
 	struct log *log = open_log("/tmp/test_log");
 
 	for (;;) {
-		cursor = view_lines_from_cursor(log, cursor, show_line);
+		cursor = view_lines_from_cursor(log, cursor, stdout, show_line);
 		usleep(1000 * 300);
 	}
 }
 
 int main(int argc, char *argv[])
 {
-	if (!strcmp(argv[1], "fork"))
+	if (argc == 2 && !strcmp(argv[1], "fork"))
 		forkwrite();
-	else if (!strcmp(argv[1], "write"))
+	else if (argc == 3 && !strcmp(argv[1], "write"))
 		writetext(argv[2]);
-	else if (!strcmp(argv[1], "follow"))
+	else if (argc == 2 && !strcmp(argv[1], "follow"))
 		follow();
+	else
+		return 1;
 	return 0;
 }

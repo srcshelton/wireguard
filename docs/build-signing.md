@@ -4,6 +4,7 @@ Use an Apple silicon development Mac with Xcode 27.2 (27B52), its macOS and iOS 
 
 ```sh
 make preflight
+make lint
 make test
 make build-preview
 make build-modern
@@ -13,6 +14,10 @@ make build-ios
 make build-simulator
 make test-ui
 ```
+
+`make lint` uses the same macOS checks locally and in qualification CI. It checks tracked Swift, C and Objective-C, public and bridging headers, Python, shell, Go formatting, YAML and GitHub workflows, strict JSON, property lists, strings, Xcode projects and XML assets. Clang analyzes owned C and Objective-C sources for defects. It checks headers with both macOS and iOS SDKs. Third-party implementation sources, generated build products, patches, artwork binaries and prose are outside the source-lint pass. The Go tests and vet checks cover the engine separately.
+
+The first run downloads official SwiftLint, ShellCheck, actionlint and Ruff archives and hash-pinned yamllint wheels into `.build/lint-downloads/`. Each archive is pinned and verified by SHA-256 before extraction. Subsequent runs reuse the verified downloads. The other checks use Xcode, Go and CPython 3.10–3.15 with pip. Existing SwiftLint findings are recorded in `scripts/lint/swiftlint-baseline.json`. New findings fail the check. Run `make test-lint` to exercise the gate against malformed files and code with known defects.
 
 | Profile | Executable and deployment |
 | --- | --- |

@@ -118,17 +118,17 @@ uint32_t view_lines_from_cursor(const struct log *input_log, uint32_t cursor, vo
 		return cursor;
 	memcpy(log, input_log, sizeof(*log));
 
-	if (i == -1)
+	if (i == UINT32_MAX)
 		i = log->next_index;
 
 	for (l = 0; l < MAX_LINES; ++l, ++i) {
 		const struct log_line *line = &log->lines[i % MAX_LINES];
 
-		if (cursor != -1 && i % MAX_LINES == log->next_index % MAX_LINES)
+		if (cursor != UINT32_MAX && i % MAX_LINES == log->next_index % MAX_LINES)
 			break;
 
 		if (!line->time_ns) {
-			if (cursor == -1)
+			if (cursor == UINT32_MAX)
 				continue;
 			else
 				break;

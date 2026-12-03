@@ -59,6 +59,10 @@ final class TunnelBrowserTests: XCTestCase {
 
         let summary = settings.staticTexts["connection-options-summary"]
         XCTAssertTrue((summary.value as? String)?.contains("Office") == true)
+        let settingsPanel = XCTAttachment(screenshot: settings.screenshot())
+        settingsPanel.name = "WireGuard Settings"
+        settingsPanel.lifetime = .keepAlways
+        add(settingsPanel)
         XCTAssertFalse(settings.descendants(matching: .any).matching(identifier: "connection-profile").firstMatch.exists)
         let configure = settings.buttons["connection-options"]
         configure.click()

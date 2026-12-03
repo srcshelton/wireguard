@@ -224,8 +224,10 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertFalse(app.buttons["editor-export"].exists)
         attachConcealedScreen(app, title: "New configuration")
         let addAddress = app.buttons["configuration-addresses-add"]
-        XCTAssertGreaterThanOrEqual(addAddress.frame.width, 44)
-        XCTAssertGreaterThanOrEqual(addAddress.frame.height, 44)
+        // Accessibility geometry passes through floating-point coordinate transforms.
+        for dimension in [addAddress.frame.width, addAddress.frame.height] {
+            XCTAssertGreaterThanOrEqual(dimension, 44 - 0.000001)
+        }
         let addresses = app.textFields.matching(identifier: "configuration-addresses")
         let remove = app.buttons["configuration-addresses-remove"].firstMatch
         XCTAssertFalse(remove.exists)
@@ -285,16 +287,62 @@ final class MobileConfigurationEditorTests: XCTestCase {
         app.buttons["Tunnel tools"].firstMatch.tap()
         app.navigationBars.buttons["Add"].firstMatch.tap()
         app.buttons["Create from scratch"].firstMatch.tap()
-        let wifi = app.cells.containing(.staticText, identifier: "Wi-Fi").switches.firstMatch
         let form = app.tables.firstMatch
+        let addPeer = app.buttons["tool-add-peer"]
+        for _ in 0..<5 where !addPeer.isHittable { form.swipeUp() }
+        XCTAssertTrue(addPeer.isHittable)
+        addPeer.tap()
+        let removePeer = app.buttons["tool-remove-peer-1"]
+        XCTAssertFalse(removePeer.exists)
+        if !addPeer.isHittable { form.swipeDown() }
+        addPeer.tap()
+        XCTAssertFalse(app.staticTexts["Peer 2"].exists)
+        let peerKey = app.textFields["tool-peer-public-key-1"]
+        XCTAssertTrue(peerKey.waitForExistence(timeout: 5))
+        peerKey.typeText("a")
+        XCTAssertTrue(removePeer.waitForExistence(timeout: 5))
+        peerKey.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(removePeer.waitForNonExistence(timeout: 5))
+        peerKey.typeText("test draft")
+        for _ in 0..<3 where !removePeer.isHittable { form.swipeDown() }
+        XCTAssertTrue(removePeer.isHittable)
+        removePeer.tap()
+        let confirmPeer = app.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirmPeer.waitForExistence(timeout: 5))
+        // UIKit can anchor this action sheet as a popover whose cancellation is a tap outside.
+        let cancel = app.sheets.buttons["Cancel"].firstMatch
+        if cancel.exists {
+            cancel.tap()
+        } else {
+            let y = confirmPeer.frame.midY > app.frame.midY ? 0.12 : 0.85
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
+        }
+        XCTAssertTrue(confirmPeer.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(removePeer.exists)
+        removePeer.tap()
+        confirmPeer.tap()
+        XCTAssertTrue(removePeer.waitForNonExistence(timeout: 5))
+
+        let wifi = app.cells.containing(.staticText, identifier: "Wi-Fi").switches.firstMatch
         for _ in 0..<4 where !wifi.isHittable { form.swipeUp() }
         XCTAssertTrue(wifi.isHittable)
         wifi.tap()
         app.staticTexts["SSIDs"].firstMatch.tap()
         app.staticTexts["Only these SSIDs"].firstMatch.tap()
-        let table = app.tables.containing(.staticText, identifier: "Add new").firstMatch
-        let insert = table.cells.containing(.staticText, identifier: "Add new").buttons.firstMatch
+        let insert = app.buttons["on-demand-add-network"]
+        let table = app.tables.containing(.button, identifier: "on-demand-add-network").firstMatch
         XCTAssertTrue(insert.waitForExistence(timeout: 5))
+        let connected = app.buttons["on-demand-add-connected-network"]
+        XCTAssertTrue(connected.isHittable)
+        XCTAssertTrue(connected.label.contains("Simulator Wi-Fi"))
+        connected.tap()
+        XCTAssertTrue(connected.waitForNonExistence(timeout: 5))
+        let connectedField = table.textFields.firstMatch
+        XCTAssertEqual(connectedField.value as? String, "Simulator Wi-Fi")
+        let connectedCell = table.cells.containing(.textField, identifier: nil).firstMatch
+        connectedCell.buttons.firstMatch.tap()
+        table.buttons["Delete"].firstMatch.tap()
+        XCTAssertTrue(connected.waitForExistence(timeout: 5))
         insert.tap()
         let field = table.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))

@@ -13,17 +13,17 @@ class TunnelEditTableViewController: UITableViewController {
     private enum Section {
         case interface
         case peer(_ peer: TunnelViewModel.PeerData)
-        case addPeer
+        case peers
         case onDemand
 
         static func == (lhs: Section, rhs: Section) -> Bool {
             switch (lhs, rhs) {
             case (.interface, .interface),
-                 (.addPeer, .addPeer),
+                 (.peers, .peers),
                  (.onDemand, .onDemand):
                 return true
             case let (.peer(peerA), .peer(peerB)):
-                return peerA.index == peerB.index
+                return peerA === peerB
             default:
                 return false
             }
@@ -40,8 +40,7 @@ class TunnelEditTableViewController: UITableViewController {
 
     let peerFields: [TunnelViewModel.PeerField] = [
         .publicKey, .preSharedKey, .endpoint,
-        .allowedIPs, .excludePrivateIPs, .persistentKeepAlive,
-        .deletePeer
+        .allowedIPs, .excludePrivateIPs, .persistentKeepAlive
     ]
 
     let onDemandFields: [ActivateOnDemandViewModel.OnDemandField] = [
@@ -52,7 +51,8 @@ class TunnelEditTableViewController: UITableViewController {
 
     let tunnelsManager: TunnelsManager
     let tunnel: TunnelContainer?
-    let tunnelViewModel: TunnelViewModel
+    private let draft: ConfigurationEditorDraft
+    private var tunnelViewModel: TunnelViewModel { draft.model }
     var onDemandViewModel: ActivateOnDemandViewModel
     private var sections = [Section]()
 
@@ -60,7 +60,7 @@ class TunnelEditTableViewController: UITableViewController {
     init(tunnelsManager: TunnelsManager, tunnel: TunnelContainer) {
         self.tunnelsManager = tunnelsManager
         self.tunnel = tunnel
-        tunnelViewModel = TunnelViewModel(tunnelConfiguration: tunnel.tunnelConfiguration)
+        draft = ConfigurationEditorDraft(tunnel.tunnelConfiguration)
         onDemandViewModel = ActivateOnDemandViewModel(tunnel: tunnel)
         super.init(style: .grouped)
         loadSections()
@@ -70,7 +70,7 @@ class TunnelEditTableViewController: UITableViewController {
     init(tunnelsManager: TunnelsManager) {
         self.tunnelsManager = tunnelsManager
         tunnel = nil
-        tunnelViewModel = TunnelViewModel(tunnelConfiguration: nil)
+        draft = ConfigurationEditorDraft(nil)
         onDemandViewModel = ActivateOnDemandViewModel()
         super.init(style: .grouped)
         loadSections()
@@ -88,6 +88,7 @@ class TunnelEditTableViewController: UITableViewController {
 
         tableView.estimatedRowHeight = 44
         tableView.rowHeight = UITableView.automaticDimension
+        tableView.estimatedSectionHeaderHeight = 44
 
         tableView.register(TunnelEditKeyValueCell.self)
         tableView.register(TunnelEditEditableKeyValueCell.self)
@@ -104,8 +105,8 @@ class TunnelEditTableViewController: UITableViewController {
     private func loadSections() {
         sections.removeAll()
         interfaceFieldsBySection.forEach { _ in sections.append(.interface) }
-        tunnelViewModel.peersData.forEach { sections.append(.peer($0)) }
-        sections.append(.addPeer)
+        sections.append(.peers)
+        draft.peerRows.forEach { sections.append(.peer($0)) }
         sections.append(.onDemand)
     }
 
@@ -165,8 +166,8 @@ extension TunnelEditTableViewController {
         case .peer(let peerData):
             let peerFieldsToShow = peerData.shouldAllowExcludePrivateIPsControl ? peerFields : peerFields.filter { $0 != .excludePrivateIPs }
             return peerFieldsToShow.count
-        case .addPeer:
-            return 1
+        case .peers:
+            return 0
         case .onDemand:
             if onDemandViewModel.isWiFiInterfaceEnabled {
                 return 3
@@ -180,12 +181,34 @@ extension TunnelEditTableViewController {
         switch sections[section] {
         case .interface:
             return section == 0 ? tr("tunnelSectionTitleInterface") : nil
+        case .peers:
+            return tr("browserPeers")
         case .peer:
-            return tr("tunnelSectionTitlePeer")
-        case .addPeer:
-            return nil
+            return tr(format: "editorPeerNumber", section - interfaceFieldsBySection.count)
         case .onDemand:
             return tr("tunnelSectionTitleOnDemand")
+        }
+    }
+
+    override func tableView(_ tableView: UITableView, viewForHeaderInSection section: Int) -> UIView? {
+        switch sections[section] {
+        case .peers:
+            return ListSectionActionHeader(title: tr("browserPeers"), symbol: "plus.circle",
+                                           actionLabel: tr("addPeerButtonTitle"), identifier: "tool-add-peer") { [weak self] _ in
+                self?.addPeer()
+            }
+        case .peer(let peer):
+            let number = section - interfaceFieldsBySection.count
+            let title = tr(format: "editorPeerNumber", number)
+            let header = ListSectionActionHeader(title: title, symbol: "minus.circle", actionLabel: tr("deletePeerButtonTitle"),
+                                           identifier: "tool-remove-peer-\(number)", destructive: true) { [weak self, weak peer] button in
+                guard let self, let peer else { return }
+                self.confirmRemoval(of: peer, from: button)
+            }
+            header.isActionHidden = draft.isBlankPeer(peer)
+            return header
+        default:
+            return nil
         }
     }
 
@@ -202,8 +225,8 @@ extension TunnelEditTableViewController {
             return interfaceFieldCell(for: tableView, at: indexPath)
         case .peer(let peerData):
             return peerCell(for: tableView, at: indexPath, with: peerData)
-        case .addPeer:
-            return addPeerCell(for: tableView, at: indexPath)
+        case .peers:
+            preconditionFailure("The peers heading has no rows")
         case .onDemand:
             return onDemandCell(for: tableView, at: indexPath)
         }
@@ -241,7 +264,7 @@ extension TunnelEditTableViewController {
             guard peerFields[path.row] == .allowedIPs else { return nil }
             return EditableList(title: TunnelViewModel.PeerField.allowedIPs.localizedUIString, value: peer[.allowedIPs],
                                 placeholder: "192.0.2.0/24", invalid: peer.fieldsWithError.contains(.allowedIPs)) {
-                peer[.allowedIPs] = $0
+                self.draft.field(.allowedIPs, of: peer).wrappedValue = $0
             }
         default: return nil
         }
@@ -289,6 +312,7 @@ extension TunnelEditTableViewController {
 
     private func interfaceFieldKeyValueCell(for tableView: UITableView, at indexPath: IndexPath, with field: TunnelViewModel.InterfaceField) -> UITableViewCell {
         let cell: TunnelEditEditableKeyValueCell = tableView.dequeueReusableCell(for: indexPath)
+        cell.valueTextField.accessibilityIdentifier = nil
         cell.key = field.localizedUIString
 
         switch field {
@@ -329,8 +353,6 @@ extension TunnelEditTableViewController {
         let field = peerFieldsToShow[indexPath.row]
 
         switch field {
-        case .deletePeer:
-            return deletePeerCell(for: tableView, at: indexPath, peerData: peerData, field: field)
         case .excludePrivateIPs:
             return excludePrivateIPsCell(for: tableView, at: indexPath, peerData: peerData, field: field)
         default:
@@ -338,32 +360,16 @@ extension TunnelEditTableViewController {
         }
     }
 
-    private func deletePeerCell(for tableView: UITableView, at indexPath: IndexPath, peerData: TunnelViewModel.PeerData, field: TunnelViewModel.PeerField) -> UITableViewCell {
-        let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
-        cell.buttonText = field.localizedUIString
-        cell.hasDestructiveAction = true
-        cell.onTapped = { [weak self, weak peerData] in
-            guard let self = self, let peerData = peerData else { return }
-            ConfirmationAlertPresenter.showConfirmationAlert(message: tr("deletePeerConfirmationAlertMessage"),
-                                                             buttonTitle: tr("deletePeerConfirmationAlertButtonTitle"),
-                                                             from: cell, presentingVC: self) { [weak self] in
-                guard let self = self else { return }
-                let removedSectionIndices = self.deletePeer(peer: peerData)
-                let shouldShowExcludePrivateIPs = (self.tunnelViewModel.peersData.count == 1 && self.tunnelViewModel.peersData[0].shouldAllowExcludePrivateIPsControl)
-
-                // swiftlint:disable:next trailing_closure
-                tableView.performBatchUpdates({
-                    self.tableView.deleteSections(removedSectionIndices, with: .fade)
-                    if shouldShowExcludePrivateIPs {
-                        if let row = self.peerFields.firstIndex(of: .excludePrivateIPs) {
-                            let rowIndexPath = IndexPath(row: row, section: self.interfaceFieldsBySection.count /* First peer section */)
-                            self.tableView.insertRows(at: [rowIndexPath], with: .fade)
-                        }
-                    }
-                })
-            }
+    private func confirmRemoval(of peer: TunnelViewModel.PeerData, from button: UIButton) {
+        ConfirmationAlertPresenter.showConfirmationAlert(message: tr("deletePeerConfirmationAlertMessage"),
+                                                         buttonTitle: tr("deletePeerConfirmationAlertButtonTitle"),
+                                                         from: button, presentingVC: self) { [weak self] in
+            guard let self else { return }
+            self.tableView.endEditing(true)
+            self.draft.remove(peer)
+            self.loadSections()
+            self.tableView.reloadData()
         }
-        return cell
     }
 
     private func excludePrivateIPsCell(for tableView: UITableView, at indexPath: IndexPath, peerData: TunnelViewModel.PeerData, field: TunnelViewModel.PeerField) -> UITableViewCell {
@@ -383,6 +389,7 @@ extension TunnelEditTableViewController {
 
     private func peerFieldKeyValueCell(for tableView: UITableView, at indexPath: IndexPath, peerData: TunnelViewModel.PeerData, field: TunnelViewModel.PeerField) -> UITableViewCell {
         let cell: TunnelEditEditableKeyValueCell = tableView.dequeueReusableCell(for: indexPath)
+        cell.valueTextField.accessibilityIdentifier = field == .publicKey ? "tool-peer-public-key-\(indexPath.section - interfaceFieldsBySection.count)" : nil
         cell.key = field.localizedUIString
 
         switch field {
@@ -406,31 +413,49 @@ extension TunnelEditTableViewController {
         cell.isValueValid = !peerData.fieldsWithError.contains(field)
         cell.value = peerData[field]
 
-        cell.onValueChanged = { [weak peerData] _, value in
-            peerData?[field] = value
+        cell.onValueBeingEdited = { [weak self] value in
+            self?.setPeerField(field, of: peerData, to: value)
+        }
+        cell.onValueChanged = { [weak self] _, value in
+            if peerData[field] != value { self?.setPeerField(field, of: peerData, to: value) }
         }
 
         return cell
     }
 
-    private func addPeerCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
-        let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
-        cell.buttonText = tr("addPeerButtonTitle")
-        cell.onTapped = { [weak self] in
-            guard let self = self else { return }
-            let shouldHideExcludePrivateIPs = (self.tunnelViewModel.peersData.count == 1 && self.tunnelViewModel.peersData[0].shouldAllowExcludePrivateIPsControl)
-            let addedSectionIndices = self.appendEmptyPeer()
-            tableView.performBatchUpdates({
-                tableView.insertSections(addedSectionIndices, with: .fade)
-                if shouldHideExcludePrivateIPs {
-                    if let row = self.peerFields.firstIndex(of: .excludePrivateIPs) {
-                        let rowIndexPath = IndexPath(row: row, section: self.interfaceFieldsBySection.count /* First peer section */)
-                        self.tableView.deleteRows(at: [rowIndexPath], with: .fade)
-                    }
-                }
-            }, completion: nil)
+    private func setPeerField(_ field: TunnelViewModel.PeerField, of peer: TunnelViewModel.PeerData, to value: String) {
+        let onlyPeer = tunnelViewModel.peersData.first
+        let wasVisible = onlyPeer?.shouldAllowExcludePrivateIPsControl == true
+        draft.field(field, of: peer).wrappedValue = value
+        if let section = sections.firstIndex(where: { $0 == .peer(peer) }),
+           let header = tableView.headerView(forSection: section) as? ListSectionActionHeader {
+            header.isActionHidden = draft.isBlankPeer(peer)
         }
-        return cell
+        // Populating or clearing an optional peer can change the single-peer routing switch.
+        let remaining = tunnelViewModel.peersData.first
+        let isVisible = remaining?.shouldAllowExcludePrivateIPsControl == true
+        if isVisible != wasVisible, let changed = isVisible ? remaining : onlyPeer,
+           let section = sections.firstIndex(where: { $0 == .peer(changed) }),
+           let row = peerFields.firstIndex(of: .excludePrivateIPs) {
+            let path = IndexPath(row: row, section: section)
+            if isVisible { tableView.insertRows(at: [path], with: .none) }
+            else { tableView.deleteRows(at: [path], with: .none) }
+        }
+    }
+
+    private func addPeer() {
+        tableView.endEditing(true)
+        let peer = draft.addPeer()
+        loadSections()
+        tableView.reloadData()
+        if let section = sections.firstIndex(where: { $0 == .peer(peer) }) {
+            tableView.layoutIfNeeded()
+            let path = IndexPath(row: 0, section: section)
+            let firstRow = tableView.rectForRow(at: path)
+            tableView.scrollRectToVisible(tableView.rectForHeader(inSection: section).union(firstRow), animated: false)
+            tableView.layoutIfNeeded()
+            (tableView.cellForRow(at: path) as? TunnelEditEditableKeyValueCell)?.valueTextField.becomeFirstResponder()
+        }
     }
 
     private func onDemandCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
@@ -459,19 +484,6 @@ extension TunnelEditTableViewController {
             cell.detailMessage = onDemandViewModel.localizedSSIDDescription
             return cell
         }
-    }
-
-    func appendEmptyPeer() -> IndexSet {
-        tunnelViewModel.appendEmptyPeer()
-        loadSections()
-        let addedPeerIndex = tunnelViewModel.peersData.count - 1
-        return IndexSet(integer: interfaceFieldsBySection.count + addedPeerIndex)
-    }
-
-    func deletePeer(peer: TunnelViewModel.PeerData) -> IndexSet {
-        tunnelViewModel.deletePeer(peer: peer)
-        loadSections()
-        return IndexSet(integer: interfaceFieldsBySection.count + peer.index)
     }
 }
 

@@ -513,14 +513,6 @@ class TunnelViewModel {
         self.peersData = peersData
     }
 
-    func appendEmptyPeer() {
-        setPeers(peersData + [PeerData(index: peersData.count)])
-    }
-
-    func deletePeer(peer: PeerData) {
-        setPeers(peersData.filter { $0 !== peer })
-    }
-
     func setPeers(_ peers: [PeerData]) {
         peersData = peers
         for (index, peer) in peers.enumerated() {

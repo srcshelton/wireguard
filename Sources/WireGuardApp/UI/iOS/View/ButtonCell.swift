@@ -57,3 +57,57 @@ class ButtonCell: UITableViewCell {
         hasDestructiveAction = false
     }
 }
+
+/// A grouped table heading with an adjacent, independently accessible action.
+final class ListSectionActionHeader: UITableViewHeaderFooterView {
+    private let label = UILabel()
+    private let button = UIButton(type: .system)
+
+    var isActionHidden = false {
+        didSet {
+            button.isHidden = isActionHidden
+            accessibilityElements = isActionHidden ? [label] : [label, button]
+        }
+    }
+
+    init(title: String, symbol: String, actionLabel: String, identifier: String, destructive: Bool = false,
+         action: @escaping (UIButton) -> Void) {
+        super.init(reuseIdentifier: nil)
+        label.text = title
+        label.font = .preferredFont(forTextStyle: .headline)
+        label.adjustsFontForContentSizeCategory = true
+        label.numberOfLines = 0
+        label.accessibilityTraits.insert(.header)
+
+        button.setImage(UIImage(systemName: symbol), for: .normal)
+        if destructive { button.tintColor = .systemRed }
+        button.accessibilityLabel = actionLabel
+        button.accessibilityIdentifier = identifier
+        button.addAction(UIAction { [weak button] _ in
+            if let button { action(button) }
+        }, for: .touchUpInside)
+
+        isAccessibilityElement = false
+        accessibilityElements = [label, button]
+
+        let stack = UIStackView(arrangedSubviews: [label, button])
+        stack.alignment = .center
+        stack.spacing = 4
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        contentView.addSubview(stack)
+        let margins = contentView.layoutMarginsGuide
+        let buttonWidth = button.widthAnchor.constraint(equalToConstant: 44)
+        buttonWidth.priority = .defaultHigh // UIStackView collapses hidden actions to zero width.
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: margins.leadingAnchor),
+            stack.trailingAnchor.constraint(lessThanOrEqualTo: margins.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: margins.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: margins.bottomAnchor),
+            stack.heightAnchor.constraint(greaterThanOrEqualToConstant: 44),
+            buttonWidth,
+            button.heightAnchor.constraint(greaterThanOrEqualToConstant: 44)
+        ])
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+}

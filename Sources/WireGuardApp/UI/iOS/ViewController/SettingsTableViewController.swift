@@ -1,10 +1,14 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
+import Combine
 import UIKit
 import os.log
 
-class SettingsTableViewController: UITableViewController {
+class SettingsTableViewController: UIViewController {
+
+    private let tableView = UITableView(frame: .zero, style: .insetGrouped)
+    private let footer = UIView()
 
     enum SettingsFields {
         case iosAppVersion
@@ -28,13 +32,14 @@ class SettingsTableViewController: UITableViewController {
         [.viewLog]
     ]
 
+    private let activityLog = ActivityLogAvailability()
+    private var logSubscription: AnyCancellable?
     private var exportFolder: URL?
     let tunnelsManager: TunnelsManager?
-    var wireguardCaptionedImage: (view: UIView, size: CGSize)?
 
     init(tunnelsManager: TunnelsManager?) {
         self.tunnelsManager = tunnelsManager
-        super.init(style: .grouped)
+        super.init(nibName: nil, bundle: nil)
     }
 
     required init?(coder aDecoder: NSCoder) {
@@ -46,6 +51,21 @@ class SettingsTableViewController: UITableViewController {
         title = tr("settingsViewTitle")
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(doneTapped))
 
+        navigationItem.rightBarButtonItem?.accessibilityIdentifier = "settings-done"
+
+        view.backgroundColor = .systemGroupedBackground
+        view.addSubview(tableView)
+        tableView.translatesAutoresizingMaskIntoConstraints = false
+        // The system may put navigation controls on either side of this sheet.
+        let safeArea = view.safeAreaLayoutGuide
+        NSLayoutConstraint.activate([
+            tableView.leadingAnchor.constraint(equalTo: safeArea.leadingAnchor),
+            tableView.trailingAnchor.constraint(equalTo: safeArea.trailingAnchor),
+            tableView.topAnchor.constraint(equalTo: view.topAnchor),
+            tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+        ])
+        tableView.dataSource = self
+        tableView.accessibilityIdentifier = "settings-sections"
         tableView.estimatedRowHeight = 44
         tableView.rowHeight = UITableView.automaticDimension
         tableView.allowsSelection = false
@@ -53,33 +73,47 @@ class SettingsTableViewController: UITableViewController {
         tableView.register(KeyValueCell.self)
         tableView.register(ButtonCell.self)
 
-        tableView.tableFooterView = UIImageView(image: UIImage(named: "wireguard.pdf"))
+        let logo = UIImageView(image: UIImage(named: "wireguard.pdf"))
+        logo.contentMode = .scaleAspectFit
+        logo.isAccessibilityElement = false
+        logo.translatesAutoresizingMaskIntoConstraints = false
+        footer.addSubview(logo)
+        NSLayoutConstraint.activate([
+            logo.leadingAnchor.constraint(equalTo: footer.layoutMarginsGuide.leadingAnchor),
+            logo.trailingAnchor.constraint(equalTo: footer.layoutMarginsGuide.trailingAnchor),
+            logo.bottomAnchor.constraint(equalTo: footer.bottomAnchor, constant: -16),
+            logo.heightAnchor.constraint(equalToConstant: 60)
+        ])
+        tableView.tableFooterView = footer
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard let logo = tableView.tableFooterView else { return }
-
-        let bottomPadding = max(tableView.layoutMargins.bottom, 10)
-        let fullHeight = max(tableView.contentSize.height, tableView.bounds.size.height - tableView.layoutMargins.top - bottomPadding)
-
-        let imageAspectRatio = logo.intrinsicContentSize.width / logo.intrinsicContentSize.height
-
-        var height = tableView.estimatedRowHeight * 1.5
-        var width = height * imageAspectRatio
-        let maxWidth = view.bounds.size.width - max(tableView.layoutMargins.left + tableView.layoutMargins.right, 20)
-        if width > maxWidth {
-            width = maxWidth
-            height = width / imageAspectRatio
+        let lastSection = settingsFieldsBySection.count - 1
+        let rowsEnd = tableView.rect(forSection: lastSection).maxY
+        let visibleHeight = tableView.bounds.height - tableView.adjustedContentInset.top - tableView.adjustedContentInset.bottom
+        let size = CGSize(width: tableView.bounds.width, height: max(92, visibleHeight - rowsEnd))
+        if footer.frame.size != size {
+            footer.frame.size = size
+            tableView.tableFooterView = footer
         }
+    }
 
-        let needsReload = height != logo.frame.height
-
-        logo.frame = CGRect(x: (view.bounds.size.width - width) / 2, y: fullHeight - height, width: width, height: height)
-
-        if needsReload {
-            tableView.tableFooterView = logo
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        activityLog.start(url: FileManager.logFileURL)
+        logSubscription = activityLog.$hasEntries.sink { [weak self] available in
+            guard let self else { return }
+            for path in tableView.indexPathsForVisibleRows ?? [] where settingsFieldsBySection[path.section][path.row] == .viewLog {
+                (tableView.cellForRow(at: path) as? ButtonCell)?.button.isEnabled = available
+            }
         }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+        super.viewWillDisappear(animated)
+        logSubscription = nil
+        activityLog.stop()
     }
 
     @objc func doneTapped() {
@@ -128,22 +162,23 @@ class SettingsTableViewController: UITableViewController {
     deinit { finishExport() }
 
     func presentLogView() {
+        guard activityLog.refresh() else { return }
         let logVC = LogViewController()
         navigationController?.pushViewController(logVC, animated: true)
 
     }
 }
 
-extension SettingsTableViewController {
-    override func numberOfSections(in tableView: UITableView) -> Int {
+extension SettingsTableViewController: UITableViewDataSource {
+    func numberOfSections(in tableView: UITableView) -> Int {
         return settingsFieldsBySection.count
     }
 
-    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+    func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
         return settingsFieldsBySection[section].count
     }
 
-    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
+    func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? {
         switch section {
         case 0:
             return tr("settingsSectionTitleAbout")
@@ -156,7 +191,7 @@ extension SettingsTableViewController {
         }
     }
 
-    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+    func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let field = settingsFieldsBySection[indexPath.section][indexPath.row]
         if field == .iosAppVersion || field == .goBackendVersion {
             let cell: KeyValueCell = tableView.dequeueReusableCell(for: indexPath)
@@ -182,6 +217,8 @@ extension SettingsTableViewController {
         } else if field == .viewLog {
             let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
             cell.buttonText = field.localizedUIString
+            cell.button.isEnabled = activityLog.hasEntries
+            cell.button.accessibilityIdentifier = "view-log"
             cell.onTapped = { [weak self] in
                 self?.presentLogView()
             }

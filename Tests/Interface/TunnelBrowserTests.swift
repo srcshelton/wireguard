@@ -167,6 +167,39 @@ final class TunnelBrowserTests: XCTestCase {
     }
     #endif
 
+    #if os(iOS)
+    func testSettingsRowsClearTheNavigationControls() throws {
+        continueAfterFailure = false
+        let app = try application()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        addTeardownBlock { app.terminate() }
+        let tools = app.buttons["Tunnel tools"].firstMatch
+        XCTAssertTrue(tools.waitForExistence(timeout: 10))
+        tools.tap()
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+        let table = app.tables["settings-sections"]
+        XCTAssertTrue(table.waitForExistence(timeout: 5))
+        let done = app.buttons["settings-done"].firstMatch
+        XCTAssertTrue(done.isHittable)
+        XCTAssertEqual(table.cells.count, 4)
+        for row in table.cells.allElementsBoundByIndex {
+            XCTAssertFalse(row.frame.intersects(done.frame), "Settings row overlaps Done")
+        }
+        XCTAssertTrue(table.buttons["Export zip archive"].firstMatch.isHittable)
+        XCTAssertFalse(table.buttons["view-log"].firstMatch.isEnabled)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Settings safe area"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        done.tap()
+        XCTAssertTrue(table.waitForNonExistence(timeout: 5))
+    }
+    #endif
+
     func testCreateRotateActivateAndDelete() throws {
         continueAfterFailure = false
         let app = try application()

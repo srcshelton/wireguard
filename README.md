@@ -11,7 +11,9 @@ the ordinary qualification suite. [Build profiles, signing and CI instructions](
 
 ## Importing and exporting configurations
 
-New Configuration can import a single `.conf` and Edit Configuration can export the current draft. For several tunnels, use **Export Tunnels…** on macOS or **Export tunnels…** in iOS Settings. Choose ZIP, tar, or tar compressed with gzip, bzip2, XZ or Zstandard. The bulk importer reads the same formats, including compound filenames such as `.tar.gz` and short forms such as `.tgz`. Each tunnel is stored as a standard WireGuard `.conf` containing its private key. Archive compression provides no encryption. The importer accepts up to 1,024 entries, 1 MiB per configuration, 16 MiB of member data and 32 MiB for the archive and its decoded tar stream.
+In **New Configuration**, import a single `.conf` or choose a tunnel from an archive. **Edit Configuration** can export the current draft as a `.conf`, including unsaved edits. To transfer several tunnels together, use **Export Tunnels…** on macOS or **Export tunnels…** in iOS and iPadOS Settings. Choose ZIP, tar, or tar compressed with gzip, bzip2, XZ or Zstandard. The bulk importer reads the same formats, including compound filenames such as `.tar.gz` and short forms such as `.tgz`.
+
+Each archived tunnel is a standard WireGuard `.conf` containing its private key. Anyone who can read the archive can read those keys. The importer accepts up to 1,024 entries, 1 MiB per configuration, 16 MiB of member data and 32 MiB for the archive and its decoded tar stream.
 
 ## Domain-based DNS
 

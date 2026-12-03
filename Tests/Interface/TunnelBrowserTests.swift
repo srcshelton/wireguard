@@ -51,7 +51,12 @@ final class TunnelBrowserTests: XCTestCase {
         app.launch()
         addTeardownBlock { app.terminate() }
         XCTAssertTrue(app.buttons["Activate"].firstMatch.waitForExistence(timeout: 10))
-        app.buttons["profile-Office"].firstMatch.click()
+        app.activate()
+        let office = app.buttons["profile-Office"].firstMatch
+        XCTAssertTrue(office.isHittable)
+        // Click the sidebar row's label, including when running the Intel preview under Rosetta.
+        office.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.5)).click()
+        XCTAssertEqual(app.staticTexts["tunnel-hero-name"].firstMatch.value as? String, "Office")
         app.typeKey(",", modifierFlags: .command)
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))

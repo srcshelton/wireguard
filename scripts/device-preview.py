@@ -59,7 +59,7 @@ def prepare_project(team, project_path):
 
 def verify_signed(app, team, bundle_id, udid):
     apple.run("codesign", "--verify", "--strict", "-R",
-              f'anchor apple generic and certificate leaf[subject.OU] = "{team}"', app)
+              f'=anchor apple generic and certificate leaf[subject.OU] = "{team}"', app)
     profile = plistlib.loads(apple.capture("security", "cms", "-D", "-i", app / "embedded.mobileprovision"))
     signed = apple.signed_entitlements(app, "arm64")
     permitted = {"application-identifier", "com.apple.developer.team-identifier", "get-task-allow",

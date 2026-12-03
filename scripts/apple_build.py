@@ -77,7 +77,7 @@ def verify_profile(bundle, expected_id, cfg, release, helper, arch):
     filename = "embedded.provisionprofile" if contents != bundle else "embedded.mobileprovision"
     signed = signed_entitlements(bundle, arch)
     team = cfg["WG_TEAM_ID"]
-    run("codesign", "--verify", "-R", f'anchor apple generic and certificate leaf[subject.OU] = "{team}"', bundle)
+    run("codesign", "--verify", "-R", f'=anchor apple generic and certificate leaf[subject.OU] = "{team}"', bundle)
     group = ("group." if contents == bundle else team + ".group.") + cfg["WG_APP_ID"]
     groupkey = "com.apple.security.application-groups"
     if group not in signed.get(groupkey, []):

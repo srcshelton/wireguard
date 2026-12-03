@@ -34,6 +34,8 @@ The first run downloads official SwiftLint, ShellCheck, actionlint and Ruff arch
 
 ## Apple credentials
 
+A push to a branch under `qualification/` runs the full credential-free matrix, including the Intel and simulator UI jobs. This allows an exact candidate to be tested on the fork without opening a pull request, changing the default branch or invoking the separate signing workflow. Ordinary development branch pushes run the builds and network checks.
+
 `SIGNING=auto` selects Apple signing when the signing environment below is configured. Without those inputs it verifies local signatures and records an advisory. Setting any subset selects credential validation and incomplete inputs fail. `SIGNING=adhoc` explicitly selects local signing. `SIGNING=required` fails unless the requested Apple signing and nested provisioning checks pass. A local ad-hoc signature confers no Apple Network Extension authorization. Distribution with an Apple Ad Hoc profile is a separate operation.
 
 After enrolment, choose a bundle ID you control. Register it and the exact `.network-extension` ID for the provider. On macOS also register the `.login-item-helper` ID. Enable packet tunnel Network Extensions and app groups on the app and provider. Use the iOS `group.<app ID>` group on both targets and enable Access Wi-Fi Information on the iOS app. The Mac targets share `<Team ID>.group.<app ID>`. Sign the Modern and Legacy builds with the same IDs, team and group.

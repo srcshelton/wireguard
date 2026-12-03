@@ -182,6 +182,8 @@ def build_locked(profile, mode, release):
                      "WG_SOURCE_MODIFIED=" + ("YES" if record["dirty"] else "NO")])
     if profile in PREVIEW_PROFILES:
         args.append("SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) WG_PREVIEW")
+    if mac and release:
+        args.append("SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) WG_APP_STORE")
     if apple:
         args.extend(["CODE_SIGN_STYLE=Manual", "CODE_SIGN_IDENTITY=" + cfg["WG_SIGN_IDENTITY"],
                      "DEVELOPMENT_TEAM=" + cfg["WG_TEAM_ID"]])

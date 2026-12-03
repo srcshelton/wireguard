@@ -316,6 +316,27 @@
 "macMenuViewLog" = "View Log";
 "macMenuExportTunnels" = "Export Tunnels to Zip…";
 "macMenuAbout" = "About WireGuard";
+"macMenuCheckUpdates" = "Check for Updates…";
+"macMenuCheckingUpdates" = "Checking for Updates…";
+"macUpdateCheckFailed" = "Couldn’t check for updates";
+"macUpdateHTTPError" = "GitHub returned HTTP %ld. Try again later.";
+"macUpdateInvalidResponse" = "GitHub returned release information that WireGuard couldn’t verify. Try again later.";
+"macUpdateUnpublishedTitle" = "No published release yet";
+"macUpdateUnpublishedText" = "The srcshelton/wireguard project has no published stable release for comparison.";
+"macUpdatePublishedTitle" = "Latest GitHub release: %@";
+"macUpdateInstalledVersion" = "%1$@ · Installed version %2$@";
+"macUpdatePreviewBuild" = "Preview";
+"macUpdateDevelopmentBuild" = "Development build";
+"macUpdateSameSource" = "The recorded source revision matches the published release.";
+"macUpdateNewerRelease" = "The published version is newer. Review its release notes for installation options.";
+"macUpdateNewerLocal" = "This build has a higher version number than the latest published release.";
+"macUpdateDifferentSource" = "The version numbers match, but this build and the published release use different source revisions.";
+"macUpdateUnverified" = "The source revision of this build could not be matched to the published release.";
+"macUpdateViewRelease" = "View Release";
+"macUpdateStoreTitle" = "Mac App Store Updates";
+"macUpdateStoreText" = "Choose Updates in the App Store sidebar to check for and install updates to this app.";
+"macUpdateOpenStore" = "Open App Store";
+"macUpdateStoreUnavailable" = "The Mac App Store could not be opened.";
 "macMenuQuit" = "Quit WireGuard";
 
 "macMenuHideApp" = "Hide WireGuard";

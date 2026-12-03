@@ -6,6 +6,8 @@ import Cocoa
 // swiftlint:disable colon
 
 class MainMenu: NSMenu {
+    private var checkingForUpdates = false
+
     init() {
         super.init(title: "")
         addSubmenu(createApplicationMenu())
@@ -32,6 +34,8 @@ class MainMenu: NSMenu {
         let aboutMenuItem = menu.addItem(withTitle: tr("macMenuAbout"),
             action: #selector(AppDelegate.aboutClicked), keyEquivalent: "")
         aboutMenuItem.target = NSApp.delegate
+        let updateItem = menu.addItem(withTitle: tr("macMenuCheckUpdates"), action: #selector(checkForUpdates), keyEquivalent: "")
+        updateItem.target = self
 
         menu.addItem(NSMenuItem.separator())
 
@@ -52,6 +56,86 @@ class MainMenu: NSMenu {
             action: #selector(AppDelegate.confirmAndQuit), keyEquivalent: "q")
 
         return menu
+    }
+
+    @objc private func checkForUpdates(_ item: NSMenuItem) {
+        #if WG_APP_STORE
+        showAppStoreUpdates()
+        #else
+        if !TunnelsManager.isPreview, let receipt = Bundle.main.appStoreReceiptURL,
+           FileManager.default.fileExists(atPath: receipt.path) {
+            showAppStoreUpdates()
+            return
+        }
+        guard !checkingForUpdates else { return }
+        checkingForUpdates = true
+        item.title = tr("macMenuCheckingUpdates")
+        Task { @MainActor in
+            defer {
+                checkingForUpdates = false
+                item.title = tr("macMenuCheckUpdates")
+            }
+            do {
+                presentRelease(try await MacReleaseCheck.fetchLatest())
+            } catch {
+                let reason: String
+                if let error = error as? MacReleaseCheck.GitHubError {
+                    reason = tr(format: "macUpdateHTTPError", error.status)
+                } else if error is URLError {
+                    reason = error.localizedDescription
+                } else {
+                    reason = tr("macUpdateInvalidResponse")
+                }
+                updateAlert(title: tr("macUpdateCheckFailed"), message: reason)
+            }
+        }
+        #endif
+    }
+
+    private func presentRelease(_ release: MacReleaseCheck.Release?) {
+        guard let release else {
+            updateAlert(title: tr("macUpdateUnpublishedTitle"), message: tr("macUpdateUnpublishedText"))
+            return
+        }
+        let info = Bundle.main.infoDictionary ?? [:]
+        let current = [info["CFBundleShortVersionString"], info["CFBundleVersion"]].compactMap { $0 as? String }.joined(separator: "-")
+        let result = MacReleaseCheck.compare(release, installed: .init(current), commit: info["WGSourceRevision"] as? String,
+                                             modified: info["WGSourceModified"] as? String)
+        let message: String
+        switch result {
+        case .latestSource: message = tr("macUpdateSameSource")
+        case .newerRelease: message = tr("macUpdateNewerRelease")
+        case .newerLocalVersion: message = tr("macUpdateNewerLocal")
+        case .differentSource: message = tr("macUpdateDifferentSource")
+        case .unverifiedSource: message = tr("macUpdateUnverified")
+        }
+        let context = TunnelsManager.isPreview ? tr("macUpdatePreviewBuild") : tr("macUpdateDevelopmentBuild")
+        let installed = tr(format: "macUpdateInstalledVersion", context, current)
+        updateAlert(title: tr(format: "macUpdatePublishedTitle", release.version.tag), message: installed + "\n\n" + message,
+                    action: tr("macUpdateViewRelease")) { NSWorkspace.shared.open(release.page) }
+    }
+
+    private func showAppStoreUpdates() {
+        updateAlert(title: tr("macUpdateStoreTitle"), message: tr("macUpdateStoreText"), action: tr("macUpdateOpenStore")) {
+            guard let store = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.AppStore") else {
+                self.updateAlert(title: tr("macUpdateCheckFailed"), message: tr("macUpdateStoreUnavailable"))
+                return
+            }
+            NSWorkspace.shared.openApplication(at: store, configuration: .init()) { _, error in
+                if let error {
+                    DispatchQueue.main.async { self.updateAlert(title: tr("macUpdateCheckFailed"), message: error.localizedDescription) }
+                }
+            }
+        }
+    }
+
+    private func updateAlert(title: String, message: String, action: String? = nil, perform: (() -> Void)? = nil) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: tr("actionOK"))
+        if let action { alert.addButton(withTitle: action) }
+        if alert.runModal() == .alertSecondButtonReturn { perform?() }
     }
 
     private func createFileMenu() -> NSMenu {

@@ -26,11 +26,16 @@ test: test-portable
 	scripts/test-storage.sh
 	scripts/test-archives.sh
 	scripts/test-log.sh
+	scripts/test-updates.sh
 	$(MAKE) -C Sources/WireGuardKitGo test WG_PROFILE=$(if $(filter legacy legacy-preview,$(PROFILE)),legacy,modern)
 test-network:
 	$(MAKE) -C Sources/WireGuardKitGo test-network
 release: lint test
 	python3 scripts/apple_build.py $(PROFILE) --signing required --release
+
+.PHONY: verify-update-tag
+verify-update-tag:
+	python3 scripts/check-release-tag.py "$(RELEASE_TAG)"
 
 .PHONY: test-ui test-extended
 test-ui: build-preview build-simulator

@@ -79,7 +79,11 @@ struct TunnelBrowser: View {
     @State private var choosingProfiles = false
     @State private var chosenProfiles = Set<TunnelContainer>()
     @State private var compactShowsDetail = false
-    @State private var showsSidebar = true
+
+    private enum Columns { case automatic, all, detail }
+
+    @State private var columns = Columns.all
+    @State private var sidebarOverlaysDetail = false
 
     private var selection: TunnelContainer? {
         get { actions.selection }
@@ -123,11 +127,11 @@ struct TunnelBrowser: View {
                 get: { compactShowsDetail ? .detail : .sidebar },
                 set: { compactShowsDetail = $0 == .detail }
             )
-            return AnyView(NavigationSplitView(columnVisibility: sidebarVisibility, preferredCompactColumn: column) { mobileList } detail: { detail }
+            return AnyView(NavigationSplitView(columnVisibility: sidebarVisibility, preferredCompactColumn: column) { mobileList } detail: { measuredDetail }
                 .navigationSplitViewStyle(.balanced))
         }
         if #available(iOS 16, *) {
-            return AnyView(NavigationSplitView(columnVisibility: sidebarVisibility) { mobileList } detail: { detail }.navigationSplitViewStyle(.balanced))
+            return AnyView(NavigationSplitView(columnVisibility: sidebarVisibility) { mobileList } detail: { measuredDetail }.navigationSplitViewStyle(.balanced))
         }
         return AnyView(NavigationView {
             List {
@@ -151,9 +155,27 @@ struct TunnelBrowser: View {
         ConnectionOverview(manager: manager).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
     }
 
+    private var measuredDetail: some View {
+        detail.modifier(MobileColumnBounds(column: .detail))
+    }
+
+    private func showProfile(_ tunnel: TunnelContainer) {
+        selection = tunnel
+        compactShowsDetail = true
+        columns = !compact && sidebarOverlaysDetail ? .detail : .automatic
+    }
+
     @available(iOS 16, *)
     private var sidebarVisibility: Binding<NavigationSplitViewVisibility> {
-        Binding(get: { showsSidebar ? .all : .detailOnly }, set: { showsSidebar = $0 != .detailOnly })
+        Binding(get: {
+            switch columns {
+            case .automatic: return .automatic
+            case .all: return .all
+            case .detail: return .detailOnly
+            }
+        }, set: { visibility in
+            if visibility == .detailOnly { columns = .detail } else if visibility == .automatic { columns = .automatic } else { columns = .all }
+        })
     }
 
     @available(iOS 16, *)
@@ -161,7 +183,11 @@ struct TunnelBrowser: View {
         List(selection: choosingProfiles ? nil : $actions.selection) {
             if compact { overview }
             ForEach(manager.tunnels, id: \.self) { tunnel in
-                if choosingProfiles { selectionRow(tunnel) } else {
+                if choosingProfiles { selectionRow(tunnel) } else if !compact {
+                    Button { showProfile(tunnel) } label: {
+                        TunnelSidebarRow(tunnel: tunnel).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }.buttonStyle(.plain).tag(tunnel).accessibilityIdentifier("profile-" + tunnel.name)
+                } else {
                     NavigationLink(value: tunnel) { TunnelSidebarRow(tunnel: tunnel) }
                         .accessibilityIdentifier("profile-" + tunnel.name)
                 }
@@ -169,6 +195,8 @@ struct TunnelBrowser: View {
         }
         .disabled(draft?.tunnel != nil)
         .modifier(MobileSidebarStyle(footer: sidebarFooter))
+        .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 300)
+        .modifier(MobileColumnBounds(column: .sidebar))
         .navigationTitle(title)
         .toolbar { tools }
     }
@@ -224,6 +252,11 @@ struct TunnelBrowser: View {
             }
         }
         #else
+        .coordinateSpace(name: MobileColumnBounds.space)
+        .onPreferenceChange(MobileColumnBounds.Frames.self) { bounds in
+            guard let sidebar = bounds[.sidebar], let detail = bounds[.detail] else { return }
+            sidebarOverlaysDetail = sidebar.intersection(detail).width > 1
+        }
         .onAppear {
             if !compact { selectInitialTunnel() }
             if selection != nil { compactShowsDetail = true }
@@ -232,6 +265,7 @@ struct TunnelBrowser: View {
         .onDisappear { activityLog.stop() }
         .onChange(of: actions.selection) { tunnel in
             compactShowsDetail = tunnel != nil
+            if tunnel == nil { columns = .all }
             if let editing = draft?.tunnel, editing !== tunnel { draft = nil }
         }
         .onChange(of: manager.tunnels) { profiles in
@@ -249,38 +283,60 @@ struct TunnelBrowser: View {
         #endif
         .sheet(item: sheetDraft) { draft in
             ConfigurationEditor(manager: manager, tunnel: draft.tunnel, initial: draft.configuration, draft: draft.editor) { tunnel in
+                #if os(iOS)
+                showProfile(tunnel)
+                #else
                 selection = tunnel
+                #endif
                 self.draft = nil
             }
         }
         .alert(tr("alertSystemErrorOnModifyTunnelTitle"), isPresented: Binding(
             get: { message != nil }, set: { if !$0 { message = nil } }
         )) { Button("OK") {} } message: { Text(message ?? "") }
-        .confirmationDialog(tr(removalCandidates?.count == 1 ? "browserRemoveOne" : "macSettingsConfirmRemove"), isPresented: Binding(
-            get: { removalCandidates != nil }, set: { if !$0 { removalCandidates = nil } }
-        ), titleVisibility: .visible, presenting: removalCandidates) { candidates in
-            Button(tr(removalButtonTitle), role: .destructive) {
-                // Keep the confirmed identities even if the list changes while the prompt is open.
-                let remaining = candidates.filter { manager.tunnels.contains($0) && $0.isTunnelAvailableToUser }
-                guard !remaining.isEmpty else { return }
-                let completed: (TunnelsManagerError?) -> Void = { error in
-                    if let error { message = error.alertText.message }
-                    #if os(macOS)
-                    selectedProfiles.formIntersection(manager.tunnels)
-                    #else
-                    if let selection, !manager.tunnels.contains(selection) { self.selection = nil }
-                    chosenProfiles.formIntersection(manager.tunnels)
-                    if chosenProfiles.isEmpty { choosingProfiles = false }
-                    #endif
-                }
-                if remaining.count == 1 {
-                    manager.remove(tunnel: remaining[0], completionHandler: completed)
-                } else {
-                    manager.removeMultiple(tunnels: remaining, completionHandler: completed)
-                }
-            }.accessibilityIdentifier("confirm-remove-profile")
-            Button(tr("actionCancel"), role: .cancel) {}
-        } message: { profiles in Text(verbatim: profiles.map(\.name).joined(separator: ", ")) }
+        #if os(iOS)
+        .alert(removalTitle, isPresented: confirmingRemoval, presenting: removalCandidates,
+               actions: removalButtons, message: removalMessage)
+        #else
+        .confirmationDialog(removalTitle, isPresented: confirmingRemoval, titleVisibility: .visible,
+                            presenting: removalCandidates, actions: removalButtons, message: removalMessage)
+        #endif
+    }
+
+    private var removalTitle: String {
+        tr(removalCandidates?.count == 1 ? "browserRemoveOne" : "macSettingsConfirmRemove")
+    }
+
+    private var confirmingRemoval: Binding<Bool> {
+        Binding(get: { removalCandidates != nil }, set: { if !$0 { removalCandidates = nil } })
+    }
+
+    private func removalMessage(_ profiles: [TunnelContainer]) -> Text {
+        Text(verbatim: profiles.map(\.name).joined(separator: ", "))
+    }
+
+    @ViewBuilder private func removalButtons(_ candidates: [TunnelContainer]) -> some View {
+        Button(tr(removalButtonTitle), role: .destructive) {
+            // Keep the confirmed identities even if the list changes while the prompt is open.
+            let remaining = candidates.filter { manager.tunnels.contains($0) && $0.isTunnelAvailableToUser }
+            guard !remaining.isEmpty else { return }
+            let completed: (TunnelsManagerError?) -> Void = { error in
+                if let error { message = error.alertText.message }
+                #if os(macOS)
+                selectedProfiles.formIntersection(manager.tunnels)
+                #else
+                if let selection, !manager.tunnels.contains(selection) { self.selection = nil }
+                chosenProfiles.formIntersection(manager.tunnels)
+                if chosenProfiles.isEmpty { choosingProfiles = false }
+                #endif
+            }
+            if remaining.count == 1 {
+                manager.remove(tunnel: remaining[0], completionHandler: completed)
+            } else {
+                manager.removeMultiple(tunnels: remaining, completionHandler: completed)
+            }
+        }.accessibilityIdentifier("confirm-remove-profile")
+        Button(tr("actionCancel"), role: .cancel) {}
     }
 
     private var sheetDraft: Binding<Draft?> {
@@ -325,7 +381,18 @@ struct TunnelBrowser: View {
             previewNotice
         }
         #else
-        previewNotice
+        VStack(spacing: 0) {
+            if choosingProfiles {
+                HStack {
+                    Button(tr("tunnelsListSelectAllButtonTitle")) { chosenProfiles = Set(manager.tunnels) }
+                    Spacer()
+                    Button(role: .destructive) { requestRemoval(manager.tunnels.filter(chosenProfiles.contains)) } label: {
+                        Label(tr(removalButtonTitle), systemImage: "trash")
+                    }.disabled(chosenProfiles.isEmpty).accessibilityIdentifier("remove-selected")
+                }.padding(.horizontal).frame(minHeight: 44).background(.bar)
+            }
+            previewNotice
+        }
         #endif
     }
 
@@ -349,10 +416,6 @@ struct TunnelBrowser: View {
             #if os(iOS)
             if choosingProfiles {
                 Button(tr("actionCancel")) { choosingProfiles = false; chosenProfiles.removeAll() }
-                Button(tr("tunnelsListSelectAllButtonTitle")) { chosenProfiles = Set(manager.tunnels) }
-                Button(role: .destructive) { requestRemoval(manager.tunnels.filter(chosenProfiles.contains)) } label: {
-                    Label(tr(removalButtonTitle), systemImage: "trash")
-                }.disabled(chosenProfiles.isEmpty).accessibilityIdentifier("remove-selected")
             } else {
                 Button(action: addTunnel) { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
                     .keyboardShortcut("n")
@@ -892,6 +955,26 @@ private struct MobilePublicKey: View {
 #endif
 
 #if os(iOS)
+private struct MobileColumnBounds: ViewModifier {
+    enum Column: Hashable { case sidebar, detail }
+    struct Frames: PreferenceKey {
+        static let defaultValue: [Column: CGRect] = [:]
+
+        static func reduce(value: inout [Column: CGRect], nextValue: () -> [Column: CGRect]) {
+            value.merge(nextValue()) { _, newest in newest }
+        }
+    }
+
+    static let space = "tunnel-browser-columns"
+    let column: Column
+
+    func body(content: Content) -> some View {
+        content.background(GeometryReader { geometry in
+            Color.clear.preference(key: Frames.self, value: [column: geometry.frame(in: .named(Self.space))])
+        })
+    }
+}
+
 private struct MobileSidebarStyle<Footer: View>: ViewModifier {
     let footer: Footer
 

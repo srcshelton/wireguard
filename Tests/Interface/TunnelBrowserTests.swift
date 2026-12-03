@@ -55,12 +55,11 @@ final class TunnelBrowserTests: XCTestCase {
         app.typeKey("n", modifierFlags: .command)
         let name = app.textFields["configuration-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        let profile = "North campus engineering - restricted network"
-        name.click()
-        name.typeText(profile)
+        let profile = "North Campus Engineering and Research Network"
+        let editor = app.sheets.firstMatch
         func checkHeading(_ identifier: String) {
-            let heading = app.staticTexts[identifier + "-heading"].firstMatch
-            let button = app.buttons[identifier].firstMatch
+            let heading = editor.staticTexts[identifier + "-heading"].firstMatch
+            let button = editor.buttons[identifier].firstMatch
             XCTAssertTrue(heading.waitForExistence(timeout: 3))
             XCTAssertTrue(button.isHittable)
             XCTAssertGreaterThan(heading.frame.width, 0)
@@ -69,7 +68,6 @@ final class TunnelBrowserTests: XCTestCase {
             XCTAssertLessThan(button.frame.minX - heading.frame.maxX, 12)
         }
         checkHeading("configuration-addresses-add")
-        let editor = app.sheets.containing(.textField, identifier: "configuration-name").firstMatch
         let scroll = editor.scrollViews.firstMatch
         scroll.scroll(byDeltaX: 0, deltaY: -600)
         checkHeading("editor-add-peer")
@@ -78,7 +76,12 @@ final class TunnelBrowserTests: XCTestCase {
         addPeer.click()
         XCTAssertEqual(editor.textFields.matching(identifier: "peer-publicKey").count, 1)
         XCTAssertFalse(editor.buttons["editor-remove-peer"].exists)
-        editor.buttons["Save"].click()
+        // Editing a profile name can open a native text-services panel over the list heading.
+        // Keep text entry separate from the layout check and save with the normal shortcut.
+        scroll.scroll(byDeltaX: 0, deltaY: 800)
+        name.click()
+        name.typeText(profile)
+        app.typeKey("s", modifierFlags: .command)
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["tunnel-hero-name"].firstMatch.value as? String, profile)
 
@@ -89,14 +92,14 @@ final class TunnelBrowserTests: XCTestCase {
         let options = settings.sheets.firstMatch
         let title = options.staticTexts["connection-options-title"].firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5))
-        XCTAssertEqual(title.value as? String, "Connection options for " + profile)
+        XCTAssertEqual(title.label, "Connection options for " + profile)
         XCTAssertTrue(options.staticTexts["On-demand activation for " + profile].exists)
         let picker = options.popUpButtons["connection-profile"].firstMatch
         XCTAssertEqual(picker.value as? String, profile)
         picker.click()
         app.typeKey("h", modifierFlags: [])
         app.typeKey(.return, modifierFlags: [])
-        let switched = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Connection options for Home"), object: title)
+        let switched = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", "Connection options for Home"), object: title)
         XCTAssertEqual(XCTWaiter.wait(for: [switched], timeout: 5), .completed)
         XCTAssertTrue(options.staticTexts["On-demand activation for Home"].exists)
     }
@@ -179,7 +182,7 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(removeNetwork.waitForNonExistence(timeout: 5))
         networkName.typeText("Lab, East")
         let optionsSheet = settings.sheets.firstMatch
-        XCTAssertEqual(optionsSheet.staticTexts["connection-options-title"].value as? String, "Connection options for Office")
+        XCTAssertEqual(optionsSheet.staticTexts["connection-options-title"].label, "Connection options for Office")
         let wifiHeading = optionsSheet.staticTexts["add-on-demand-network-heading"].firstMatch
         XCTAssertTrue(wifiHeading.exists)
         XCTAssertEqual(addNetwork.frame.midY, wifiHeading.frame.midY, accuracy: 6)

@@ -117,13 +117,18 @@ class TunnelDetailTableViewController: UITableViewController {
     }
 
     @objc func editTapped() {
-        PrivateDataConfirmation.confirmAccess(to: tr("iosViewPrivateData")) { [weak self] in
-            guard let self = self else { return }
+        let edit = { [weak self] in
+            guard let self else { return }
             let editVC = TunnelEditTableViewController(tunnelsManager: self.tunnelsManager, tunnel: self.tunnel)
             editVC.delegate = self
             let editNC = UINavigationController(rootViewController: editVC)
             editNC.modalPresentationStyle = .fullScreen
             self.present(editNC, animated: true)
+        }
+        if TunnelsManager.isPreview {
+            edit()
+        } else {
+            PrivateDataConfirmation.confirmAccess(to: tr("iosViewPrivateData"), edit)
         }
     }
 

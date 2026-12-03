@@ -432,8 +432,15 @@ final class MobileConfigurationEditorTests: XCTestCase {
         if cancel.exists {
             cancel.tap()
         } else {
-            let y = confirmPeer.frame.midY > app.frame.midY ? 0.12 : 0.85
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
+            // Stay beside the anchored prompt. The software keyboard can cover the bottom of the window.
+            let viewport = form.frame.intersection(app.frame)
+            let origin = app.coordinate(withNormalizedOffset: .zero)
+            let prompt = app.sheets.containing(.button, identifier: "Delete").firstMatch
+            let leftRoom = prompt.frame.minX - viewport.minX
+            let rightRoom = viewport.maxX - prompt.frame.maxX
+            XCTAssertGreaterThan(max(leftRoom, rightRoom), 0)
+            let x = leftRoom >= rightRoom ? viewport.minX + leftRoom / 2 : viewport.maxX - rightRoom / 2
+            origin.withOffset(CGVector(dx: x - app.frame.minX, dy: confirmPeer.frame.midY - app.frame.minY)).tap()
         }
         XCTAssertTrue(confirmPeer.waitForNonExistence(timeout: 5))
         XCTAssertTrue(removePeer.exists)
@@ -579,7 +586,8 @@ final class MobileConfigurationEditorTests: XCTestCase {
         select.tap()
         home.tap()
         XCTAssertTrue(app.navigationBars.buttons["Delete"].exists)
-        app.navigationBars.buttons["Cancel"].firstMatch.tap()
+        // UIKit can host this bar item in the floating presentation toolbar on Duo.
+        app.buttons["Cancel"].firstMatch.tap()
         home.tap()
         let detail = app.tables["tools-profile-detail"]
         XCTAssertTrue(detail.waitForExistence(timeout: 5))
@@ -597,8 +605,9 @@ final class MobileConfigurationEditorTests: XCTestCase {
         names.tap()
         app.staticTexts["Only these SSIDs"].firstMatch.tap()
         app.buttons["on-demand-add-connected-network"].tap()
-        app.navigationBars.buttons.firstMatch.tap()
-        app.navigationBars.buttons["Save"].firstMatch.tap()
+        let back = app.buttons["BackButton"].firstMatch
+        (back.exists ? back : app.navigationBars["SSIDs"].buttons.firstMatch).tap()
+        app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(detail.waitForExistence(timeout: 10))
         let savedNames = detail.cells.containing(.staticText, identifier: "SSIDs").firstMatch
         reveal(savedNames, in: detail)

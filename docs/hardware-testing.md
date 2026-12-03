@@ -78,6 +78,14 @@ harness timed out waiting for completion after recording its final sample.
 The partially folded outer-display tent presentation and both Split View
 placements remain unverified. These observations used simulated VPN status.
 
+On the closed 27.2 Duo simulator, the revised editor passed New and Edit
+with the software keyboard open, address-removal confirmation and Cancel,
+source editing, peer disclosures, Wi-Fi network entry and the routing
+switch. The profile lifecycle passed rotation and simulated activation.
+The Files round trip exported five example profiles in a ZIP and imported
+Home alone into a draft with its original address. The mobile log viewer,
+unavailable-camera recovery and return from Files also passed.
+
 ## Storage compatibility
 
 The existing macOS file-based Keychain ACL names the app and its embedded provider. Startup and preference reload keep unreadable profiles intact. A successful explicit profile edit writes a fresh Keychain item before retiring the previous reference. An interrupted operation can leave a recoverable item. The app does not sweep the Keychain at startup. Profiles with a legacy inline configuration retain their stored data. On macOS a legacy inline profile without an owning UID or accessible Keychain reference remains unavailable to the app. Its owner can import a trusted copy of the original configuration.

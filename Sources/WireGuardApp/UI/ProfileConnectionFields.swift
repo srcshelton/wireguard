@@ -33,7 +33,7 @@ struct ProfileOnDemandFields: View {
                 ForEach(draft.networks) { network in
                     HStack(spacing: 8) {
                         TextField(tr("macSettingsNetworkName"), text: Binding(get: {
-                            draft.networks.first(where: { $0.id == network.id })?.name ?? ""
+                            draft.networks.first { $0.id == network.id }?.name ?? ""
                         }, set: { draft.updateNetwork(network.id, to: $0) }))
                         .textFieldStyle(.roundedBorder).disableAutocorrection(true)
                         #if os(iOS)
@@ -77,6 +77,7 @@ struct ProfileRoutingFields: View {
 #if os(macOS)
 private struct WiFiNetworkRulePicker: NSViewRepresentable {
     typealias Rule = ActivateOnDemandViewModel.OnDemandSSIDOption
+
     @Binding var selection: Rule
 
     private static let options: [(rule: Rule, title: String)] = [
@@ -104,6 +105,7 @@ private struct WiFiNetworkRulePicker: NSViewRepresentable {
 
     final class Coordinator: NSObject {
         var selection: Binding<Rule>
+
         init(selection: Binding<Rule>) { self.selection = selection }
 
         @objc func selectRule(_ sender: NSPopUpButton) {

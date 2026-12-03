@@ -17,6 +17,20 @@ final class WindowLifecycleTests: XCTestCase {
         return (app, bundle)
     }
 
+    func testImportFromOfficialWireGuardOpensFilePicker() throws {
+        continueAfterFailure = false
+        let (app, _) = try launchFixture()
+        app.menuBars.menuBarItems["File"].click()
+        app.menuItems["Import from Official WireGuard…"].click()
+        let choose = app.buttons["Choose Export…"].firstMatch
+        XCTAssertTrue(choose.waitForExistence(timeout: 5))
+        choose.click()
+        let importButton = app.buttons["Import"].firstMatch
+        XCTAssertTrue(importButton.waitForExistence(timeout: 8))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(importButton.waitForNonExistence(timeout: 5))
+    }
+
     func testFileMenuOffersTheArchiveFormatsInTheSavePanel() throws {
         continueAfterFailure = false
         let (app, _) = try launchFixture()

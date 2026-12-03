@@ -178,7 +178,7 @@ struct ConfigurationEditor: View {
             field(tr("editorProfileName"), $draft.name, id: "configuration-name", focusName: true)
             ConfigurationListField(TunnelViewModel.InterfaceField.addresses.localizedUIString, value: draft.field(.addresses),
                                    placeholder: tr("editorAddressPlaceholder"), identifier: "configuration-addresses",
-                                   guidance: tr("editorAddressGuidance"), structureEdited: draft.markListStructureEdited)
+                                   structureEdited: draft.markListStructureEdited)
             ConfigurationListField(tr("browserDNSServers"), value: draft.dnsList(servers: true),
                                    placeholder: tr("editorDNSAddressPlaceholder"), identifier: "configuration-dns", structureEdited: draft.markListStructureEdited)
             ConfigurationListField(tr("browserDNSSearch"), value: draft.dnsList(servers: false),
@@ -231,11 +231,12 @@ struct ConfigurationEditor: View {
             if expanded.wrappedValue {
                 field(TunnelViewModel.PeerField.publicKey.localizedUIString, draft.field(.publicKey, of: peer), id: "peer-publicKey")
                 field(TunnelViewModel.PeerField.endpoint.localizedUIString, draft.field(.endpoint, of: peer), id: "peer-endpoint",
-                      input: .network, guidance: tr("editorEndpointGuidance"))
+                      input: .network, placeholder: "IP:port", guidance: tr("editorEndpointGuidance"))
                 ConfigurationListField(TunnelViewModel.PeerField.allowedIPs.localizedUIString, value: draft.field(.allowedIPs, of: peer),
                                        placeholder: tr("editorAddressPlaceholder"), identifier: "peer-allowedIPs",
                                        guidance: tr("editorAllowedIPsGuidance"), structureEdited: draft.markListStructureEdited)
-                field(tr("editorKeepaliveSeconds"), draft.field(.persistentKeepAlive, of: peer), id: "peer-persistentKeepAlive", input: .number)
+                field(tr("editorKeepaliveSeconds"), draft.field(.persistentKeepAlive, of: peer), id: "peer-persistentKeepAlive",
+                      input: .number, placeholder: tr("editorSecondsPlaceholder"))
                 field(TunnelViewModel.PeerField.preSharedKey.localizedUIString, draft.field(.preSharedKey, of: peer), id: "peer-preSharedKey", secret: true)
             }
         }
@@ -255,7 +256,7 @@ struct ConfigurationEditor: View {
     }
 
     private func field(_ label: String, _ text: Binding<String>, id: String, secret: Bool = false, focusName: Bool = false,
-                       input: EditorInput.Kind = .text, guidance: String? = nil) -> some View {
+                       input: EditorInput.Kind = .text, placeholder: String? = nil, guidance: String? = nil) -> some View {
         VStack(alignment: .leading, spacing: EditorSpacing.label) {
             Text(label).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
             if secret {
@@ -265,10 +266,10 @@ struct ConfigurationEditor: View {
                 TextField(label, text: text).focused($nameFocused)
                     .modifier(EditorInput(label: label, id: id))
             } else if input == .number {
-                TextField(label, text: text).focused($focusedNumber, equals: id)
+                TextField(placeholder ?? label, text: text).focused($focusedNumber, equals: id)
                     .modifier(EditorInput(label: label, id: id, kind: input))
             } else {
-                TextField(label, text: text)
+                TextField(placeholder ?? label, text: text)
                     .modifier(EditorInput(label: label, id: id, kind: input))
             }
             if let guidance { Text(verbatim: guidance).font(.footnote).foregroundStyle(.secondary) }

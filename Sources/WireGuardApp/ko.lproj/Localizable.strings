@@ -217,7 +217,7 @@
 "alertInvalidInterfaceMessagePrivateKeyRequired" = "Interface’s private key is required";
 "tunnelOnDemandAnySSID" = "Any SSID";
 "alertNoTunnelsToExportTitle" = "Nothing to export";
-"scanQRCodeTipText" = "Tip: Generate with `qrencode -t ansiutf8 < tunnel.conf`";
+"scanQRCodeTipTitle" = "QR 코드 생성";
 "alertNoTunnelsToExportMessage" = "There are no tunnels to export";
 "macMenuImportTunnels" = "Import Tunnel(s) from File…";
 "macMenuViewLog" = "View Log";

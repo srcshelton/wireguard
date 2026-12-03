@@ -137,8 +137,8 @@ func TestLoopback(t *testing.T) {
 		t.Run(strconv.Itoa(cycle), func(t *testing.T) {
 			a, ta := startChannel(t)
 			b, tb := startChannel(t)
-			ipsA := []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("2001:db8::1")}
-			ipsB := []netip.Addr{netip.MustParseAddr("192.0.2.2"), netip.MustParseAddr("2001:db8::2")}
+			ipsA := []netip.Addr{netip.MustParseAddr("192.0.2.1"), netip.MustParseAddr("3fff:1::1")}
+			ipsB := []netip.Addr{netip.MustParseAddr("192.0.2.2"), netip.MustParseAddr("3fff:1::2")}
 			for i := range ipsA {
 				if i > 0 {
 					rebind(t, a.handle)

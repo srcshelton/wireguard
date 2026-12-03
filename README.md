@@ -11,6 +11,8 @@ the ordinary qualification suite. [Build profiles, signing and CI instructions](
 
 ## Importing and exporting configurations
 
+To move tunnels from the official WireGuard app, choose **Import from Official WireGuard…** in the Mac File menu or the mobile tunnel list’s actions menu. This opens instructions for exporting a ZIP in the official app, then lets you select it here. The ZIP carries tunnel configurations and private keys. Set up any on-demand activation rules again after importing.
+
 In **New Configuration**, import a single `.conf`, `.txt`, or `.b64` profile or choose a tunnel from an archive. **Edit Configuration** can export the current draft as a `.conf`, including unsaved edits. To transfer several tunnels together, use **Export Tunnels…** on macOS or **Export tunnels…** in iOS and iPadOS Settings. Choose ZIP, tar, or tar compressed with gzip, bzip2, XZ or Zstandard. The bulk importer reads the same formats, including compound filenames such as `.tar.gz` and short forms such as `.tgz`.
 
 Loose and archived `.conf` or `.txt` files accept UTF-8 WireGuard text or one layer of standard Base64 encoding of the complete profile. A `.b64` file requires the encoded form. The filename provides the profile name, so `Office.B64` imports as `Office`. UTF-8 byte-order marks and wrapped Base64 lines are supported. Unrelated `.txt` documents in an archive are ignored. Base64 provides no confidentiality. Exports use ordinary UTF-8 `.conf` files.

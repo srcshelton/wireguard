@@ -64,9 +64,9 @@ final class ConfigurationTransferTests: XCTestCase {
         XCTAssertTrue(ipv6.waitForExistence(timeout: 5))
         ipv6.click()
         // Use native shifted keystrokes for IPv6 punctuation in the Mac field.
-        ipv6.typeText("2001")
+        ipv6.typeText("3fff")
         app.typeKey(";", modifierFlags: .shift)
-        ipv6.typeText("db8")
+        ipv6.typeText("1")
         app.typeKey(";", modifierFlags: .shift)
         app.typeKey(";", modifierFlags: .shift)
         ipv6.typeText("99/128")
@@ -103,7 +103,7 @@ final class ConfigurationTransferTests: XCTestCase {
         confirmRemoval.click()
         XCTAssertTrue(third.waitForNonExistence(timeout: 5))
         XCTAssertEqual(address.value as? String, "192.0.2.99/32")
-        XCTAssertEqual(ipv6.value as? String, "2001:db8::99/128")
+        XCTAssertEqual(ipv6.value as? String, "3fff:1::99/128")
         name.click()
         app.typeKey("a", modifierFlags: .command)
         name.typeText("Current draft")
@@ -119,7 +119,7 @@ final class ConfigurationTransferTests: XCTestCase {
         let exported = try String(contentsOf: output, encoding: .utf8)
         // Assertions expose no configuration contents, even when they fail.
         XCTAssertTrue(exported.contains("PrivateKey = " + inputKey))
-        XCTAssertTrue(exported.contains("192.0.2.99/32, 2001:db8::99/128"))
+        XCTAssertTrue(exported.contains("192.0.2.99/32, 3fff:1::99/128"))
         XCTAssertFalse(exported.contains("[Peer]"))
         XCTAssertFalse(exported.contains("192.0.2.1/32"))
         let permissions = try FileManager.default.attributesOfItem(atPath: output.path)[.posixPermissions] as? Int
@@ -208,7 +208,7 @@ final class ConfigurationTransferTests: XCTestCase {
         let file = directory.appendingPathComponent("OptionsSample.conf")
         let key = Curve25519.KeyAgreement.PrivateKey().rawRepresentation.base64EncodedString()
         let peer = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
-        let config = "[Interface]\nPrivateKey = \(key)\nDNS = 10.8.0.53\n[Peer]\nPublicKey = \(peer)\nAllowedIPs = 0.0.0.0/0, 2001:db8::/64\n"
+        let config = "[Interface]\nPrivateKey = \(key)\nDNS = 10.8.0.53\n[Peer]\nPublicKey = \(peer)\nAllowedIPs = 0.0.0.0/0, 3fff:1::/64\n"
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data(config.utf8), attributes: [.posixPermissions: 0o600]))
         app.launch()
         let addProfile = app.buttons["Add a tunnel"].firstMatch
@@ -415,6 +415,19 @@ final class MobileConfigurationEditorTests: XCTestCase {
             if towardBottom { scroller.swipeUp() } else { scroller.swipeDown() }
         }
         XCTAssertTrue(isVisible())
+    }
+
+    func testImportFromOfficialWireGuardOpensFiles() {
+        let app = mobileApp()
+        let actions = app.buttons["browser-actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 8))
+        actions.tap()
+        app.buttons["Import from Official WireGuard…"].firstMatch.tap()
+        app.alerts.buttons["Choose Export…"].firstMatch.tap()
+        let close = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier == %@", ["Cancel", "Close"], "CloseButton")).firstMatch
+        XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 90))
+        close.tap()
+        XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 8))
     }
 
     func testNumericPortKeyboardCanBeDismissed() {

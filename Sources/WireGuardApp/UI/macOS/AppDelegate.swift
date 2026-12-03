@@ -233,6 +233,22 @@ extension AppDelegate: StatusMenuWindowDelegate {
         }
     }
 
+    @objc func importOfficialProfiles() {
+        withToolPresenter { presenter, manager in
+            guard let window = presenter.view.window else { return }
+            let alert = NSAlert()
+            alert.messageText = tr("officialImportTitle")
+            alert.informativeText = tr("officialImportMac")
+            alert.addButton(withTitle: tr("officialImportChoose"))
+            alert.addButton(withTitle: tr("actionCancel"))
+            alert.beginSheetModal(for: window) { response in
+                if response == .alertFirstButtonReturn {
+                    ImportPanelPresenter.presentImportPanel(tunnelsManager: manager, sourceVC: presenter)
+                }
+            }
+        }
+    }
+
     @objc func exportProfiles() {
         withToolPresenter { presenter, manager in
             ConfigurationExportPresenter.present(manager: manager, from: presenter)
@@ -313,7 +329,7 @@ extension AppDelegate: NSMenuItemValidation {
         switch item.action {
         case #selector(openTunnelsWindow):
             return tunnelsManager != nil
-        case #selector(handleAddEmptyTunnelAction), #selector(importProfiles):
+        case #selector(handleAddEmptyTunnelAction), #selector(importProfiles), #selector(importOfficialProfiles):
             return canPresentProfileCommand
         case #selector(exportProfiles):
             return canPresentProfileCommand && tunnelsManager?.tunnels.contains(where: \.isTunnelAvailableToUser) == true

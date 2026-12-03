@@ -190,14 +190,14 @@
 "alertInvalidPeerMessagePublicKeyInvalid" = "Peer’s public key must be a 32-byte key in base64 encoding";
 "alertInvalidPeerMessagePreSharedKeyInvalid" = "Peer’s preshared key must be a 32-byte key in base64 encoding";
 "alertInvalidPeerMessageAllowedIPsInvalid" = "Enter an IPv4 or IPv6 destination. An optional prefix length must be 0–32 for IPv4 or 0–128 for IPv6.";
-"alertInvalidPeerMessageEndpointInvalid" = "Enter a hostname or IPv4 address followed by a port, such as vpn.example:51820. Enclose an IPv6 address in brackets, as in [2001:db8::1]:51820.";
+"alertInvalidPeerMessageEndpointInvalid" = "Enter a hostname or IPv4 address followed by a port, such as vpn.example:51820. Enclose an IPv6 address in brackets, as in [3fff:1::1]:51820.";
 "alertInvalidPeerMessagePersistentKeepaliveInvalid" = "Enter a keepalive interval from 1 to 65535 seconds. Leave it blank or enter 0 to turn it off.";
 "alertInvalidPeerMessagePublicKeyDuplicated" = "Two or more peers cannot have the same public key";
 
 // Scanning QR code UI
 
 "scanQRCodeViewTitle" = "Scan QR code";
-"scanQRCodeTipText" = "Tip: Generate with `qrencode -t ansiutf8 < tunnel.conf`";
+"scanQRCodeTipTitle" = "Generate a QR code";
 
 // Scanning QR code alerts
 
@@ -312,6 +312,11 @@
 "macTunnelsMenuTitle" = "Tunnels";
 "macMenuManageTunnels" = "Manage Tunnels";
 "macMenuImportTunnels" = "Import Tunnels…";
+"officialImportMenu" = "Import from Official WireGuard…";
+"officialImportTitle" = "Import from Official WireGuard";
+"officialImportChoose" = "Choose Export…";
+"officialImportMac" = "In the official WireGuard app, choose File → Export Tunnels to Zip… and save the archive. Choose that ZIP here to import the tunnels. The archive contains private keys. On-demand activation rules must be set up again.";
+"officialImportMobile" = "In the official WireGuard app, open Settings, tap Export zip archive and save it to Files. Choose that ZIP here to import the tunnels. The archive contains private keys. On-demand activation rules must be set up again.";
 "macMenuAddEmptyTunnel" = "Add Empty Tunnel…";
 "macMenuViewLog" = "View Log";
 "macMenuExportTunnels" = "Export Tunnels to Zip…";
@@ -624,17 +629,17 @@
 
 "editorDisclosureExpanded" = "Expanded";
 "editorDisclosureCollapsed" = "Collapsed";
-"editorRoutingNeedsPeer" = "To use this option, the profile needs exactly one peer. In that peer’s Allowed IPs, 0.0.0.0/0 routes all IPv4 traffic. After you turn this on, a list of smaller IPv4 routes replaces 0.0.0.0/0.";
-"editorRoutingExplanation" = "When enabled, traffic to these IPv4 ranges uses the local network’s routes. Existing IPv6 routes stay in place.";
-"editorRoutingDNS" = "The tunnel still carries traffic to each configured DNS server, even one in an excluded range, so it can resolve names that are only available on the remote network.";
-"editorAddressGuidance" = "Use an IPv4 or IPv6 address, optionally with a prefix length, such as 192.0.2.2/32 or 2001:db8::2/128.";
-"editorAllowedIPsGuidance" = "Enter the destinations to route through this peer, such as 192.0.2.0/24 or 2001:db8::/64. Use 0.0.0.0/0 for all IPv4 traffic or ::/0 for all IPv6 traffic.";
-"editorEndpointGuidance" = "Enter the peer’s hostname or IP address with its port, such as vpn.example:51820, 192.0.2.1:51820 or [2001:db8::1]:51820.";
+"editorRoutingNeedsPeer" = "To use this option, configure a single peer and enter 0.0.0.0/0 in its Allowed IPs. This routes all IPv4 traffic through the tunnel while letting the local subnets listed above stay on the local network when this option is enabled.";
+"editorRoutingExplanation" = "When enabled, traffic to the following IPv4 ranges uses the local network’s routes.";
+"editorRoutingDNS" = "Specified DNS servers in the above subnets will still receive traffic through the tunnel, even when this option is enabled.";
+"editorAllowedIPsGuidance" = "Enter the destinations to route through this peer, such as 192.0.2.0/24 or 3fff:1::/64. Use 0.0.0.0/0 for all IPv4 traffic or ::/0 for all IPv6 traffic.";
+"editorEndpointGuidance" = "Enter the peer’s hostname or IP address with its port, such as vpn.example:51820, 192.0.2.1:51820 or [3fff:1::1]:51820.";
 "editorKeepaliveSeconds" = "Persistent keepalive (seconds)";
-"editorAddressPlaceholder" = "IPv4 or IPv6 address/prefix";
+"editorSecondsPlaceholder" = "Seconds";
+"editorAddressPlaceholder" = "IPv4 or IPv6 with optional prefix-length";
 "editorDNSAddressPlaceholder" = "IPv4 or IPv6 address";
 "editorKeyboardDone" = "Done";
-"editorMatchDomainGuidance" = "Each match domain and its subdomains use the same tunnel DNS servers. Leave this list empty to use those servers for all domains. A default-route VPN may also resolve other names. Use Search domains to look up short names.";
+"editorMatchDomainGuidance" = "Leave this empty to use the tunnel DNS servers above for all name lookups while the tunnel is active. Enter domains to use those servers for matching names and subdomains. If the VPN is the default network route, the system can also use these servers for other names.";
 
 "editorTitleForProfile" = "Edit %@";
 

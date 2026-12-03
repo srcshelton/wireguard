@@ -75,6 +75,7 @@ struct TunnelBrowser: View {
     @ObservedObject var actions: MobileTunnelActions
     @StateObject private var activityLog = ActivityLogAvailability()
     @State private var importing = false
+    @State private var showingMigration = false
     @State private var showingAbout = false
     @Environment(\.accessibilityReduceMotion) private var reduceSelectionMotion
     @State private var choosingProfiles = false
@@ -292,6 +293,10 @@ struct TunnelBrowser: View {
             chosenProfiles.formIntersection(profiles)
             if !compact && selection == nil { restoreInspector() }
         }
+        .alert(tr("officialImportTitle"), isPresented: $showingMigration) {
+            Button(tr("officialImportChoose")) { importing = true }
+            Button(tr("actionCancel"), role: .cancel) {}
+        } message: { Text(tr("officialImportMobile")) }
         .fileImporter(isPresented: $importing, allowedContentTypes: TunnelArchiveFormat.importTypes, allowsMultipleSelection: true) { result in
             switch result {
             case .success(let urls): actions.importFiles(urls)
@@ -441,6 +446,7 @@ struct TunnelBrowser: View {
                     .keyboardShortcut("n")
                 Menu {
                     Button { importing = true } label: { Label(tr("macMenuImportTunnels"), systemImage: "square.and.arrow.down") }
+                    Button(tr("officialImportMenu")) { showingMigration = true }
                     Button(action: actions.scanCode) { Label(tr("mobileScanCode"), systemImage: "qrcode.viewfinder") }
                     Menu {
                         ForEach(TunnelArchiveFormat.allCases, id: \.self) { format in

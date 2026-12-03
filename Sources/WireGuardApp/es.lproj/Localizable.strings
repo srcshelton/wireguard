@@ -187,7 +187,7 @@
 // Scanning QR code UI
 
 "scanQRCodeViewTitle" = "Escanear código QR";
-"scanQRCodeTipText" = "Consejo: generar con `qrencode -t ansiutf8  tunnel.conf`";
+"scanQRCodeTipTitle" = "Generar un código QR";
 
 // Scanning QR code alerts
 

@@ -7,7 +7,7 @@ resolver reachable through a peer's allowed IPs:
 ```ini
 [Interface]
 # Include the usual private key and tunnel address.
-DNS = 192.0.2.53, 2001:db8::53, office.test
+DNS = 192.0.2.53, 3fff:1::53, office.test
 DNSMatchDomains = office.test, lab.test
 ```
 
@@ -52,8 +52,8 @@ packet tunnel, use an isolated dual-stack network:
    device's ordinary DNS service and one behind the test peer. Have both
    answer wildcard A and AAAA for `lab.test`, `office.test`, `notlab.test`
    and `lab.test.example.test`. Return distinguishable answers, for example
-   `192.0.2.10` and `2001:db8::10` from the ordinary resolver and
-   `192.0.2.20` and `2001:db8::20` from the VPN resolver. Also configure
+   `192.0.2.10` and `3fff:1::10` from the ordinary resolver and
+   `192.0.2.20` and `3fff:1::20` from the VPN resolver. Also configure
    wildcard answers under `deep.lab.test` and records at each zone apex.
    Use TTL 0 and fresh query labels each time. Keep other VPNs, encrypted DNS
    profiles and browser DNS overrides out of this fixture.

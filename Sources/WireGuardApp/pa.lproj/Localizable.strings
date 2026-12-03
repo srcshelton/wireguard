@@ -187,7 +187,7 @@
 // Scanning QR code UI
 
 "scanQRCodeViewTitle" = "QR ਕੋਡ ਸਕੈਨ ਕਰੋ";
-"scanQRCodeTipText" = "ਟੋਟਕਾ: `qrencode -t ansiutf8 < tunnel.conf` ਨਾਲ ਬਣਾਓ";
+"scanQRCodeTipTitle" = "QR ਕੋਡ ਬਣਾਓ";
 
 // Scanning QR code alerts
 

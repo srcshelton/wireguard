@@ -145,6 +145,9 @@ class MainMenu: NSMenu {
                                       action: #selector(AppDelegate.importProfiles), keyEquivalent: "o")
         importItem.target = NSApp.delegate
         importItem.setCommandSymbol("square.and.arrow.down")
+        let migrationItem = menu.addItem(withTitle: tr("officialImportMenu"),
+                                         action: #selector(AppDelegate.importOfficialProfiles), keyEquivalent: "")
+        migrationItem.target = NSApp.delegate
         let exportItem = menu.addItem(withTitle: tr("menuExportTunnels"),
                                       action: #selector(AppDelegate.exportProfiles), keyEquivalent: "")
         exportItem.target = NSApp.delegate

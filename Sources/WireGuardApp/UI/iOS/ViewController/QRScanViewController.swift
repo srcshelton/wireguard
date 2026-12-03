@@ -22,33 +22,59 @@ class QRScanViewController: UIViewController {
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelTapped))
 
         let tipLabel = UILabel()
-        tipLabel.text = tr("scanQRCodeTipText")
+        tipLabel.text = tr("scanQRCodeTipTitle")
         tipLabel.numberOfLines = 0
         tipLabel.font = .preferredFont(forTextStyle: .body)
         tipLabel.adjustsFontForContentSizeCategory = true
         tipLabel.textColor = .white
         tipLabel.textAlignment = .center
 
+        let command = UILabel()
+        command.text = "qrencode -t ansiutf8 < tunnel.conf"
+        command.font = UIFontMetrics(forTextStyle: .callout).scaledFont(for: .monospacedSystemFont(ofSize: 15, weight: .regular))
+        command.adjustsFontForContentSizeCategory = true
+        command.textColor = .white
+        command.accessibilityIdentifier = "qr-command"
+        command.setContentCompressionResistancePriority(.required, for: .horizontal)
+
+        // Preserve the literal command at large text sizes and in narrow Split View.
+        let scroll = UIScrollView()
+        scroll.addSubview(command)
+        scroll.semanticContentAttribute = .forceLeftToRight
+        command.translatesAutoresizingMaskIntoConstraints = false
+        let naturalWidth = scroll.widthAnchor.constraint(equalTo: command.widthAnchor)
+        naturalWidth.priority = .defaultHigh
+        NSLayoutConstraint.activate([
+            command.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor),
+            command.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor),
+            command.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor),
+            command.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor),
+            scroll.heightAnchor.constraint(equalTo: command.heightAnchor),
+            naturalWidth
+        ])
+
+        let stack = UIStackView(arrangedSubviews: [tipLabel, scroll])
+        stack.axis = .vertical
+        stack.spacing = 3
         let tip = UIView()
         tip.backgroundColor = UIColor.black.withAlphaComponent(0.78)
         tip.layer.cornerRadius = 12
         tip.layer.cornerCurve = .continuous
         tip.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
         tip.insetsLayoutMarginsFromSafeArea = false
-        tip.isUserInteractionEnabled = false
         view.addSubview(tip)
-        tip.addSubview(tipLabel)
+        tip.addSubview(stack)
         tip.translatesAutoresizingMaskIntoConstraints = false
-        tipLabel.translatesAutoresizingMaskIntoConstraints = false
+        stack.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
             tip.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
             tip.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
             tip.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
             tip.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
-            tipLabel.leadingAnchor.constraint(equalTo: tip.layoutMarginsGuide.leadingAnchor),
-            tipLabel.trailingAnchor.constraint(equalTo: tip.layoutMarginsGuide.trailingAnchor),
-            tipLabel.topAnchor.constraint(equalTo: tip.layoutMarginsGuide.topAnchor),
-            tipLabel.bottomAnchor.constraint(equalTo: tip.layoutMarginsGuide.bottomAnchor)
+            stack.leadingAnchor.constraint(equalTo: tip.layoutMarginsGuide.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: tip.layoutMarginsGuide.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: tip.layoutMarginsGuide.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: tip.layoutMarginsGuide.bottomAnchor)
         ])
 
         guard let videoCaptureDevice = AVCaptureDevice.default(for: .video),

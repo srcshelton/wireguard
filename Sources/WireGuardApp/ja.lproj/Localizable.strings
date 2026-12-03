@@ -187,7 +187,7 @@
 // Scanning QR code UI
 
 "scanQRCodeViewTitle" = "QRコードをスキャン";
-"scanQRCodeTipText" = "Tip: `qrencode -t ansiutf8 < tunnel.conf` で生成できます";
+"scanQRCodeTipTitle" = "QRコードを生成";
 
 // Scanning QR code alerts
 

@@ -187,7 +187,7 @@
 // Scanning QR code UI
 
 "scanQRCodeViewTitle" = "QR kodu tara";
-"scanQRCodeTipText" = "İpucu: `qrencode -t ansiutf8 < tunnel.conf` ile oluşturun";
+"scanQRCodeTipTitle" = "QR kodu oluşturma";
 
 // Scanning QR code alerts
 

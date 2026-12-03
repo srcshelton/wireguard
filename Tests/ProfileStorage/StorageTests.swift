@@ -85,18 +85,18 @@ private enum CheckStorage {
         precondition(!draft.onDemand.needsNetwork && draft.onDemand.option == .nonWiFiInterfaceOnly)
         precondition(draft.routingPeer == nil)
         let peer = draft.peerRows[0]
-        draft.field(.allowedIPs, of: peer).wrappedValue = "0.0.0.0/0, 2001:db8::/64"
+        draft.field(.allowedIPs, of: peer).wrappedValue = "0.0.0.0/0, 3fff:1::/64"
         draft.dnsList(servers: true).wrappedValue = "10.8.0.53"
         precondition(draft.routingPeer === peer)
         draft.setPrivateRangeExclusion(true)
         guard case .saved(let routed) = draft.validated() else { preconditionFailure("Invalid routing draft") }
-        let expected = ["2001:db8::/64"] + TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String + ["10.8.0.53/32"]
+        let expected = ["3fff:1::/64"] + TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String + ["10.8.0.53/32"]
         precondition(routed.peers[0].allowedIPs.map(\.stringRepresentation) == expected)
-        precondition(original.peers[0].allowedIPs.map(\.stringRepresentation) == ["2001:db8::/64"])
+        precondition(original.peers[0].allowedIPs.map(\.stringRepresentation) == ["3fff:1::/64"])
         draft.dnsList(servers: true).wrappedValue = "10.8.0.54"
         precondition(peer[.allowedIPs].contains("10.8.0.54/32") && !peer[.allowedIPs].contains("10.8.0.53/32"))
         draft.setPrivateRangeExclusion(false)
-        precondition(peer[.allowedIPs] == "2001:db8::/64, 0.0.0.0/0")
+        precondition(peer[.allowedIPs] == "3fff:1::/64, 0.0.0.0/0")
         draft.replace(with: routed)
         precondition(draft.onDemand.option == .nonWiFiInterfaceOnly && draft.routingPeer?.excludePrivateIPsValue == true)
 
@@ -129,11 +129,11 @@ private enum CheckStorage {
         let checks = [
             Check(key: "ListenPort", field: .interface(.listenPort), examples: [("0", true), ("65535", true), ("65536", false), ("-1", false)]),
             Check(key: "MTU", field: .interface(.mtu), examples: [("0", true), ("575", false), ("576", true), ("65535", true), ("65536", false)]),
-            Check(key: "Address", field: .interface(.addresses), examples: [("192.0.2.2/33", false), ("2001:db8::2/129", false)]),
+            Check(key: "Address", field: .interface(.addresses), examples: [("192.0.2.2/33", false), ("3fff:1::2/129", false)]),
             Check(key: "AllowedIPs", field: .peer(.allowedIPs), examples: [("0.0.0.0/0, ::/0", true), ("192.0.2.0/37", false)]),
             Check(key: "PersistentKeepalive", field: .peer(.persistentKeepAlive), examples: [("0", true), ("65535", true), ("65536", false), ("1.5", false)]),
-            Check(key: "Endpoint", field: .peer(.endpoint), examples: [("vpn.example:51820", true), ("192.0.2.1:1", true), ("[2001:db8::1]:65535", true),
-                                                                      (":51820", false), ("[bad]:51820", false), ("[2001:db8::1]:65536", false)])
+            Check(key: "Endpoint", field: .peer(.endpoint), examples: [("vpn.example:51820", true), ("192.0.2.1:1", true), ("[3fff:1::1]:65535", true),
+                                                                      (":51820", false), ("[bad]:51820", false), ("[3fff:1::1]:65536", false)])
         ]
         for check in checks {
             for (value, valid) in check.examples {
@@ -163,7 +163,7 @@ private enum CheckStorage {
         }
         var peer = PeerConfiguration(publicKey: other.publicKey)
         peer.endpoint = Endpoint(from: "office.example:51820")
-        peer.allowedIPs = [IPAddressRange(from: "2001:db8::/64")!]
+        peer.allowedIPs = [IPAddressRange(from: "3fff:1::/64")!]
         peer.preSharedKey = PreSharedKey(rawValue: other.rawValue)
         let original = TunnelConfiguration(name: "Imported", interface: InterfaceConfiguration(privateKey: key), peers: [peer])
         verifyProfileOptions(original)
@@ -184,36 +184,36 @@ private enum CheckStorage {
         draft.field(.endpoint, of: pending).wrappedValue = ""
         precondition(draft.isBlankPeer(pending) && draft.model.peersData.count == 1)
         draft.remove(pending)
-        draft.field(.addresses).wrappedValue = "192.0.2.20/32, 2001:db8::20/128"
-        draft.dnsList(servers: true).wrappedValue = "192.0.2.53, 2001:db8::53"
+        draft.field(.addresses).wrappedValue = "192.0.2.20/32, 3fff:1::20/128"
+        draft.dnsList(servers: true).wrappedValue = "192.0.2.53, 3fff:1::53"
         draft.dnsList(servers: false).wrappedValue = "office.example, lab.example"
         draft.field(.dnsMatchDomains).wrappedValue = "office.example"
         guard case .saved(let edited) = draft.validated() else { preconditionFailure("Valid editor changes rejected") }
-        precondition(edited.interface.dns.map(\.stringRepresentation) == ["192.0.2.53", "2001:db8::53"])
+        precondition(edited.interface.dns.map(\.stringRepresentation) == ["192.0.2.53", "3fff:1::53"])
         precondition(edited.interface.dnsSearch == ["office.example", "lab.example"])
         draft.dnsList(servers: true).wrappedValue = "invalid-server.example"
         guard case .error = draft.validated() else { preconditionFailure("Accepted a hostname as a DNS server") }
         draft.replace(with: edited)
         precondition(draft.dnsList(servers: false).wrappedValue == "office.example, lab.example")
 
-        var rows = ConfigurationListRows("192.0.2.53, 2001:db8::53")
+        var rows = ConfigurationListRows("192.0.2.53, 3fff:1::53")
         let first = rows.entries[0].id
         let second = rows.entries[1].id
         let blank = rows.append()
         precondition(rows.append() == blank && rows.entries.count == 3)
-        precondition(rows.value == "192.0.2.53, 2001:db8::53")
-        let last = rows.edit(first, text: "192.0.2.54, \r\n\t2001:db8::54   ")
+        precondition(rows.value == "192.0.2.53, 3fff:1::53")
+        let last = rows.edit(first, text: "192.0.2.54, \r\n\t3fff:1::54   ")
         precondition(rows.entries.map(\.id) == [first, last!, second, blank])
         rows.synchronize(rows.value)
         precondition(rows.entries.last?.id == blank)
         rows.remove(last!)
         rows.remove(first)
-        precondition(rows.value == "2001:db8::53")
-        rows.synchronize("192.0.2.55, 2001:db8::53")
+        precondition(rows.value == "3fff:1::53")
+        rows.synchronize("192.0.2.55, 3fff:1::53")
         precondition(rows.entries.last?.id == second)
-        let third = rows.edit(second, text: "2001:db8::53 192.0.2.56")
+        let third = rows.edit(second, text: "3fff:1::53 192.0.2.56")
         precondition(third != nil && rows.entries.count == 3)
-        precondition(rows.value == "192.0.2.55, 2001:db8::53, 192.0.2.56")
+        precondition(rows.value == "192.0.2.55, 3fff:1::53, 192.0.2.56")
         let next = rows.edit(third!, text: "192.0.2.56,")
         precondition(next != nil && rows.entries.count == 4)
         _ = rows.edit(next!, text: "   ")

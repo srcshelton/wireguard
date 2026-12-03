@@ -45,7 +45,7 @@ private enum SettingsTests {
             PacketTunnelSettingsGenerator(tunnelConfiguration: config, resolvedEndpoints: config.peers.map { _ in nil }).generateNetworkSettings()
         }
 
-        let noPeers = try profile("Address = 2001:db8::1/128")
+        let noPeers = try profile("Address = 3fff:1::1/128")
         let generator = PacketTunnelSettingsGenerator(tunnelConfiguration: noPeers, resolvedEndpoints: [])
         let replacement = generator.uapiConfiguration().0.split(separator: "\n")
         try check(replacement.contains("replace_peers=true"))
@@ -56,7 +56,7 @@ private enum SettingsTests {
         try check(settings(noPeers).ipv6Settings?.networkPrefixLengths == [128])
         #endif
 
-        let original = try profile("DNS = 192.0.2.53, 2001:db8::53, search.test")
+        let original = try profile("DNS = 192.0.2.53, 3fff:1::53, search.test")
         let legacyDNS = settings(original).dnsSettings
         try check(legacyDNS?.matchDomains == [""])
         try check(legacyDNS?.searchDomains == ["search.test"])
@@ -66,13 +66,13 @@ private enum SettingsTests {
 
         let suffixes = ["lab.test", "second.test", "nested.lab.test"]
         let fields = """
-        DNS = 192.0.2.53, 2001:db8::53, search.test
+        DNS = 192.0.2.53, 3fff:1::53, search.test
         DNSMatchDomains = Lab.TEST., second.test
         dnsmatchdomains = lab.test, nested.lab.test.
         """
         let split = try profile(fields)
         let dns = settings(split).dnsSettings
-        try check(dns?.servers == ["192.0.2.53", "2001:db8::53"])
+        try check(dns?.servers == ["192.0.2.53", "3fff:1::53"])
         try check(dns?.matchDomains == suffixes)
         try check(dns?.searchDomains == ["search.test"])
         try check(dns?.matchDomainsNoSearch == true)
@@ -100,7 +100,7 @@ private enum SettingsTests {
             try check(!hasHighlightError("DNSMatchDomains = " + valid))
         }
         for invalid in ["", ".", "x..", ".lab", "lab..test", "*.lab", "bad host", "lab.-x", "x-.lab",
-                        label + "a", maxSuffix + "b", "192.0.2.3", "2001:db8::1", "bücher.test", "a\0b.test"] {
+                        label + "a", maxSuffix + "b", "192.0.2.3", "3fff:1::1", "bücher.test", "a\0b.test"] {
             try check(DNSMatchDomain(invalid) == nil)
         }
         for fields in ["DNSMatchDomains = lab", "DNS = x.test\nDNSMatchDomains = lab",
@@ -122,7 +122,7 @@ private enum SettingsTests {
         try check(full.ipv4Settings?.includedRoutes?.contains { $0.destinationAddress == "0.0.0.0" && $0.destinationSubnetMask == "0.0.0.0" } == true)
         try check(full.ipv6Settings?.includedRoutes?.contains { $0.destinationAddress == "::" && $0.destinationNetworkPrefixLength == 0 } == true)
         try check(full.dnsSettings?.matchDomains == suffixes)
-        let partial = settings(try profile(fields + peer + "192.0.2.53/32, 2001:db8::53/128"))
+        let partial = settings(try profile(fields + peer + "192.0.2.53/32, 3fff:1::53/128"))
         try check(partial.ipv4Settings?.includedRoutes?.contains { $0.destinationAddress == "0.0.0.0" && $0.destinationSubnetMask == "0.0.0.0" } == false)
         try check(partial.ipv6Settings?.includedRoutes?.contains { $0.destinationAddress == "::" && $0.destinationNetworkPrefixLength == 0 } == false)
         try check(partial.dnsSettings?.matchDomains == suffixes)

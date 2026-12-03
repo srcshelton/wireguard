@@ -187,7 +187,7 @@
 // Scanning QR code UI
 
 "scanQRCodeViewTitle" = "扫描二维码";
-"scanQRCodeTipText" = "提示：使用命令 `qrencode -t ansiutf8 < tunnel.conf` 生成二维码";
+"scanQRCodeTipTitle" = "生成二维码";
 
 // Scanning QR code alerts
 

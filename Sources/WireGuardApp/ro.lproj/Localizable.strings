@@ -187,7 +187,7 @@
 // Scanning QR code UI
 
 "scanQRCodeViewTitle" = "Scanare cod QR";
-"scanQRCodeTipText" = "Sfat: generează cu `qrencode -t ansiutf8 < tunnel.conf`";
+"scanQRCodeTipTitle" = "Generează un cod QR";
 
 // Scanning QR code alerts
 

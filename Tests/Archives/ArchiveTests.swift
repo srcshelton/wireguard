@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
 import Foundation
+import UniformTypeIdentifiers
 
 // The codec and profile reader can run independently of the application.
 func tr(_ key: String) -> String { key }
@@ -11,6 +12,8 @@ enum TunnelsManager {
 @main
 enum ArchiveTests {
     static func main() throws {
+        let b64Types = UTType.types(tag: "b64", tagClass: .filenameExtension, conformingTo: nil)
+        precondition(!b64Types.isEmpty && b64Types.allSatisfy(TunnelArchiveFormat.importTypes.contains))
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let inputs: [TunnelArchive.Input] = [
             ("Home.conf", Data("home profile\n".utf8)), ("Café.conf", Data("café profile\n".utf8))
@@ -60,7 +63,7 @@ enum ArchiveTests {
         let bom = Data([0xef, 0xbb, 0xbf]) + plain
         let wrapped = Data(bom.base64EncodedString(options: [.lineLength64Characters, .endLineWithCarriageReturn, .endLineWithLineFeed]).utf8)
         for data in [plain, bom, wrapped, Data([0xef, 0xbb, 0xbf]) + wrapped] {
-            let profile = try ProfileConfigurationReader.parse(data, name: "Imported")
+            let profile = try ProfileConfigurationReader.parse(data, name: "Imported", fileExtension: "conf")
             precondition(profile.interface.privateKey == key && profile.name == "Imported")
         }
         var invalid = [Data(key.base64Key.utf8), Data("ordinary readme".utf8), Data("foo=bar\n".utf8) + plain,
@@ -70,8 +73,17 @@ enum ArchiveTests {
         invalid.append((plain + Data("[Peer]\n".utf8)).base64EncodedData())
         for bytes in invalid {
             do {
-                _ = try ProfileConfigurationReader.parse(bytes, name: "Bad")
+                _ = try ProfileConfigurationReader.parse(bytes, name: "Bad", fileExtension: "conf")
                 preconditionFailure("Unexpected profile")
+            } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
+        }
+
+        let encodedProfile = try ProfileConfigurationReader.parse(wrapped, name: "Office", fileExtension: "B64")
+        precondition(encodedProfile.interface.privateKey == key)
+        for bytes in [plain, wrapped.base64EncodedData(), Data(key.base64Key.utf8)] {
+            do {
+                _ = try ProfileConfigurationReader.parse(bytes, name: "Bad", fileExtension: "b64")
+                preconditionFailure("Accepted non-profile encoding")
             } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
         }
 
@@ -79,17 +91,20 @@ enum ArchiveTests {
             let url = root.appendingPathComponent("profiles." + format.filenameExtension)
             try TunnelArchive.archive(inputs: [
                 ("Main.conf", plain), ("MAIN.txt", Data("Documentation".utf8)), ("ReadMe.txt", Data("Notes".utf8)),
-                ("Loose.TXT", bom), ("Wrapped.conf", wrapped), ("Encoded.txt", wrapped), ("Bad.conf", Data("invalid".utf8))
+                ("Loose.TXT", bom), ("Wrapped.conf", wrapped), ("Encoded.txt", wrapped),
+                ("Office.HQ.B64", wrapped), ("Unencoded.b64", plain), ("Bad.conf", Data("invalid".utf8))
             ], to: url, format: format)
             let profiles = try TunnelArchiveImporter.configurations(in: url)
-            precondition(profiles.count == 5 && profiles.compactMap { $0 }.count == 4)
-            precondition(Set(profiles.compactMap { $0?.name }) == ["Main", "Loose", "Wrapped", "Encoded"])
+            precondition(profiles.count == 7 && profiles.compactMap { $0 }.count == 5)
+            precondition(Set(profiles.compactMap { $0?.name }) == ["Main", "Loose", "Wrapped", "Encoded", "Office.HQ"])
             precondition(profiles.compactMap { $0 }.allSatisfy { $0.interface.privateKey == key })
-            try TunnelArchive.archive(inputs: [("Main.conf", plain), ("MAIN.txt", wrapped)], to: url, format: format)
-            do {
-                _ = try TunnelArchiveImporter.configurations(in: url)
-                preconditionFailure("Accepted two valid profiles with the same name")
-            } catch ZipArchiveError.badArchive {}
+            for ext in ["txt", "B64"] {
+                try TunnelArchive.archive(inputs: [("Main.conf", plain), ("MAIN." + ext, wrapped)], to: url, format: format)
+                do {
+                    _ = try TunnelArchiveImporter.configurations(in: url)
+                    preconditionFailure("Accepted two valid profiles with the same name")
+                } catch ZipArchiveError.badArchive {}
+            }
         }
     }
 

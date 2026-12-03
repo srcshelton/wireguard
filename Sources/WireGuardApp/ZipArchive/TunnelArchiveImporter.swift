@@ -28,9 +28,9 @@ enum TunnelArchiveImporter {
 
     static func configurations(in url: URL) throws -> [TunnelConfiguration?] {
         let members: [(name: String, config: TunnelConfiguration?)] = try TunnelArchive.unarchive(
-            url: url, requiredFileExtensions: ["conf", "txt"]
+            url: url, requiredFileExtensions: ProfileConfigurationReader.fileExtensions
         ) { member in
-            let config = try? ProfileConfigurationReader.parse(member.contents, name: member.fileBaseName)
+            let config = try? ProfileConfigurationReader.parse(member.contents, name: member.fileBaseName, fileExtension: member.fileExtension)
             // Text files are optional candidates. Ignore unrelated documentation before checking profile name collisions.
             if member.fileExtension == "txt" && config == nil { return nil }
             return (member.fileBaseName, config)

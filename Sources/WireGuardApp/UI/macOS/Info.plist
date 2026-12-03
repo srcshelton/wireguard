@@ -45,6 +45,16 @@ Portions copyright © 2026 Stuart Shelton.</string>
 	<array>
 		<dict>
 			<key>UTTypeIdentifier</key>
+			<string>com.wireguard.config.base64</string>
+			<key>UTTypeDescription</key>
+			<string>Base64-encoded WireGuard configuration</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.plain-text</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>b64</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
 			<string>com.facebook.zstandard-archive</string>
 			<key>UTTypeDescription</key>
 			<string>Zstandard archive</string>

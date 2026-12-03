@@ -33,6 +33,16 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
+			<string>Base64-encoded WireGuard configuration</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array><string>com.wireguard.config.base64</string></array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
 			<string>Tunnel configuration archive</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
@@ -155,6 +165,16 @@
 	<string>group.$(APP_ID_IOS)</string>
 	<key>UTImportedTypeDeclarations</key>
 	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.wireguard.config.base64</string>
+			<key>UTTypeDescription</key>
+			<string>Base64-encoded WireGuard configuration</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.plain-text</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>b64</string></array></dict>
+		</dict>
 		<dict>
 			<key>UTTypeIdentifier</key>
 			<string>com.facebook.zstandard-archive</string>

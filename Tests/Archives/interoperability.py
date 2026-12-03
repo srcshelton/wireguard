@@ -5,6 +5,7 @@ import gzip
 import io
 import lzma
 from pathlib import Path
+import plistlib
 import shutil
 import subprocess
 import struct
@@ -116,6 +117,16 @@ def prepare():
 
 
 def verify():
+    app = Path(__file__).resolve().parents[2] / "Sources/WireGuardApp/UI"
+    for platform in ("macOS", "iOS"):
+        with (app / platform / "Info.plist").open("rb") as stream:
+            info = plistlib.load(stream)
+        declaration, = [d for d in info["UTImportedTypeDeclarations"]
+                        if "b64" in d["UTTypeTagSpecification"]["public.filename-extension"]]
+        assert "public.plain-text" in declaration["UTTypeConformsTo"]
+        if platform == "iOS":
+            assert any(declaration["UTTypeIdentifier"] in doc["LSItemContentTypes"]
+                       and doc["LSHandlerRank"] == "Alternate" for doc in info["CFBundleDocumentTypes"])
     with zipfile.ZipFile(root / "export.zip") as archive:
         assert {name: archive.read(name) for name in archive.namelist()} == profiles
         assert all(entry.external_attr >> 16 & 0o777 == 0o600 for entry in archive.infolist())

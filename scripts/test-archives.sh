@@ -16,7 +16,7 @@ xcrun swiftc -parse-as-library -module-cache-path "$work/modules" -import-objc-h
     -I "$archive" -I "$minizip" -I "$c" -lz -larchive -lbz2 -llzma "$work"/*.o \
     "$kit"/{DNSServer,Endpoint,IPAddress+AddrInfo,IPAddressRange,InterfaceConfiguration,PeerConfiguration,PrivateKey,TunnelConfiguration}.swift \
     Sources/Shared/Model/{String+ArrayConversion,TunnelConfiguration+WgQuickConfig}.swift \
-    "$app/WireGuardAppError.swift" "$archive"/{ZipArchive,TunnelArchiveImporter,ProfileConfigurationReader}.swift \
+    "$app/WireGuardAppError.swift" "$archive"/{ZipArchive,TunnelArchiveImporter,TunnelArchiveExporter,ProfileConfigurationReader}.swift \
     Tests/Archives/ArchiveTests.swift -o "$work/archive-test"
 python3 Tests/Archives/interoperability.py prepare "$work"
 "$work/archive-test" "$work"

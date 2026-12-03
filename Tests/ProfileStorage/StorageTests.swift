@@ -115,12 +115,18 @@ private enum CheckStorage {
         precondition(mode == 0o600)
         let imported = try ProfileConfigurationFile.read(from: url)
         precondition(imported == edited && imported.peers == [peer] && imported.interface.privateKey == key)
-        for ext in ["txt", "conf"] {
+        for ext in ["txt", "conf", "b64", "B64"] {
             let encoded = directory.appendingPathComponent("Wrapped." + ext)
             try Data(edited.asWgQuickConfig().utf8).base64EncodedData().write(to: encoded)
             let restored = try ProfileConfigurationFile.read(from: encoded)
             precondition(restored.name == "Wrapped" && restored.interface.privateKey == key && restored.peers == [peer])
         }
+        let plainB64 = directory.appendingPathComponent("Plain.B64")
+        try Data(edited.asWgQuickConfig().utf8).write(to: plainB64)
+        do {
+            _ = try ProfileConfigurationFile.read(from: plainB64)
+            preconditionFailure("Accepted an unencoded .b64 profile")
+        } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
         let unsupportedFile = directory.appendingPathComponent("Wrapped.log")
         try Data(edited.asWgQuickConfig().utf8).base64EncodedData().write(to: unsupportedFile)
         do {

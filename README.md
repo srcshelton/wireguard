@@ -11,9 +11,9 @@ the ordinary qualification suite. [Build profiles, signing and CI instructions](
 
 ## Importing and exporting configurations
 
-In **New Configuration**, import a single `.conf` or `.txt` profile or choose a tunnel from an archive. **Edit Configuration** can export the current draft as a `.conf`, including unsaved edits. To transfer several tunnels together, use **Export Tunnels…** on macOS or **Export tunnels…** in iOS and iPadOS Settings. Choose ZIP, tar, or tar compressed with gzip, bzip2, XZ or Zstandard. The bulk importer reads the same formats, including compound filenames such as `.tar.gz` and short forms such as `.tgz`.
+In **New Configuration**, import a single `.conf`, `.txt`, or `.b64` profile or choose a tunnel from an archive. **Edit Configuration** can export the current draft as a `.conf`, including unsaved edits. To transfer several tunnels together, use **Export Tunnels…** on macOS or **Export tunnels…** in iOS and iPadOS Settings. Choose ZIP, tar, or tar compressed with gzip, bzip2, XZ or Zstandard. The bulk importer reads the same formats, including compound filenames such as `.tar.gz` and short forms such as `.tgz`.
 
-Both loose files and archive members accept UTF-8 WireGuard text or one layer of standard Base64 encoding of the complete profile. UTF-8 byte-order marks and wrapped Base64 lines are supported. Unrelated `.txt` documents in an archive are ignored. Base64 provides no confidentiality. Exports use ordinary UTF-8 `.conf` files.
+Loose and archived `.conf` or `.txt` files accept UTF-8 WireGuard text or one layer of standard Base64 encoding of the complete profile. A `.b64` file requires the encoded form. The filename provides the profile name, so `Office.B64` imports as `Office`. UTF-8 byte-order marks and wrapped Base64 lines are supported. Unrelated `.txt` documents in an archive are ignored. Base64 provides no confidentiality. Exports use ordinary UTF-8 `.conf` files.
 
 Each archived tunnel is a standard WireGuard `.conf` containing its private key. Anyone who can read the archive can read those keys. The importer accepts up to 1,024 entries, 1 MiB per configuration, 16 MiB of member data and 32 MiB for the archive and its decoded tar stream.
 

@@ -556,7 +556,7 @@
 "editorAdvanced" = "Keys and advanced options";
 "editorEditSource" = "Edit configuration source…";
 "editorPeerNumber" = "Peer %d";
-"editorImportFailed" = "Choose a valid WireGuard configuration in a .conf or .txt file.";
+"editorImportFailed" = "Choose a valid WireGuard configuration in a .conf, .txt, or .b64 file.";
 "editorExportFailed" = "The configuration could not be written.";
 "editorReplaceDraft" = "Replace this draft?";
 "editorReplaceDetail" = "Importing replaces the name, interface and peers you have entered.";

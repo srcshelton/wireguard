@@ -214,7 +214,7 @@ private extension TunnelStatus {
     var symbol: String {
         switch self {
         case .inactive: return "circle"
-        case .active: return "checkmark.circle.fill"
+        case .active: return "circle.fill"
         default: return "ellipsis.circle"
         }
     }
@@ -256,7 +256,7 @@ private struct ConnectionOverview: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
-                Image(systemName: active == nil ? "circle.dashed" : "checkmark.circle.fill")
+                Image(systemName: active == nil ? TunnelStatus.inactive.symbol : TunnelStatus.active.symbol)
                     .font(.title2).foregroundStyle(active == nil ? Color.secondary : .green)
                 Text(active ?? tr("browserNoActiveTunnel")).font(.headline)
                 Text(tr(format: "browserSavedTunnels", manager.tunnels.count)).font(.subheadline).foregroundStyle(.secondary)
@@ -425,7 +425,7 @@ private struct TunnelInspector: View {
             Label {
                 Text(title)
             } icon: {
-                Image(systemName: status.symbol).foregroundStyle(connected ? Color.mint : .white)
+                Image(systemName: status.symbol).foregroundStyle(connected ? Color.green : .white)
             }.font(.body.weight(.semibold)).padding(.horizontal, 3)
         }.disabled(!available || (status != .inactive && !connected) || onDemandEnabled)
             .accessibilityValue(status.localizedName)

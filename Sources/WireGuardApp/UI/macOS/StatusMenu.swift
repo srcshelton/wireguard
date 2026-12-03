@@ -307,6 +307,9 @@ class TunnelMenuItem: NSMenuItem {
     init(tunnel: TunnelContainer, action selector: Selector?) {
         self.tunnel = tunnel
         super.init(title: tunnel.name, action: selector, keyEquivalent: "")
+        onStateImage = NSImage(named: NSImage.statusAvailableName)
+        offStateImage = NSImage(named: NSImage.statusNoneName)
+        mixedStateImage = NSImage(named: NSImage.statusPartiallyAvailableName)
         updateStatus()
         let statusObservationToken = tunnel.observe(\.status) { [weak self] _, _ in
             self?.updateStatus()
@@ -337,10 +340,10 @@ class TunnelMenuItem: NSMenuItem {
     }
 
     func updateStatus() {
-        if tunnel.isActivateOnDemandEnabled {
-            state = (tunnel.status == .inactive || tunnel.status == .deactivating) ? .mixed : .on
-        } else {
-            state = (tunnel.status == .inactive || tunnel.status == .deactivating) ? .off : .on
+        switch tunnel.status {
+        case .active: state = .on
+        case .inactive: state = tunnel.isActivateOnDemandEnabled ? .mixed : .off
+        default: state = .mixed
         }
     }
 }

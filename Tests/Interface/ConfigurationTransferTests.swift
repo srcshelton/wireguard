@@ -10,7 +10,7 @@ final class ConfigurationTransferTests: XCTestCase {
         let fixture = try XCTUnwrap(ProcessInfo.processInfo.environment["WIREGUARD_UI_TEST_APP"])
         let app = XCUIApplication(url: URL(fileURLWithPath: fixture))
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        let directory = URL(fileURLWithPath: "/private/tmp").appendingPathComponent("wireguard-editor-" + UUID().uuidString)
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("wireguard-editor-" + UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         addTeardownBlock {
             if app.state != .notRunning { app.terminate() }
@@ -57,6 +57,18 @@ final class ConfigurationTransferTests: XCTestCase {
         address.click()
         app.typeKey("a", modifierFlags: .command)
         address.typeText("192.0.2.99/32")
+        let addresses = app.textFields.matching(identifier: "configuration-addresses")
+        app.buttons["configuration-addresses-add"].click()
+        let ipv6 = addresses.element(boundBy: 1)
+        XCTAssertTrue(ipv6.waitForExistence(timeout: 5))
+        ipv6.click()
+        ipv6.typeText("2001:db8::99/128")
+        app.buttons["configuration-addresses-add"].click()
+        let third = addresses.element(boundBy: 2)
+        XCTAssertTrue(third.waitForExistence(timeout: 5))
+        app.buttons.matching(identifier: "configuration-addresses-remove").element(boundBy: 2).click()
+        XCTAssertTrue(third.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(ipv6.value as? String, "2001:db8::99/128")
         name.click()
         app.typeKey("a", modifierFlags: .command)
         name.typeText("Current draft")
@@ -72,7 +84,7 @@ final class ConfigurationTransferTests: XCTestCase {
         let exported = try String(contentsOf: output, encoding: .utf8)
         // Assertions expose no configuration contents, even when they fail.
         XCTAssertTrue(exported.contains("PrivateKey = " + inputKey))
-        XCTAssertTrue(exported.contains("192.0.2.99/32"))
+        XCTAssertTrue(exported.contains("192.0.2.99/32, 2001:db8::99/128"))
         XCTAssertFalse(exported.contains("[Peer]"))
         XCTAssertFalse(exported.contains("192.0.2.1/32"))
         let permissions = try FileManager.default.attributesOfItem(atPath: output.path)[.posixPermissions] as? Int
@@ -80,6 +92,70 @@ final class ConfigurationTransferTests: XCTestCase {
         app.buttons["Cancel"].firstMatch.click()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["tunnel-hero-name"].firstMatch.value as? String, "Imported")
+    }
+
+    func testArchiveChoosesOneProfileAndPreservesTheDraftOnCancel() throws {
+        continueAfterFailure = false
+        let fixture = try XCTUnwrap(ProcessInfo.processInfo.environment["WIREGUARD_UI_TEST_APP"])
+        let app = XCUIApplication(url: URL(fileURLWithPath: fixture))
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        let files = FileManager.default
+        let directory = files.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let inputs = directory.appendingPathComponent("Profiles")
+        try files.createDirectory(at: inputs, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        addTeardownBlock {
+            if app.state != .notRunning { app.terminate() }
+            try files.removeItem(at: directory)
+        }
+        for profile in ["First", "Second", "Unreadable"] {
+            let key = Curve25519.KeyAgreement.PrivateKey().rawRepresentation.base64EncodedString()
+            let contents = profile == "Unreadable" ? "invalid" : "[Interface]\nPrivateKey = \(key)\n"
+            XCTAssertTrue(files.createFile(atPath: inputs.appendingPathComponent(profile + ".conf").path,
+                                           contents: Data(contents.utf8), attributes: [.posixPermissions: 0o600]))
+        }
+        // Foundation supplies a ZIP representation of a directory coordinated for upload.
+        let archive = directory.appendingPathComponent("Profiles.zip")
+        var coordinationError: NSError?
+        var copied: Result<Void, Error>?
+        NSFileCoordinator().coordinate(readingItemAt: inputs, options: .forUploading, error: &coordinationError) { representation in
+            copied = Result { try files.copyItem(at: representation, to: archive) }
+        }
+        if let coordinationError { throw coordinationError }
+        try XCTUnwrap(copied).get()
+        try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: archive.path)
+
+        app.launch()
+        let add = app.buttons["Add a tunnel"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 15))
+        add.click()
+        let name = app.textFields["configuration-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 10))
+        name.click()
+        name.typeText("Original draft")
+        let choose = {
+            app.buttons["editor-import"].click()
+            self.goTo(archive, in: app)
+            app.typeKey(.return, modifierFlags: [])
+        }
+        choose()
+        let second = app.buttons["archive-profile-1"].firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["archive-skipped"].exists)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(second.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Original draft")
+        choose()
+        XCTAssertTrue(second.waitForExistence(timeout: 8))
+        second.click()
+        let replace = app.buttons["Replace draft"].firstMatch
+        XCTAssertTrue(replace.waitForExistence(timeout: 5))
+        replace.click()
+        let imported = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Second"), object: name)
+        XCTAssertEqual(XCTWaiter.wait(for: [imported], timeout: 5), .completed)
+        XCTAssertTrue(app.staticTexts["editor-import-notice"].exists)
+        app.buttons["Cancel"].firstMatch.click()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["profile-Second"].exists)
     }
 
     private func goTo(_ url: URL, in app: XCUIApplication) {
@@ -119,6 +195,13 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(app.buttons["editor-import"].exists)
         XCTAssertFalse(app.buttons["editor-export"].exists)
         attachConcealedScreen(app, title: "New configuration")
+        let addAddress = app.buttons["configuration-addresses-add"]
+        XCTAssertGreaterThanOrEqual(addAddress.frame.width, 44)
+        XCTAssertGreaterThanOrEqual(addAddress.frame.height, 44)
+        addAddress.tap()
+        XCTAssertTrue(app.textFields.matching(identifier: "configuration-addresses").element(boundBy: 1).waitForExistence(timeout: 5))
+        app.buttons.matching(identifier: "configuration-addresses-remove").element(boundBy: 1).tap()
+        XCTAssertEqual(app.textFields.matching(identifier: "configuration-addresses").count, 1)
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         let home = app.descendants(matching: .any).matching(identifier: "profile-Home").firstMatch

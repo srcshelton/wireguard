@@ -18,6 +18,9 @@ struct ConfigurationEditor: View {
     @State private var sourceDraft: SourceDraft?
     @State private var confirmation: Confirmation?
     @State private var importing = false
+    @State private var archiveChoices: ConfigurationArchiveChoices?
+    @State private var selectedArchiveProfile: (configuration: TunnelConfiguration, skipped: Int)?
+    @State private var importNotice: String?
     @State private var exporting = false
     @State private var exportFile: ProfileConfigurationFile?
 
@@ -27,7 +30,7 @@ struct ConfigurationEditor: View {
     }
 
     private enum Confirmation: Identifiable {
-        case replace(TunnelConfiguration), regenerate, remove(TunnelViewModel.PeerData)
+        case replace(TunnelConfiguration, skipped: Int), regenerate, remove(TunnelViewModel.PeerData)
         var id: String {
             switch self { case .replace: return "replace"; case .regenerate: return "key"; case .remove: return "peer" }
         }
@@ -48,7 +51,7 @@ struct ConfigurationEditor: View {
     var body: some View {
         presentation
             .interactiveDismissDisabled(busy)
-            .fileImporter(isPresented: $importing, allowedContentTypes: [ProfileConfigurationFile.contentType], onCompletion: importFile)
+            .fileImporter(isPresented: $importing, allowedContentTypes: TunnelArchiveFormat.importTypes, onCompletion: importFile)
             .fileExporter(isPresented: $exporting, document: exportFile, contentType: ProfileConfigurationFile.contentType,
                           defaultFilename: ProfileConfigurationFile.suggestedName(for: draft.name)) { result in
                 exportFile = nil
@@ -63,6 +66,13 @@ struct ConfigurationEditor: View {
                     errorMessage = nil
                     sourceDraft = nil
                 }
+            }
+            .sheet(item: $archiveChoices, onDismiss: {
+                guard let selected = selectedArchiveProfile else { return }
+                selectedArchiveProfile = nil
+                importProfile(selected.configuration, skipped: selected.skipped)
+            }) { choices in
+                archivePicker(choices)
             }
             .alert(item: $confirmation, content: alert)
     }
@@ -124,15 +134,24 @@ struct ConfigurationEditor: View {
             }
             .modifier(EditorTransferStyle())
             .accessibilityIdentifier(creating ? "editor-import" : "editor-export")
+            if let importNotice {
+                Text(importNotice).font(.callout).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("editor-import-notice")
+            }
         }
     }
 
     private var interfaceSection: some View {
         section(tr("tunnelSectionTitleInterface")) {
             field(tr("editorProfileName"), $draft.name, id: "configuration-name", focusName: true)
-            field(TunnelViewModel.InterfaceField.addresses.localizedUIString, draft.field(.addresses), id: "configuration-addresses")
-            field(TunnelViewModel.InterfaceField.dns.localizedUIString, draft.field(.dns), id: "configuration-dns")
-            field(TunnelViewModel.InterfaceField.dnsMatchDomains.localizedUIString, draft.field(.dnsMatchDomains), id: "configuration-match-domains")
+            ConfigurationListField(TunnelViewModel.InterfaceField.addresses.localizedUIString, value: draft.field(.addresses),
+                                   placeholder: "192.0.2.2/32", identifier: "configuration-addresses")
+            ConfigurationListField(tr("browserDNSServers"), value: draft.dnsList(servers: true),
+                                   placeholder: "192.0.2.53", identifier: "configuration-dns")
+            ConfigurationListField(tr("browserDNSSearch"), value: draft.dnsList(servers: false),
+                                   placeholder: "example.org", identifier: "configuration-search-domains")
+            ConfigurationListField(TunnelViewModel.InterfaceField.dnsMatchDomains.localizedUIString, value: draft.field(.dnsMatchDomains),
+                                   placeholder: "internal.example", identifier: "configuration-match-domains")
             DisclosureGroup(tr("editorAdvanced"), isExpanded: $advanced) {
                 VStack(alignment: .leading, spacing: 10) {
                     field(TunnelViewModel.InterfaceField.listenPort.localizedUIString, draft.field(.listenPort), id: "configuration-port")
@@ -166,7 +185,12 @@ struct ConfigurationEditor: View {
         DisclosureGroup(isExpanded: Binding(get: { expandedPeer == peer.selfID }, set: { expandedPeer = $0 ? peer.selfID : nil })) {
             VStack(alignment: .leading, spacing: 10) {
                 ForEach([TunnelViewModel.PeerField.publicKey, .endpoint, .allowedIPs, .persistentKeepAlive, .preSharedKey], id: \.self) { key in
-                    field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
+                    if key == .allowedIPs {
+                        ConfigurationListField(key.localizedUIString, value: draft.field(key, of: peer),
+                                               placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs")
+                    } else {
+                        field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
+                    }
                 }
                 Button(tr("deletePeerButtonTitle"), role: .destructive) { confirmation = .remove(peer) }
             }.padding(.vertical, 6)
@@ -188,16 +212,16 @@ struct ConfigurationEditor: View {
     private func field(_ label: String, _ text: Binding<String>, id: String, secret: Bool = false, focusName: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(label).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
-            Group {
-                if secret { SecureField("", text: text).privacySensitive() }
-                else if focusName { TextField("", text: text).focused($nameFocused) }
-                else { TextField("", text: text) }
+            if secret {
+                SecureField(label, text: text).privacySensitive()
+                    .modifier(EditorInput(label: label, id: id))
+            } else if focusName {
+                TextField(label, text: text).focused($nameFocused)
+                    .modifier(EditorInput(label: label, id: id))
+            } else {
+                TextField(label, text: text)
+                    .modifier(EditorInput(label: label, id: id))
             }
-            .textFieldStyle(.roundedBorder).disableAutocorrection(true)
-            #if os(iOS)
-            .textInputAutocapitalization(.never)
-            #endif
-            .accessibilityLabel(label).accessibilityIdentifier(id)
         }
     }
 
@@ -240,29 +264,81 @@ struct ConfigurationEditor: View {
             return
         }
         busy = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            let imported = try? ProfileConfigurationFile.read(from: url)
-            DispatchQueue.main.async {
+        if TunnelArchiveFormat.matching(url) != nil {
+            TunnelArchiveImporter.importConfigFiles(from: url) { result in
                 busy = false
-                guard let imported else { errorMessage = tr("editorImportFailed"); return }
-                if draft.fieldsEdited || draft.name != (initial.name ?? "") { confirmation = .replace(imported) }
-                else { adopt(imported) }
+                switch result {
+                case .failure(let error):
+                    let text = error.alertText
+                    errorMessage = text.message.isEmpty ? text.title : text.message
+                case .success(let members):
+                    let choices = ConfigurationArchiveChoices(members)
+                    guard let first = choices.profiles.first else { errorMessage = tr("editorArchiveNoValidProfiles"); return }
+                    if choices.profiles.count == 1 { importProfile(first, skipped: choices.skipped) }
+                    else { archiveChoices = choices }
+                }
+            }
+        } else {
+            DispatchQueue.global(qos: .userInitiated).async {
+                let imported = try? ProfileConfigurationFile.read(from: url)
+                DispatchQueue.main.async {
+                    busy = false
+                    guard let imported else { errorMessage = tr("editorImportFailed"); return }
+                    importProfile(imported, skipped: 0)
+                }
             }
         }
     }
 
-    private func adopt(_ config: TunnelConfiguration) {
+    private func archivePicker(_ choices: ConfigurationArchiveChoices) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tr("editorArchiveChoose")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            if let notice = ConfigurationArchiveChoices.notice(skipped: choices.skipped) {
+                Text(notice).font(.callout).accessibilityIdentifier("archive-skipped")
+            }
+            List {
+                ForEach(Array(choices.profiles.enumerated()), id: \.offset) { index, profile in
+                    Button {
+                        selectedArchiveProfile = (profile, choices.skipped)
+                        archiveChoices = nil
+                    } label: {
+                        Label(profile.name ?? "", systemImage: "doc.text")
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("archive-profile-" + String(index))
+                }
+            }
+            HStack {
+                Spacer()
+                Button(tr("actionCancel")) { archiveChoices = nil }.keyboardShortcut(.cancelAction)
+            }
+        }
+        .padding(20)
+        #if os(macOS)
+        .frame(minWidth: 330, idealWidth: 430, minHeight: 260, idealHeight: 360)
+        #endif
+    }
+
+    private func importProfile(_ config: TunnelConfiguration, skipped: Int) {
+        if draft.fieldsEdited || draft.name != (initial.name ?? "") { confirmation = .replace(config, skipped: skipped) }
+        else { adopt(config, skipped: skipped) }
+    }
+
+    private func adopt(_ config: TunnelConfiguration, skipped: Int) {
         draft.replace(with: config)
         expandedPeer = nil
         errorMessage = nil
+        importNotice = ConfigurationArchiveChoices.notice(skipped: skipped)
     }
 
     private func alert(_ choice: Confirmation) -> Alert {
         let cancel = Alert.Button.cancel(Text(tr("actionCancel")))
         switch choice {
-        case .replace(let config):
-            return Alert(title: Text(tr("editorReplaceDraft")), message: Text(tr("editorReplaceDetail")),
-                         primaryButton: .destructive(Text(tr("editorReplaceButton"))) { adopt(config) }, secondaryButton: cancel)
+        case .replace(let config, let skipped):
+            let details = [tr("editorReplaceDetail"), ConfigurationArchiveChoices.notice(skipped: skipped)].compactMap { $0 }.joined(separator: " ")
+            return Alert(title: Text(tr("editorReplaceDraft")), message: Text(details),
+                         primaryButton: .destructive(Text(tr("editorReplaceButton"))) { adopt(config, skipped: skipped) }, secondaryButton: cancel)
         case .regenerate:
             return Alert(title: Text(tr("editorReplaceKey")), primaryButton: .destructive(Text(tr("tunnelInterfaceGenerateKeypair"))) {
                 guard let key = PrivateKey.generate() else { errorMessage = tr("keyGenerationFailed"); return }
@@ -307,10 +383,99 @@ private extension TunnelViewModel.PeerData {
     var selfID: ObjectIdentifier { ObjectIdentifier(self) }
 }
 
+private struct EditorInput: ViewModifier {
+    let label: String
+    let id: String
+
+    func body(content: Content) -> some View {
+        content.textFieldStyle(.roundedBorder).disableAutocorrection(true)
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            #endif
+            .accessibilityLabel(label).accessibilityIdentifier(id)
+    }
+}
+
 private struct EditorTransferStyle: ViewModifier {
     @ViewBuilder func body(content: Content) -> some View {
         if #available(macOS 26, iOS 26, *) { content.buttonStyle(.glass) }
         else { content.buttonStyle(.bordered) }
+    }
+}
+
+struct ConfigurationListField: View {
+    let title: String
+    @Binding var value: String
+    let placeholder: String
+    let identifier: String
+    @State private var rows: ConfigurationListRows
+    @FocusState private var focused: UUID?
+
+    init(_ title: String, value: Binding<String>, placeholder: String, identifier: String) {
+        self.title = title
+        _value = value
+        self.placeholder = placeholder
+        self.identifier = identifier
+        _rows = State(initialValue: ConfigurationListRows(value.wrappedValue))
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    focused = rows.append()
+                } label: {
+                    listControl("plus.circle")
+                }
+                .buttonStyle(.borderless).accessibilityLabel(tr(format: "editorAddListEntry", title))
+                .accessibilityIdentifier(identifier + "-add")
+            }
+            ForEach(Array(rows.entries.enumerated()), id: \.element.id) { index, entry in
+                HStack(spacing: 8) {
+                    TextField(placeholder, text: Binding(get: {
+                        rows.entries.first(where: { $0.id == entry.id })?.text ?? ""
+                    }, set: { text in
+                        if let last = rows.edit(entry.id, text: text) { focused = last }
+                        if value != rows.value { value = rows.value }
+                    }))
+                    .textFieldStyle(.roundedBorder).disableAutocorrection(true)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.next)
+                    #endif
+                    .onSubmit {
+                        if let next = rows.entries.dropFirst(index + 1).first {
+                            focused = next.id
+                        } else if !entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            focused = rows.append()
+                        } else { focused = nil }
+                    }
+                    .focused($focused, equals: entry.id)
+                    .accessibilityLabel(tr(format: "editorListEntry", title, index + 1))
+                    .accessibilityIdentifier(identifier)
+                    Button {
+                        rows.remove(entry.id)
+                        if value != rows.value { value = rows.value }
+                        if focused == entry.id { focused = rows.entries.dropFirst(index).first?.id ?? rows.entries.last?.id }
+                    } label: {
+                        listControl("minus.circle")
+                    }
+                    .buttonStyle(.borderless).accessibilityLabel(tr(format: "editorRemoveListEntry", title, index + 1))
+                    .accessibilityIdentifier(identifier + "-remove")
+                }
+            }
+        }
+        .onChange(of: value) { rows.synchronize($0) }
+    }
+
+    private func listControl(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            #if os(iOS)
+            .frame(minWidth: 44, minHeight: 44)
+            #endif
+            .contentShape(Rectangle())
     }
 }
 

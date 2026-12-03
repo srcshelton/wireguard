@@ -5,10 +5,14 @@ import UniformTypeIdentifiers
 final class ConfigurationEditorDraft: ObservableObject {
     @Published private(set) var model: TunnelViewModel
     @Published var name: String
+    private var serverText: String
+    private var searchText: String
     private(set) var fieldsEdited = false
 
     init(_ configuration: TunnelConfiguration) {
         name = configuration.name ?? ""
+        serverText = configuration.interface.dns.map(\.stringRepresentation).joined(separator: ", ")
+        searchText = configuration.interface.dnsSearch.joined(separator: ", ")
         model = TunnelViewModel(tunnelConfiguration: configuration)
     }
 
@@ -24,6 +28,14 @@ final class ConfigurationEditorDraft: ObservableObject {
                 _ = self.model.updateDNSServersInAllowedIPsIfRequired(oldDNSServers: self.model.interfaceData[.dns], newDNSServers: value)
             }
             self.model.interfaceData[key] = value
+        })
+    }
+
+    func dnsList(servers: Bool) -> Binding<String> {
+        Binding(get: { servers ? self.serverText : self.searchText }, set: { value in
+            if servers { self.serverText = value } else { self.searchText = value }
+            let combined = [self.serverText, self.searchText].filter { !$0.isEmpty }.joined(separator: ", ")
+            self.field(.dns).wrappedValue = combined
         })
     }
 
@@ -46,15 +58,102 @@ final class ConfigurationEditorDraft: ObservableObject {
     func replace(with configuration: TunnelConfiguration) {
         changed()
         name = configuration.name ?? ""
+        serverText = configuration.interface.dns.map(\.stringRepresentation).joined(separator: ", ")
+        searchText = configuration.interface.dnsSearch.joined(separator: ", ")
         model = TunnelViewModel(tunnelConfiguration: configuration)
     }
 
     func validated() -> TunnelViewModel.SaveResult<TunnelConfiguration> {
+        let servers = serverText.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+        let searches = searchText.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+        guard servers.allSatisfy({ !$0.utf8.contains(0) && DNSServer(from: $0) != nil }) else {
+            return .error(tr("editorInvalidServerRow"))
+        }
+        guard searches.allSatisfy({ !$0.utf8.contains(0) && DNSServer(from: $0) == nil }) else {
+            return .error(tr("editorInvalidSearchRow"))
+        }
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // The source format omits profile names. Allow source editing before the user names a new profile.
         let documentName = trimmed.isEmpty ? tr("newTunnelViewTitle") : trimmed
         if model.interfaceData[.name] != documentName { model.interfaceData[.name] = documentName }
         return model.save()
+    }
+}
+
+struct ConfigurationListRows {
+    struct Entry: Identifiable {
+        let id = UUID()
+        var text: String
+    }
+
+    private(set) var entries: [Entry]
+
+    init(_ text: String) {
+        let items = text.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+        entries = (items.isEmpty ? [""] : items).map { Entry(text: $0) }
+    }
+
+    var value: String {
+        entries.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+
+    mutating func append() -> UUID {
+        let row = Entry(text: "")
+        entries.append(row)
+        return row.id
+    }
+
+    mutating func remove(_ id: UUID) {
+        entries.removeAll { $0.id == id }
+    }
+
+    mutating func edit(_ id: UUID, text: String) -> UUID? {
+        guard let index = entries.firstIndex(where: { $0.id == id }) else { return nil }
+        // Whitespace and commas separate network entries. A deliberately typed
+        // delimiter advances to one blank row; pasted runs never create extra rows.
+        let separators: (Character) -> Bool = { $0 == "," || $0.isWhitespace }
+        guard text.contains(where: separators) else {
+            entries[index].text = text
+            return nil
+        }
+        let old = entries[index].text
+        let parts = text.split(whereSeparator: separators)
+        entries[index].text = parts.first.map(String.init) ?? ""
+        var inserted = parts.dropFirst().map { Entry(text: String($0)) }
+        if !old.isEmpty, parts.count == 1, let last = text.last, separators(last), text.dropLast() == old {
+            inserted.append(Entry(text: ""))
+        }
+        entries.insert(contentsOf: inserted, at: index + 1)
+        return inserted.last?.id
+    }
+
+    mutating func synchronize(_ external: String) {
+        guard external != value else { return }
+        var previous = entries
+        let items = external.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+        entries = items.map { text in
+            if let index = previous.firstIndex(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) == text }) {
+                return previous.remove(at: index)
+            }
+            return Entry(text: text)
+        }
+    }
+}
+
+struct ConfigurationArchiveChoices: Identifiable {
+    let id = UUID()
+    let profiles: [TunnelConfiguration]
+    let skipped: Int
+
+    init(_ contents: [TunnelConfiguration?]) {
+        profiles = contents.compactMap { $0 }
+        skipped = contents.count - profiles.count
+    }
+
+    static func notice(skipped: Int) -> String? {
+        guard skipped > 0 else { return nil }
+        return skipped == 1 ? tr("editorArchiveSkippedOne") : tr(format: "editorArchiveSkippedMany", skipped)
     }
 }
 

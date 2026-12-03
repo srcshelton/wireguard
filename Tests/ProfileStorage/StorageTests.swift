@@ -72,11 +72,43 @@ private enum CheckStorage {
         peer.allowedIPs = [IPAddressRange(from: "2001:db8::/64")!]
         peer.preSharedKey = PreSharedKey(rawValue: other.rawValue)
         let original = TunnelConfiguration(name: "Imported", interface: InterfaceConfiguration(privateKey: key), peers: [peer])
+        let choices = ConfigurationArchiveChoices([nil, original, nil])
+        precondition(choices.profiles == [original] && choices.skipped == 2)
+        precondition(ConfigurationArchiveChoices([nil]).profiles.isEmpty)
         let draft = ConfigurationEditorDraft(original)
         draft.field(.addresses).wrappedValue = "192.0.2.20/32, 2001:db8::20/128"
-        draft.field(.dns).wrappedValue = "192.0.2.53"
+        draft.dnsList(servers: true).wrappedValue = "192.0.2.53, 2001:db8::53"
+        draft.dnsList(servers: false).wrappedValue = "office.example, lab.example"
         draft.field(.dnsMatchDomains).wrappedValue = "office.example"
         guard case .saved(let edited) = draft.validated() else { preconditionFailure("Valid editor changes rejected") }
+        precondition(edited.interface.dns.map(\.stringRepresentation) == ["192.0.2.53", "2001:db8::53"])
+        precondition(edited.interface.dnsSearch == ["office.example", "lab.example"])
+        draft.dnsList(servers: true).wrappedValue = "invalid-server.example"
+        guard case .error = draft.validated() else { preconditionFailure("Accepted a hostname as a DNS server") }
+        draft.replace(with: edited)
+        precondition(draft.dnsList(servers: false).wrappedValue == "office.example, lab.example")
+
+        var rows = ConfigurationListRows("192.0.2.53, 2001:db8::53")
+        let first = rows.entries[0].id
+        let second = rows.entries[1].id
+        let blank = rows.append()
+        precondition(rows.value == "192.0.2.53, 2001:db8::53")
+        let last = rows.edit(first, text: "192.0.2.54, \r\n\t2001:db8::54   ")
+        precondition(rows.entries.map(\.id) == [first, last!, second, blank])
+        rows.synchronize(rows.value)
+        precondition(rows.entries.last?.id == blank)
+        rows.remove(last!)
+        rows.remove(first)
+        precondition(rows.value == "2001:db8::53")
+        rows.synchronize("192.0.2.55, 2001:db8::53")
+        precondition(rows.entries.last?.id == second)
+        let third = rows.edit(second, text: "2001:db8::53 192.0.2.56")
+        precondition(third != nil && rows.entries.count == 3)
+        precondition(rows.value == "192.0.2.55, 2001:db8::53, 192.0.2.56")
+        let next = rows.edit(third!, text: "192.0.2.56,")
+        precondition(next != nil && rows.entries.count == 4)
+        _ = rows.edit(next!, text: "   ")
+        precondition(rows.entries.count == 4 && rows.entries.last?.text == "")
         let url = directory.appendingPathComponent("Imported.conf")
         try ProfileConfigurationFile(edited).privateFile.write(to: url, options: .atomic, originalContentsURL: nil)
         let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int

@@ -76,17 +76,25 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertNotEqual(previous, updated)
         let wifi = app.descendants(matching: .any).matching(identifier: "on-demand-wifi").firstMatch
         if String(describing: try XCTUnwrap(wifi.value)) == "0" { wifi.click() }
-        let rules = settings.sheets.descendants(matching: .any).matching(identifier: "on-demand-network-rule").firstMatch
-        XCTAssertTrue(rules.waitForExistence(timeout: 5))
-        func rule(_ id: String, _ title: String, index: Int) -> XCUIElement {
-            let identified = settings.sheets.descendants(matching: .any).matching(identifier: id).firstMatch
-            if identified.exists { return identified }
-            let titled = rules.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR title == %@", title, title)).firstMatch
-            return titled.exists ? titled : rules.radioButtons.element(boundBy: index)
+        let mode = settings.sheets.popUpButtons["on-demand-network-rule"].firstMatch
+        XCTAssertTrue(mode.waitForExistence(timeout: 5))
+        func selectMode(_ title: String) {
+            mode.click()
+            let item = app.menuItems[title].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 3))
+            item.click()
+            XCTAssertEqual(mode.value as? String, title)
         }
-        rule("on-demand-network-only", "Only these networks", index: 1).click()
+        selectMode("Only these networks")
         let networkName = app.textFields["on-demand-network-name"].firstMatch
-        XCTAssertTrue(networkName.waitForExistence(timeout: 5))
+        func revealNetworkName() {
+            if !networkName.exists || !networkName.isHittable {
+                // Grouped Form materialises the network rows below the mode picker on scroll.
+                settings.sheets.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -320)
+            }
+            XCTAssertTrue(networkName.waitForExistence(timeout: 5))
+        }
+        revealNetworkName()
         networkName.click()
         networkName.typeText("Lab, East")
         app.buttons["Save"].click()
@@ -94,12 +102,15 @@ final class TunnelBrowserTests: XCTestCase {
         configure.click()
         XCTAssertTrue(ethernet.waitForExistence(timeout: 5))
         XCTAssertEqual(String(describing: try XCTUnwrap(ethernet.value)), updated)
+        revealNetworkName()
         XCTAssertEqual(networkName.value as? String, "Lab, East")
-        rule("on-demand-network-except", "All except these networks", index: 2).click()
+        XCTAssertEqual(mode.value as? String, "Only these networks")
+        selectMode("All except these networks")
         app.buttons["Save"].click()
         XCTAssertTrue(ethernet.waitForNonExistence(timeout: 5))
         configure.click()
-        XCTAssertTrue(networkName.waitForExistence(timeout: 5))
+        revealNetworkName()
+        XCTAssertEqual(mode.value as? String, "All except these networks")
         XCTAssertEqual(networkName.value as? String, "Lab, East")
         app.buttons["Cancel"].click()
 

@@ -96,11 +96,8 @@ private struct ConnectionOptionsForm: View {
                 }
                 if wifi {
                     SettingsSection("macSettingsWiFiNetworks") {
-                        Picker(tr("macSettingsWiFiNetworks"), selection: $ssidRule) {
-                            Text(tr("macSettingsWiFiAny")).accessibilityIdentifier("on-demand-network-any").tag(ActivateOnDemandViewModel.OnDemandSSIDOption.anySSID)
-                            Text(tr("macSettingsWiFiOnly")).accessibilityIdentifier("on-demand-network-only").tag(ActivateOnDemandViewModel.OnDemandSSIDOption.onlySpecificSSIDs)
-                            Text(tr("macSettingsWiFiExcept")).accessibilityIdentifier("on-demand-network-except").tag(ActivateOnDemandViewModel.OnDemandSSIDOption.exceptSpecificSSIDs)
-                        }.pickerStyle(.radioGroup).labelsHidden().accessibilityIdentifier("on-demand-network-rule")
+                        WiFiNetworkRulePicker(selection: $ssidRule)
+                            .fixedSize(horizontal: true, vertical: true)
                         if ssidRule != .anySSID {
                             ForEach($networks) { $network in
                                 let id = network.id
@@ -170,6 +167,45 @@ private struct ConnectionOptionsForm: View {
         manager.modify(tunnel: tunnel, tunnelConfiguration: config, onDemandOption: option) { problem in
             saving = false
             if let problem { error = problem.alertText.message } else { dismiss() }
+        }
+    }
+}
+
+private struct WiFiNetworkRulePicker: NSViewRepresentable {
+    typealias Rule = ActivateOnDemandViewModel.OnDemandSSIDOption
+    @Binding var selection: Rule
+
+    private static let options: [(rule: Rule, title: String)] = [
+        (.anySSID, "macSettingsWiFiAny"), (.onlySpecificSSIDs, "macSettingsWiFiOnly"), (.exceptSpecificSSIDs, "macSettingsWiFiExcept")
+    ]
+
+    func makeCoordinator() -> Coordinator { Coordinator(selection: $selection) }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.addItems(withTitles: Self.options.map { tr($0.title) })
+        button.setAccessibilityIdentifier("on-demand-network-rule")
+        button.setAccessibilityLabel(tr("macSettingsWiFiNetworks"))
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.selectRule(_:))
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.selection = $selection
+        if let index = Self.options.firstIndex(where: { $0.rule == selection }), button.indexOfSelectedItem != index {
+            button.selectItem(at: index)
+        }
+    }
+
+    final class Coordinator: NSObject {
+        var selection: Binding<Rule>
+        init(selection: Binding<Rule>) { self.selection = selection }
+
+        @objc func selectRule(_ sender: NSPopUpButton) {
+            let index = sender.indexOfSelectedItem
+            guard WiFiNetworkRulePicker.options.indices.contains(index) else { return }
+            selection.wrappedValue = WiFiNetworkRulePicker.options[index].rule
         }
     }
 }

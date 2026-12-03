@@ -16,6 +16,8 @@ Run `make test-network` on an isolated macOS CI worker or disposable macOS VM wi
 
 Each cycle chooses random point-to-point IPv4 and IPv6 addresses and checks for existing routes. The test configures only its own interface, checks that the kernel selected it for the peer address, and exercises IPv4, peer reconfiguration, socket rebinding and IPv6. Connected host routes disappear when the process closes the utun descriptors, including on process termination. The test checks interface removal after each cycle. Allocation, routing, handshake and traffic errors fail this suite.
 
+On 3 December 2026, all three utun cycles passed on a GitHub-hosted Intel Mac running macOS 15.7.9 (24G830), revision `a46b1f8`. Preflight found zero signing identities and reported SIP and authenticated root disabled on the supplied image. The workflow made no changes to boot security. [Hosted Darwin utun test](https://github.com/srcshelton/wireguard/actions/runs/47172289036/job/144488617768)
+
 These tests use no production profile or provisioning credentials. macOS Network Extension startup, native DNS resolver selection, entitlement acceptance and physical-device transitions each require their own qualification.
 
 On macOS a path change rebinds the engine sockets. The adapter resolves peer hostnames on activation. A connected peer whose DNS record changes can require a restart. Periodic or path-triggered hostname refresh needs separate roaming and split-DNS testing to preserve endpoints learned from authenticated traffic.

@@ -172,7 +172,8 @@ final class TunnelBrowserTests: XCTestCase {
                 XCTAssertGreaterThan(logoLeft, max(name.frame.maxX, activate.frame.maxX))
                 XCTAssertGreaterThan(CGFloat(logo.count) / scale, 10, "Expected visible dragon artwork")
             }
-            activate.click()
+            app.activate()
+            activate.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
             let active = window.buttons["Deactivate"].firstMatch
             XCTAssertTrue(active.waitForExistence(timeout: 5))
             XCTAssertEqual(active.value as? String, "Active")
@@ -274,6 +275,9 @@ final class TunnelBrowserTests: XCTestCase {
         _ = control(active: true)
         inspect("Office")
         _ = control(active: false)
+        if #available(macOS 14, iOS 17, *) {
+            try app.performAccessibilityAudit(for: [.elementDetection, .hitRegion])
+        }
         inspect("Travel")
         control(active: true).pressControl()
         _ = control(active: false)
@@ -301,9 +305,11 @@ final class TunnelBrowserTests: XCTestCase {
         add.pressControl()
         let name = app.textFields["configuration-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.pressControl()
+        #if os(macOS)
+        name.enterDraftName("Qualification", in: app)
+        #else
+        name.tap()
         name.typeText("Qualification")
-        #if os(iOS)
         XCUIDevice.shared.orientation = .landscapeLeft
         #endif
         XCTAssertEqual(name.value as? String, "Qualification")
@@ -387,3 +393,16 @@ private extension XCUIElement {
         #endif
     }
 }
+
+#if os(macOS)
+extension XCUIElement {
+    func enterDraftName(_ value: String, in app: XCUIApplication) {
+        // AppKit exposes the sheet before its text field can accept keyboard input.
+        app.activate()
+        XCTAssertTrue(wait(for: \.isHittable, toEqual: true, timeout: 8))
+        coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).click()
+        typeText(value)
+        XCTAssertEqual(self.value as? String, value)
+    }
+}
+#endif

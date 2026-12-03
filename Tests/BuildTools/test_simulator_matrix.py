@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 import importlib.util
+import io
 from pathlib import Path
 import sys
 import unittest
@@ -18,7 +19,8 @@ class SimulatorMatrixTests(unittest.TestCase):
         ]}
         udid = "588d3dc3-c64c-4da1-a245-55c0968d1847"
         for family in ("iphone", "ipad", "duo"):
-            with self.subTest(family=family), patch.object(driver.subprocess, "check_output", return_value=udid), \
+            with self.subTest(family=family), patch.object(sys, "stdout", new_callable=io.StringIO), \
+                    patch.object(driver.subprocess, "check_output", return_value=udid), \
                     patch.object(driver.subprocess, "run") as run, patch.object(driver, "test_scan_name") as qr:
                 self.assertTrue(driver.test_family(family, [runtime]))
                 qr.assert_called_once_with(udid)
@@ -28,7 +30,7 @@ class SimulatorMatrixTests(unittest.TestCase):
                 self.assertEqual(commands[-1], driver.SIM + ["delete", udid])
 
     def test_missing_one_family_leaves_qualification_incomplete(self):
-        with patch.object(sys, "argv", ["test-simulators.py", "all"]), \
+        with patch.object(sys, "argv", ["test-simulators.py", "all"]), patch.object(sys, "stderr", new_callable=io.StringIO), \
                 patch.object(driver.subprocess, "check_output", return_value='{"runtimes":[]}'), \
                 patch.object(driver, "test_family", side_effect=[True, True, False]):
             self.assertEqual(driver.main(), 77)

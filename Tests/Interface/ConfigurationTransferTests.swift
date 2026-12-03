@@ -28,7 +28,7 @@ final class ConfigurationTransferTests: XCTestCase {
         let name = app.textFields["configuration-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         try attachConcealedEditor(app, title: "New configuration")
-        enterDraftName("Keep this draft", in: name, app: app)
+        name.enterDraftName("Keep this draft", in: app)
 
         let importFile = {
             app.buttons["editor-import"].click()
@@ -165,7 +165,7 @@ final class ConfigurationTransferTests: XCTestCase {
         add.click()
         let name = app.textFields["configuration-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        enterDraftName("Original draft", in: name, app: app)
+        name.enterDraftName("Original draft", in: app)
         let choose = {
             app.buttons["editor-import"].click()
             self.goTo(archive, in: app)
@@ -307,15 +307,6 @@ final class ConfigurationTransferTests: XCTestCase {
         XCTAssertEqual(state(exclude), "1")
         try attachConcealedEditor(app, title: "Profile connection options")
         sheet.buttons["editor-cancel"].click()
-    }
-
-    private func enterDraftName(_ value: String, in field: XCUIElement, app: XCUIApplication) {
-        // AppKit exposes the sheet's text fields before the sheet can accept keyboard input.
-        app.activate()
-        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 8))
-        field.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).click()
-        field.typeText(value)
-        XCTAssertEqual(field.value as? String, value)
     }
 
     private func goTo(_ url: URL, in app: XCUIApplication) {

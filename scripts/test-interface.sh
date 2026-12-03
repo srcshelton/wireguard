@@ -3,7 +3,8 @@
 set -eu
 cd "$(dirname "$0")/.."
 target=${1:?pass macos, macos-legacy or a booted disposable simulator UUID}
-allowance=120
+# Native file pickers and the log/multi-selection workflow can take over two minutes.
+allowance=300
 work=$(mktemp -d)
 work=$(cd "$work" && pwd -P)
 fixture_id=
@@ -46,9 +47,6 @@ else
     xcrun simctl get_app_container "$target" org.example.wireguard.preview app >/dev/null
     destination="platform=iOS Simulator,id=$target"
     sdk=iphonesimulator
-    # XCTest can spend a minute waiting for a system menu animation callback.
-    # Keep individual control assertions bounded while allowing that OS wait.
-    allowance=300
 fi
 status=0
 xcodebuild test -project Tests/Interface/Interface.xcodeproj -scheme Interface \

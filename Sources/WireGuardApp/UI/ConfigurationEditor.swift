@@ -96,6 +96,7 @@ struct ConfigurationEditor: View {
                     Label(tr("editorEditSource"), systemImage: "chevron.left.forwardslash.chevron.right")
                 }.accessibilityIdentifier("editor-source")
             }
+            .id(ObjectIdentifier(draft.model))
             .frame(maxWidth: 680, alignment: .leading)
             .padding(20).frame(maxWidth: .infinity)
         }
@@ -145,13 +146,13 @@ struct ConfigurationEditor: View {
         section(tr("tunnelSectionTitleInterface")) {
             field(tr("editorProfileName"), $draft.name, id: "configuration-name", focusName: true)
             ConfigurationListField(TunnelViewModel.InterfaceField.addresses.localizedUIString, value: draft.field(.addresses),
-                                   placeholder: "192.0.2.2/32", identifier: "configuration-addresses")
+                                   placeholder: "192.0.2.2/32", identifier: "configuration-addresses", structureEdited: draft.markListStructureEdited)
             ConfigurationListField(tr("browserDNSServers"), value: draft.dnsList(servers: true),
-                                   placeholder: "192.0.2.53", identifier: "configuration-dns")
+                                   placeholder: "192.0.2.53", identifier: "configuration-dns", structureEdited: draft.markListStructureEdited)
             ConfigurationListField(tr("browserDNSSearch"), value: draft.dnsList(servers: false),
-                                   placeholder: "example.org", identifier: "configuration-search-domains")
+                                   placeholder: "example.org", identifier: "configuration-search-domains", structureEdited: draft.markListStructureEdited)
             ConfigurationListField(TunnelViewModel.InterfaceField.dnsMatchDomains.localizedUIString, value: draft.field(.dnsMatchDomains),
-                                   placeholder: "internal.example", identifier: "configuration-match-domains")
+                                   placeholder: "internal.example", identifier: "configuration-match-domains", structureEdited: draft.markListStructureEdited)
             DisclosureGroup(tr("editorAdvanced"), isExpanded: $advanced) {
                 VStack(alignment: .leading, spacing: 10) {
                     field(TunnelViewModel.InterfaceField.listenPort.localizedUIString, draft.field(.listenPort), id: "configuration-port")
@@ -187,7 +188,7 @@ struct ConfigurationEditor: View {
                 ForEach([TunnelViewModel.PeerField.publicKey, .endpoint, .allowedIPs, .persistentKeepAlive, .preSharedKey], id: \.self) { key in
                     if key == .allowedIPs {
                         ConfigurationListField(key.localizedUIString, value: draft.field(key, of: peer),
-                                               placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs")
+                                               placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs", structureEdited: draft.markListStructureEdited)
                     } else {
                         field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
                     }
@@ -408,14 +409,16 @@ struct ConfigurationListField: View {
     @Binding var value: String
     let placeholder: String
     let identifier: String
+    let structureEdited: () -> Void
     @State private var rows: ConfigurationListRows
     @FocusState private var focused: UUID?
 
-    init(_ title: String, value: Binding<String>, placeholder: String, identifier: String) {
+    init(_ title: String, value: Binding<String>, placeholder: String, identifier: String, structureEdited: @escaping () -> Void = {}) {
         self.title = title
         _value = value
         self.placeholder = placeholder
         self.identifier = identifier
+        self.structureEdited = structureEdited
         _rows = State(initialValue: ConfigurationListRows(value.wrappedValue))
     }
 
@@ -424,9 +427,7 @@ struct ConfigurationListField: View {
             HStack {
                 Text(title).font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
-                Button {
-                    focused = rows.append()
-                } label: {
+                Button(action: appendRow) {
                     listControl("plus.circle")
                 }
                 .buttonStyle(.borderless).accessibilityLabel(tr(format: "editorAddListEntry", title))
@@ -449,13 +450,14 @@ struct ConfigurationListField: View {
                         if let next = rows.entries.dropFirst(index + 1).first {
                             focused = next.id
                         } else if !entry.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                            focused = rows.append()
+                            appendRow()
                         } else { focused = nil }
                     }
                     .focused($focused, equals: entry.id)
                     .accessibilityLabel(tr(format: "editorListEntry", title, index + 1))
                     .accessibilityIdentifier(identifier)
                     Button {
+                        structureEdited()
                         rows.remove(entry.id)
                         if value != rows.value { value = rows.value }
                         if focused == entry.id { focused = rows.entries.dropFirst(index).first?.id ?? rows.entries.last?.id }
@@ -468,6 +470,11 @@ struct ConfigurationListField: View {
             }
         }
         .onChange(of: value) { rows.synchronize($0) }
+    }
+
+    private func appendRow() {
+        structureEdited()
+        focused = rows.append()
     }
 
     private func listControl(_ symbol: String) -> some View {

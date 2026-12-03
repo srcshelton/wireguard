@@ -16,6 +16,8 @@ final class ConfigurationEditorDraft: ObservableObject {
         model = TunnelViewModel(tunnelConfiguration: configuration)
     }
 
+    func markListStructureEdited() { fieldsEdited = true }
+
     private func changed() {
         fieldsEdited = true
         objectWillChange.send()

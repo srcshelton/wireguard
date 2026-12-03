@@ -228,6 +228,57 @@ final class TunnelBrowserTests: XCTestCase {
     }
     #endif
 
+    func testBrowsingAnotherProfilePreservesTheActiveConnection() throws {
+        continueAfterFailure = false
+        let app = try application()
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        #if os(iOS)
+        XCUIDevice.shared.orientation = .portrait
+        #endif
+        app.launch()
+        addTeardownBlock { app.terminate() }
+
+        func inspect(_ profile: String) {
+            let row = app.descendants(matching: .any).matching(identifier: "profile-" + profile).firstMatch
+            #if os(iOS)
+            if !row.wait(for: \.isHittable, toEqual: true, timeout: 2) {
+                let navigation = app.buttons.matching(NSPredicate(format: "label IN[c] %@",
+                    ["Tunnels", "Back", "Show Sidebar", "Toggle Sidebar"])).firstMatch
+                XCTAssertTrue(navigation.wait(for: \.isHittable, toEqual: true, timeout: 5))
+                navigation.tap()
+            }
+            #endif
+            XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            row.pressControl()
+            let hero = app.staticTexts.matching(NSPredicate(format:
+                "identifier == %@ AND (label == %@ OR value == %@)", "tunnel-hero-name", profile, profile)).firstMatch
+            XCTAssertTrue(hero.waitForExistence(timeout: 5))
+        }
+
+        func control(active: Bool) -> XCUIElement {
+            #if os(iOS)
+            let element = app.switches["connection-active"].firstMatch
+            let expectedValue = active ? "1" : "0"
+            #else
+            let element = app.buttons[active ? "Deactivate" : "Activate"].firstMatch
+            let expectedValue = active ? "Active" : "Inactive"
+            #endif
+            XCTAssertTrue(element.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            let state = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expectedValue), object: element)
+            XCTAssertEqual(XCTWaiter.wait(for: [state], timeout: 5), .completed)
+            return element
+        }
+
+        inspect("Travel")
+        control(active: false).pressControl()
+        _ = control(active: true)
+        inspect("Office")
+        _ = control(active: false)
+        inspect("Travel")
+        control(active: true).pressControl()
+        _ = control(active: false)
+    }
+
     func testCreateRotateActivateAndDelete() throws {
         continueAfterFailure = false
         let app = try application()
@@ -276,7 +327,7 @@ final class TunnelBrowserTests: XCTestCase {
         let active = app.switches["connection-active"].firstMatch
         XCTAssertTrue(active.wait(for: \.isHittable, toEqual: true, timeout: 5))
         XCTAssertEqual(active.value as? String, "0")
-        active.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
+        active.tap()
         let connected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: active)
         XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 5), .completed)
         let publicKey = app.descendants(matching: .any).matching(identifier: "public-key-value").firstMatch
@@ -288,8 +339,9 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(inspector.frame.contains(publicKey.frame), "Public key \(publicKey.frame) outside inspector \(inspector.frame)")
         XCTAssertEqual(publicKey.label.count, 44)
         XCTAssertTrue(app.buttons["copy-public-key"].exists)
-        active.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
-        XCTAssertEqual(active.value as? String, "0")
+        active.tap()
+        let disconnected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "0"), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [disconnected], timeout: 5), .completed)
         #else
         let activate = app.buttons["Activate"]
         XCTAssertTrue(activate.wait(for: \.isHittable, toEqual: true, timeout: 5))

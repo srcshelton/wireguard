@@ -20,6 +20,9 @@ final class WindowLifecycleTests: XCTestCase {
     func testFileMenuOffersTheArchiveFormatsInTheSavePanel() throws {
         continueAfterFailure = false
         let (app, _) = try launchFixture()
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("WireGuard-archive-" + UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        addTeardownBlock { try FileManager.default.removeItem(at: directory) }
         let file = app.menuBars.menuBarItems["File"]
         file.click()
         file.menuItems["Export Tunnels…"].click()
@@ -32,8 +35,24 @@ final class WindowLifecycleTests: XCTestCase {
         for name in names { XCTAssertTrue(app.menuItems[name].firstMatch.exists, name) }
         app.menuItems["Tar archive (XZ)"].firstMatch.click()
         XCTAssertTrue(panel.popUpButtons.matching(NSPredicate(format: "value == %@", "Tar archive (XZ)")).firstMatch.exists)
-        panel.buttons["Cancel"].firstMatch.click()
-        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+        app.typeKey("g", modifierFlags: [.command, .shift])
+        app.typeKey("a", modifierFlags: .command)
+        app.typeText(directory.path)
+        app.typeKey(.return, modifierFlags: [])
+        app.typeKey(.return, modifierFlags: [])
+        let output = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            let contents = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            return contents?.isEmpty == false
+        }, object: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [output], timeout: 15), .completed,
+                       "Export did not appear; application alerts: " + app.alerts.staticTexts.allElementsBoundByIndex.map(\.label).joined(separator: ", "))
+        let files = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        let archive = try XCTUnwrap(files.first { ["txz", "xz"].contains($0.pathExtension) },
+                                    "Expected an XZ archive, found " + files.map(\.lastPathComponent).joined(separator: ", "))
+        let magic = try Data(contentsOf: archive).prefix(6)
+        XCTAssertEqual(Array(magic), [0xfd, 0x37, 0x7a, 0x58, 0x5a, 0x00])
+        let attributes = try FileManager.default.attributesOfItem(atPath: archive.path)
+        XCTAssertEqual(attributes[.posixPermissions] as? Int, 0o600)
     }
 
     func testAboutShowsBundleAndLicenceInformation() throws {

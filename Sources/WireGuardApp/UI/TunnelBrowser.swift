@@ -211,15 +211,41 @@ struct TunnelBrowser: View {
 }
 
 private extension TunnelStatus {
-    var symbol: String {
-        switch self {
-        case .inactive: return "circle"
-        case .active: return "circle.fill"
-        default: return "ellipsis.circle"
+    var localizedName: String { tr("tunnelStatus" + debugDescription.capitalized) }
+}
+
+private struct ConnectionIndicator: View {
+    let status: TunnelStatus
+    var foreground: Color = .secondary
+    @ScaledMetric(relativeTo: .body) private var diameter: CGFloat = 13
+
+    var body: some View {
+        Group {
+            switch status {
+            case .active:
+                #if os(macOS)
+                if let light = NSImage(named: NSImage.statusAvailableName) {
+                    // AppKit's 16-point status image includes a transparent margin.
+                    Image(nsImage: light).renderingMode(.original).resizable()
+                        .frame(width: diameter * 1.6, height: diameter * 1.6)
+                } else { activeDot }
+                #else
+                activeDot
+                #endif
+            case .inactive:
+                Circle().strokeBorder(foreground, lineWidth: diameter / 8)
+            default:
+                Image(systemName: "ellipsis.circle").resizable().scaledToFit().foregroundStyle(foreground)
+            }
         }
+        .frame(width: diameter, height: diameter)
+        .accessibilityHidden(true)
     }
 
-    var localizedName: String { tr("tunnelStatus" + debugDescription.capitalized) }
+    private var activeDot: some View {
+        Circle().fill(Color.green)
+            .overlay(Circle().strokeBorder(.black.opacity(0.18), lineWidth: diameter / 14))
+    }
 }
 
 private struct TunnelSidebarRow: View {
@@ -228,10 +254,7 @@ private struct TunnelSidebarRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: status.symbol)
-                .font(.body.weight(.medium))
-                .foregroundStyle(status == .active ? Color.green : .secondary)
-                .accessibilityHidden(true)
+            ConnectionIndicator(status: status)
             VStack(alignment: .leading, spacing: 3) {
                 Text(tunnel.name).font(.body.weight(.medium)).lineLimit(2)
                 if let address = tunnel.endpointSummary {
@@ -256,9 +279,9 @@ private struct ConnectionOverview: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 5) {
-                Image(systemName: active == nil ? TunnelStatus.inactive.symbol : TunnelStatus.active.symbol)
-                    .font(.title2).foregroundStyle(active == nil ? Color.secondary : .green)
+                ConnectionIndicator(status: active == nil ? .inactive : .active)
                 Text(active ?? tr("browserNoActiveTunnel")).font(.headline)
+                    .accessibilityValue(active == nil ? "" : TunnelStatus.active.localizedName)
                 Text(tr(format: "browserSavedTunnels", manager.tunnels.count)).font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !typeSize.isAccessibilitySize {
@@ -298,6 +321,7 @@ private struct TunnelInspector: View {
     @State private var status = TunnelStatus.inactive
     @State private var runtime: TunnelConfiguration?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.colorScheme) private var windowScheme
     private var available: Bool { tunnel.isTunnelAvailableToUser }
     private var connected: Bool { status == .active }
     private var heroGround: Color {
@@ -425,7 +449,8 @@ private struct TunnelInspector: View {
             Label {
                 Text(title)
             } icon: {
-                Image(systemName: status.symbol).foregroundStyle(connected ? Color.green : .white)
+                ConnectionIndicator(status: status, foreground: .white)
+                    .environment(\.colorScheme, windowScheme)
             }.font(.body.weight(.semibold)).padding(.horizontal, 3)
         }.disabled(!available || (status != .inactive && !connected) || onDemandEnabled)
             .accessibilityValue(status.localizedName)

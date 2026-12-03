@@ -904,11 +904,13 @@ private struct PeerSummary: View {
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(peer.endpoint?.stringRepresentation ?? String(peer.publicKey.base64Key.prefix(12)) + "…")
-                    .font(.system(.body, design: .monospaced)).foregroundStyle(.primary)
+                    .font(.system(.body, design: .monospaced))
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                Text(routeSummary).font(.caption).foregroundStyle(.primary)
+                Text(routeSummary).font(.caption)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-            }.padding(.vertical, 10)
+            }
+            .foregroundStyle(Color.primary)
+            .padding(.vertical, 10)
         }
     }
 

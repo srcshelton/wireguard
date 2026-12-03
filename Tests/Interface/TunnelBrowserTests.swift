@@ -120,7 +120,9 @@ final class TunnelBrowserTests: XCTestCase {
 
         app.buttons["remove-profile"].firstMatch.click()
         XCTAssertTrue(names.waitForExistence(timeout: 8))
-        app.windows.buttons["Remove"].firstMatch.click()
+        let confirmation = app.sheets.buttons["Remove"].firstMatch
+        XCTAssertTrue(confirmation.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        confirmation.click()
         XCTAssertTrue(home.waitForNonExistence(timeout: 5))
         XCTAssertFalse(office.exists)
         XCTAssertTrue(profile("Studio").exists)

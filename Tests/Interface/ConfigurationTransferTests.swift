@@ -449,11 +449,8 @@ final class MobileConfigurationEditorTests: XCTestCase {
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         if UIDevice.current.userInterfaceIdiom == .pad {
-            // iPad's full keyboard supplies its own dismissal key and supports Return.
-            let dismiss = keyboard.descendants(matching: .any).matching(NSPredicate(
-                format: "label IN[c] %@", ["Hide keyboard", "Dismiss keyboard"]
-            )).firstMatch
-            if dismiss.exists && dismiss.isHittable { dismiss.tap() } else { port.typeText("\n") }
+            // Exercise the field's Done submission on the full iPad keyboard.
+            port.typeText("\n")
         } else {
             let done = app.buttons["editor-keyboard-done"].firstMatch
             XCTAssertTrue(done.waitForExistence(timeout: 5))

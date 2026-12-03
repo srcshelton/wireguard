@@ -226,9 +226,19 @@ final class TunnelBrowserTests: XCTestCase {
             XCTAssertTrue(app.buttons[format].firstMatch.waitForExistence(timeout: 3), format)
         }
         app.buttons["Tar archive (gzip)"].firstMatch.tap()
-        let cancel = app.buttons["Cancel"].firstMatch
-        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
-        cancel.tap()
+        // A fresh guest starts the Files service and its providers on demand.
+        // Verify its actual export and dismissal controls before returning to Settings.
+        let save = app.buttons["Save"].firstMatch
+        let dismiss = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
+        let pickerReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+            save.exists && save.isHittable && dismiss.exists && dismiss.isHittable
+        }, object: nil)
+        if XCTWaiter.wait(for: [pickerReady], timeout: 90) != .completed {
+            let labels = app.buttons.allElementsBoundByIndex.filter { $0.isHittable }.map(\.label)
+            XCTFail("Files export controls did not become available. Visible buttons: \(labels)")
+            return
+        }
+        XCTContext.runActivity(named: "Dismiss Files using its \(dismiss.label) button") { _ in dismiss.tap() }
         XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
         done.tap()
         XCTAssertTrue(table.waitForNonExistence(timeout: 5))

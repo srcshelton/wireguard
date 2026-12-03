@@ -563,7 +563,8 @@ final class MobileConfigurationEditorTests: XCTestCase {
         reveal(addNetwork, in: form)
         addNetwork.tap()
         let network = app.textFields["on-demand-network-name"].firstMatch
-        network.typeText("Example Wi-Fi")
+        network.typeText("Example Wi-Fi\n")
+        XCTAssertEqual(network.value as? String, "Example Wi-Fi")
         let routing = app.buttons["editor-routing"]
         reveal(routing, in: form)
         routing.tap()

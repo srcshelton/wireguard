@@ -51,7 +51,8 @@ private struct ConnectionOptionsForm: View {
         _ethernet = State(initialValue: model.isNonWiFiInterfaceEnabled)
         _wifi = State(initialValue: model.isWiFiInterfaceEnabled)
         _ssidRule = State(initialValue: model.ssidOption)
-        _networks = State(initialValue: (model.selectedSSIDs.isEmpty ? [""] : model.selectedSSIDs).map { NetworkName(name: $0) })
+        let savedNetworks = model.selectedSSIDs.filter { !$0.isEmpty }
+        _networks = State(initialValue: (savedNetworks.isEmpty ? [""] : savedNetworks).map { NetworkName(name: $0) })
         let allowed = Set(config?.peers.first?.allowedIPs.map(\.stringRepresentation) ?? [])
         let (available, enabled) = TunnelViewModel.PeerData.excludePrivateIPsFieldStates(isSinglePeer: config?.peers.count == 1, allowedIPs: allowed)
         _routeState = State(initialValue: (available, enabled))
@@ -99,10 +100,16 @@ private struct ConnectionOptionsForm: View {
                         WiFiNetworkRulePicker(selection: $ssidRule)
                             .fixedSize(horizontal: true, vertical: true)
                         if ssidRule != .anySSID {
-                            ForEach($networks) { $network in
+                            ForEach(networks) { network in
                                 let id = network.id
                                 HStack {
-                                    TextField(tr("macSettingsNetworkName"), text: $network.name)
+                                    TextField(tr("macSettingsNetworkName"), text: Binding(get: {
+                                        networks.first(where: { $0.id == id })?.name ?? ""
+                                    }, set: { name in
+                                        guard let index = networks.firstIndex(where: { $0.id == id }) else { return }
+                                        networks[index].name = name
+                                        if name.isEmpty { networks.removeAll { $0.id != id && $0.name.isEmpty } }
+                                    }))
                                         .accessibilityIdentifier("on-demand-network-name")
                                         .focused($focusedNetwork, equals: id)
                                     ListEntryRemovalButton(value: network.name, label: tr("macSettingsRemoveNetwork"),
@@ -116,6 +123,10 @@ private struct ConnectionOptionsForm: View {
                                 }
                             }
                             Button {
+                                if let blank = networks.first(where: { $0.name.isEmpty }) {
+                                    focusedNetwork = blank.id
+                                    return
+                                }
                                 let network = NetworkName(name: "")
                                 networks.append(network)
                                 focusedNetwork = network.id

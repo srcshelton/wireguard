@@ -31,7 +31,7 @@ class EditableTextCell: UITableViewCell {
     override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
         super.init(style: style, reuseIdentifier: reuseIdentifier)
 
-        valueTextField.delegate = self
+        valueTextField.addTarget(self, action: #selector(textChanged), for: .editingChanged)
         contentView.addSubview(valueTextField)
         valueTextField.translatesAutoresizingMaskIntoConstraints = false
         // Reduce the bottom margin by 0.5pt to maintain the default cell height (44pt)
@@ -58,14 +58,8 @@ class EditableTextCell: UITableViewCell {
         message = ""
         placeholder = nil
     }
-}
 
-extension EditableTextCell: UITextFieldDelegate {
-    func textField(_ textField: UITextField, shouldChangeCharactersIn range: NSRange, replacementString string: String) -> Bool {
-        if let onValueBeingEdited = onValueBeingEdited {
-            let modifiedText = ((textField.text ?? "") as NSString).replacingCharacters(in: range, with: string)
-            onValueBeingEdited(modifiedText)
-        }
-        return true
+    @objc private func textChanged() {
+        onValueBeingEdited?(message)
     }
 }

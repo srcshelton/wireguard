@@ -38,7 +38,7 @@ class SSIDOptionEditTableViewController: UITableViewController {
 
     init(option: ActivateOnDemandViewModel.OnDemandSSIDOption, ssids: [String]) {
         selectedOption = option
-        selectedSSIDs = ssids
+        selectedSSIDs = ssids.filter { !$0.isEmpty }
         super.init(style: .grouped)
         loadSections()
         addSSIDRows.removeAll()
@@ -105,7 +105,7 @@ class SSIDOptionEditTableViewController: UITableViewController {
     }
 
     override func viewWillDisappear(_ animated: Bool) {
-        delegate?.ssidOptionSaved(option: selectedOption, ssids: selectedSSIDs)
+        delegate?.ssidOptionSaved(option: selectedOption, ssids: selectedSSIDs.filter { !$0.isEmpty })
     }
 }
 
@@ -145,7 +145,7 @@ extension SSIDOptionEditTableViewController {
         case .ssidOption:
             return false
         case .selectedSSIDs:
-            return !selectedSSIDs.isEmpty
+            return selectedSSIDs.indices.contains(indexPath.row) && !selectedSSIDs[indexPath.row].isEmpty
         case .addSSIDs:
             return true
         }
@@ -156,7 +156,7 @@ extension SSIDOptionEditTableViewController {
         case .ssidOption:
             return .none
         case .selectedSSIDs:
-           return .delete
+            return self.tableView(tableView, canEditRowAt: indexPath) ? .delete : .none
         case .addSSIDs:
             return .insert
         }
@@ -192,16 +192,27 @@ extension SSIDOptionEditTableViewController {
 
     private func selectedSSIDCell(for tableView: UITableView, at indexPath: IndexPath) -> UITableViewCell {
         let cell: EditableTextCell = tableView.dequeueReusableCell(for: indexPath)
-        cell.message = selectedSSIDs[indexPath.row]
+        let name = selectedSSIDs[indexPath.row]
+        if cell.message != name { cell.message = name }
         cell.placeholder = tr("tunnelOnDemandSSIDTextFieldPlaceholder")
-        cell.isEditing = true
+        cell.isEditing = !name.isEmpty
         cell.onValueBeingEdited = { [weak self, weak cell] text in
             guard let self = self, let cell = cell else { return }
-            if let row = self.tableView.indexPath(for: cell)?.row {
-                self.selectedSSIDs[row] = text
-                self.updateCurrentSSIDEntry()
-                self.updateTableViewAddSSIDRows()
+            guard let path = self.tableView.indexPath(for: cell) else { return }
+            let wasEmpty = self.selectedSSIDs[path.row].isEmpty
+            let otherBlank = self.selectedSSIDs.firstIndex(of: "")
+            self.selectedSSIDs[path.row] = text
+            if wasEmpty != text.isEmpty {
+                if text.isEmpty, let otherBlank, otherBlank != path.row {
+                    self.selectedSSIDs.remove(at: otherBlank)
+                    self.tableView.deleteRows(at: [IndexPath(row: otherBlank, section: path.section)], with: .none)
+                }
+                if let current = self.tableView.indexPath(for: cell) {
+                    self.tableView.reconfigureRows(at: [current])
+                }
             }
+            self.updateCurrentSSIDEntry()
+            self.updateTableViewAddSSIDRows()
         }
         return cell
     }
@@ -223,7 +234,7 @@ extension SSIDOptionEditTableViewController {
         case .ssidOption:
             assertionFailure()
         case .selectedSSIDs:
-            assert(editingStyle == .delete)
+            guard editingStyle == .delete, self.tableView(tableView, canEditRowAt: indexPath) else { return }
             selectedSSIDs.remove(at: indexPath.row)
             if !selectedSSIDs.isEmpty {
                 tableView.deleteRows(at: [indexPath], with: .automatic)
@@ -239,6 +250,10 @@ extension SSIDOptionEditTableViewController {
             case .addConnectedSSID(let connectedSSID):
                 newSSID = connectedSSID
             case .addNewSSID:
+                if let existing = selectedSSIDs.firstIndex(of: ""), let section = sections.firstIndex(of: .selectedSSIDs) {
+                    focusSSID(at: IndexPath(row: existing, section: section))
+                    return
+                }
                 newSSID = ""
             }
             selectedSSIDs.append(newSSID)
@@ -252,12 +267,14 @@ extension SSIDOptionEditTableViewController {
             }
             updateCurrentSSIDEntry()
             updateTableViewAddSSIDRows()
-            if newSSID.isEmpty {
-                if let selectedSSIDCell = tableView.cellForRow(at: indexPath) as? EditableTextCell {
-                    selectedSSIDCell.beginEditing()
-                }
-            }
+            if newSSID.isEmpty { focusSSID(at: indexPath) }
         }
+    }
+
+    private func focusSSID(at path: IndexPath) {
+        tableView.scrollToRow(at: path, at: .none, animated: false)
+        tableView.layoutIfNeeded()
+        (tableView.cellForRow(at: path) as? EditableTextCell)?.beginEditing()
     }
 
     private func getConnectedSSID(completionHandler: @escaping (String?) -> Void) {

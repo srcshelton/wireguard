@@ -109,7 +109,17 @@ final class TunnelBrowserTests: XCTestCase {
             XCTAssertTrue(networkName.waitForExistence(timeout: 5))
         }
         revealNetworkName()
+        let removeNetwork = app.buttons["remove-on-demand-network"].firstMatch
+        XCTAssertFalse(removeNetwork.exists)
+        let addNetwork = app.buttons["add-on-demand-network"].firstMatch
+        addNetwork.click()
+        addNetwork.click()
+        XCTAssertEqual(app.textFields.matching(identifier: "on-demand-network-name").count, 1)
         networkName.click()
+        networkName.typeText(" ")
+        XCTAssertTrue(removeNetwork.waitForExistence(timeout: 5))
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertTrue(removeNetwork.waitForNonExistence(timeout: 5))
         networkName.typeText("Lab, East")
         app.buttons["Save"].click()
         XCTAssertTrue(ethernet.waitForNonExistence(timeout: 5))
@@ -126,7 +136,6 @@ final class TunnelBrowserTests: XCTestCase {
         revealNetworkName()
         XCTAssertEqual(mode.value as? String, "All except these networks")
         XCTAssertEqual(networkName.value as? String, "Lab, East")
-        let removeNetwork = app.buttons["remove-on-demand-network"].firstMatch
         removeNetwork.click()
         XCTAssertTrue(app.staticTexts["Lab, East"].firstMatch.waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])

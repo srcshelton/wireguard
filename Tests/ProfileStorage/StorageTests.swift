@@ -92,6 +92,7 @@ private enum CheckStorage {
         let first = rows.entries[0].id
         let second = rows.entries[1].id
         let blank = rows.append()
+        precondition(rows.append() == blank && rows.entries.count == 3)
         precondition(rows.value == "192.0.2.53, 2001:db8::53")
         let last = rows.edit(first, text: "192.0.2.54, \r\n\t2001:db8::54   ")
         precondition(rows.entries.map(\.id) == [first, last!, second, blank])
@@ -109,6 +110,9 @@ private enum CheckStorage {
         precondition(next != nil && rows.entries.count == 4)
         _ = rows.edit(next!, text: "   ")
         precondition(rows.entries.count == 4 && rows.entries.last?.text == "")
+        _ = rows.edit(second, text: "")
+        precondition(rows.entries.count == 3 && rows.append() == second)
+        precondition(rows.value == "192.0.2.55, 192.0.2.56")
         let url = directory.appendingPathComponent("Imported.conf")
         try ProfileConfigurationFile(edited).privateFile.write(to: url, options: .atomic, originalContentsURL: nil)
         let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int

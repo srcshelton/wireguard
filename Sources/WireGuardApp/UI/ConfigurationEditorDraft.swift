@@ -101,6 +101,7 @@ struct ConfigurationListRows {
     }
 
     mutating func append() -> UUID {
+        if let blank = entries.first(where: { $0.text.isEmpty }) { return blank.id }
         let row = Entry(text: "")
         entries.append(row)
         return row.id
@@ -115,17 +116,21 @@ struct ConfigurationListRows {
         // Whitespace and commas separate network entries. A deliberately typed
         // delimiter advances to one blank row; pasted runs never create extra rows.
         let separators: (Character) -> Bool = { $0 == "," || $0.isWhitespace }
-        guard text.contains(where: separators) else {
-            entries[index].text = text
-            return nil
-        }
         let old = entries[index].text
         let parts = text.split(whereSeparator: separators)
-        entries[index].text = parts.first.map(String.init) ?? ""
-        var inserted = parts.dropFirst().map { Entry(text: String($0)) }
-        if !old.isEmpty, parts.count == 1, let last = text.last, separators(last), text.dropLast() == old {
-            inserted.append(Entry(text: ""))
+        guard let first = parts.first else {
+            entries[index].text = ""
+            entries.removeAll { $0.id != id && $0.text.isEmpty }
+            return nil
         }
+        entries[index].text = String(first)
+        if !old.isEmpty, parts.count == 1, let last = text.last, separators(last), text.dropLast() == old {
+            let next = Entry(text: "")
+            entries.insert(next, at: index + 1)
+            entries.removeAll { $0.id != next.id && $0.text.isEmpty }
+            return next.id
+        }
+        let inserted = parts.dropFirst().map { Entry(text: String($0)) }
         entries.insert(contentsOf: inserted, at: index + 1)
         return inserted.last?.id
     }

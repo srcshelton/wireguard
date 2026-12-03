@@ -21,9 +21,9 @@ final class ConfigurationTransferTests: XCTestCase {
         let input = "[Interface]\nPrivateKey = \(inputKey)\nAddress = 192.0.2.1/32\n"
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data(input.utf8), attributes: [.posixPermissions: 0o600]))
         app.launch()
-        let plus = app.buttons["Add a tunnel"].firstMatch
-        XCTAssertTrue(plus.waitForExistence(timeout: 10))
-        plus.click()
+        XCTAssertTrue(app.buttons["Add a tunnel"].firstMatch.waitForExistence(timeout: 10))
+        app.activate()
+        app.typeKey("n", modifierFlags: .command)
         let name = app.textFields["configuration-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         try attachConcealedEditor(app, title: "New configuration")
@@ -72,7 +72,15 @@ final class ConfigurationTransferTests: XCTestCase {
         app.buttons["configuration-addresses-add"].click()
         let third = addresses.element(boundBy: 2)
         XCTAssertTrue(third.waitForExistence(timeout: 5))
+        let removals = app.buttons.matching(identifier: "configuration-addresses-remove")
+        XCTAssertEqual(removals.count, 2)
+        app.buttons["configuration-addresses-add"].click()
+        XCTAssertEqual(addresses.count, 3)
         third.click()
+        third.typeText("1")
+        XCTAssertEqual(removals.count, 3)
+        app.typeKey(.delete, modifierFlags: [])
+        XCTAssertEqual(removals.count, 2)
         third.typeText("203.0.113.42/32")
         let removeThird = app.buttons.matching(identifier: "configuration-addresses-remove").element(boundBy: 2)
         removeThird.click()
@@ -218,10 +226,22 @@ final class MobileConfigurationEditorTests: XCTestCase {
         let addAddress = app.buttons["configuration-addresses-add"]
         XCTAssertGreaterThanOrEqual(addAddress.frame.width, 44)
         XCTAssertGreaterThanOrEqual(addAddress.frame.height, 44)
+        let addresses = app.textFields.matching(identifier: "configuration-addresses")
+        let remove = app.buttons["configuration-addresses-remove"].firstMatch
+        XCTAssertFalse(remove.exists)
         addAddress.tap()
-        XCTAssertTrue(app.textFields.matching(identifier: "configuration-addresses").element(boundBy: 1).waitForExistence(timeout: 5))
-        app.buttons.matching(identifier: "configuration-addresses-remove").element(boundBy: 1).tap()
-        XCTAssertEqual(app.textFields.matching(identifier: "configuration-addresses").count, 1)
+        XCTAssertEqual(addresses.count, 1)
+        addresses.firstMatch.typeText("1")
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        addAddress.tap()
+        XCTAssertEqual(addresses.count, 2)
+        addAddress.tap()
+        XCTAssertEqual(addresses.count, 2)
+        let firstAddress = addresses.element(boundBy: 0)
+        firstAddress.tap()
+        firstAddress.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(addresses.count, 1)
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         let home = app.descendants(matching: .any).matching(identifier: "profile-Home").firstMatch
@@ -252,6 +272,45 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertEqual(homeAddress.value as? String, saved)
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+    }
+
+    func testToolsWiFiEntryShowsRemovalOnlyForLiteralNetworkNames() {
+        continueAfterFailure = false
+        let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        XCUIDevice.shared.orientation = .portrait
+        app.launch()
+        addTeardownBlock { app.terminate() }
+
+        app.buttons["Tunnel tools"].firstMatch.tap()
+        app.navigationBars.buttons["Add"].firstMatch.tap()
+        app.buttons["Create from scratch"].firstMatch.tap()
+        let wifi = app.cells.containing(.staticText, identifier: "Wi-Fi").switches.firstMatch
+        let form = app.tables.firstMatch
+        for _ in 0..<4 where !wifi.isHittable { form.swipeUp() }
+        XCTAssertTrue(wifi.isHittable)
+        wifi.tap()
+        app.staticTexts["SSIDs"].firstMatch.tap()
+        app.staticTexts["Only these SSIDs"].firstMatch.tap()
+        let table = app.tables.containing(.staticText, identifier: "Add new").firstMatch
+        let insert = table.cells.containing(.staticText, identifier: "Add new").buttons.firstMatch
+        XCTAssertTrue(insert.waitForExistence(timeout: 5))
+        insert.tap()
+        let field = table.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let cell = table.cells.containing(.textField, identifier: nil).firstMatch
+        let remove = cell.buttons.firstMatch
+        XCTAssertFalse(remove.exists)
+        field.typeText(" ")
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, " ")
+        field.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+        insert.tap()
+        XCTAssertEqual(table.textFields.count, 1)
+        field.typeText("Lab, East")
+        XCTAssertTrue(remove.waitForExistence(timeout: 5))
+        XCTAssertEqual(field.value as? String, "Lab, East")
     }
 
     private func attachConcealedScreen(_ app: XCUIApplication, title: String) {

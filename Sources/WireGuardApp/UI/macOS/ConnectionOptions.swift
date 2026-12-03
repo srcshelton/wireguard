@@ -97,9 +97,9 @@ private struct ConnectionOptionsForm: View {
                 if wifi {
                     SettingsSection("macSettingsWiFiNetworks") {
                         Picker(tr("macSettingsWiFiNetworks"), selection: $ssidRule) {
-                            Text(tr("macSettingsWiFiAny")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.anySSID)
-                            Text(tr("macSettingsWiFiOnly")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.onlySpecificSSIDs)
-                            Text(tr("macSettingsWiFiExcept")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.exceptSpecificSSIDs)
+                            Text(tr("macSettingsWiFiAny")).accessibilityIdentifier("on-demand-network-any").tag(ActivateOnDemandViewModel.OnDemandSSIDOption.anySSID)
+                            Text(tr("macSettingsWiFiOnly")).accessibilityIdentifier("on-demand-network-only").tag(ActivateOnDemandViewModel.OnDemandSSIDOption.onlySpecificSSIDs)
+                            Text(tr("macSettingsWiFiExcept")).accessibilityIdentifier("on-demand-network-except").tag(ActivateOnDemandViewModel.OnDemandSSIDOption.exceptSpecificSSIDs)
                         }.pickerStyle(.radioGroup).labelsHidden().accessibilityIdentifier("on-demand-network-rule")
                         if ssidRule != .anySSID {
                             ForEach($networks) { $network in

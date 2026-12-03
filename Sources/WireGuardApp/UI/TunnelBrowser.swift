@@ -79,6 +79,7 @@ struct TunnelBrowser: View {
     @State private var choosingProfiles = false
     @State private var chosenProfiles = Set<TunnelContainer>()
     @State private var compactShowsDetail = false
+    @State private var showsSidebar = true
 
     private var selection: TunnelContainer? {
         get { actions.selection }
@@ -122,11 +123,11 @@ struct TunnelBrowser: View {
                 get: { compactShowsDetail ? .detail : .sidebar },
                 set: { compactShowsDetail = $0 == .detail }
             )
-            return AnyView(NavigationSplitView(preferredCompactColumn: column) { mobileList } detail: { detail }
+            return AnyView(NavigationSplitView(columnVisibility: sidebarVisibility, preferredCompactColumn: column) { mobileList } detail: { detail }
                 .navigationSplitViewStyle(.balanced))
         }
         if #available(iOS 16, *) {
-            return AnyView(NavigationSplitView { mobileList } detail: { detail }.navigationSplitViewStyle(.balanced))
+            return AnyView(NavigationSplitView(columnVisibility: sidebarVisibility) { mobileList } detail: { detail }.navigationSplitViewStyle(.balanced))
         }
         return AnyView(NavigationView {
             List {
@@ -148,6 +149,11 @@ struct TunnelBrowser: View {
     #if os(iOS)
     private var overview: some View {
         ConnectionOverview(manager: manager).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+    }
+
+    @available(iOS 16, *)
+    private var sidebarVisibility: Binding<NavigationSplitViewVisibility> {
+        Binding(get: { showsSidebar ? .all : .detailOnly }, set: { showsSidebar = $0 != .detailOnly })
     }
 
     @available(iOS 16, *)

@@ -268,7 +268,11 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 5), .completed)
         let publicKey = app.descendants(matching: .any).matching(identifier: "public-key-value").firstMatch
         XCTAssertTrue(publicKey.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.frame.contains(publicKey.frame))
+        // The Duo can report the application frame on a different display after rotation.
+        // The key and its containing scroll view share the inspector's coordinate space.
+        let inspector = app.scrollViews.containing(.any, identifier: "public-key-value").firstMatch
+        XCTAssertTrue(inspector.exists)
+        XCTAssertTrue(inspector.frame.contains(publicKey.frame), "Public key \(publicKey.frame) outside inspector \(inspector.frame)")
         XCTAssertEqual(publicKey.label.count, 44)
         XCTAssertTrue(app.buttons["copy-public-key"].exists)
         active.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()

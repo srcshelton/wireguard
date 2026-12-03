@@ -307,7 +307,9 @@ final class MobileConfigurationEditorTests: XCTestCase {
         for _ in 0..<3 where !removePeer.isHittable { form.swipeDown() }
         XCTAssertTrue(removePeer.isHittable)
         removePeer.tap()
-        let confirmPeer = app.buttons["Delete"].firstMatch
+        let promptTypes: [XCUIElement.ElementType] = [.sheet, .popover, .alert]
+        let prompts = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", promptTypes.map(\.rawValue)))
+        let confirmPeer = prompts.buttons["Delete"].firstMatch
         XCTAssertTrue(confirmPeer.waitForExistence(timeout: 5))
         // UIKit can anchor this action sheet as a popover whose cancellation is a tap outside.
         let cancel = app.sheets.buttons["Cancel"].firstMatch

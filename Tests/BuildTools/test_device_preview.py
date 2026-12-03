@@ -20,8 +20,7 @@ class DevicePreviewTests(unittest.TestCase):
     def test_only_real_app_source_and_resources_are_built(self):
         with tempfile.TemporaryDirectory() as tmp:
             project = Path(tmp) / "Preview.xcodeproj"
-            with patch.object(preview, "PROJECT", project):
-                bundle_id = preview.prepare_project("ABCDEFGHIJ")
+            bundle_id = preview.prepare_project("ABCDEFGHIJ", project)
             content = plistlib.loads((project / "project.pbxproj").read_bytes())
             root = content["objects"][content["rootObject"]]
             target, = [content["objects"][key] for key in root["targets"]]

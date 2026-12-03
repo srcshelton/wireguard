@@ -17,11 +17,10 @@ import apple_build as apple
 
 ROOT = apple.ROOT
 OUTPUT = apple.OUT / "device-preview"
-PROJECT = OUTPUT / "DevicePreview.xcodeproj"
 SCHEME = "WireGuardDevicePreview"
 
 
-def prepare_project(team):
+def prepare_project(team, project_path):
     # Derive the signed target from the real app's build phases and settings.
     # Keeping only the app removes the provider from Xcode's provisioning plan.
     source = ROOT / "WireGuard.xcodeproj/project.pbxproj"
@@ -40,7 +39,7 @@ def prepare_project(team):
     app["dependencies"] = []
     root["targets"] = [app_id]
     root["attributes"]["TargetAttributes"] = {app_id: {"ProvisioningStyle": "Automatic"}}
-    root["projectDirPath"] = os.path.relpath(ROOT, PROJECT.parent)
+    root["projectDirPath"] = os.path.relpath(ROOT, project_path.parent)
     app["name"] = SCHEME
     bundle_id = "org.example.wireguard.device-preview" + (".t" + team.lower() if team else "")
     for key in objects[app["buildConfigurationList"]]["buildConfigurations"]:
@@ -50,8 +49,8 @@ def prepare_project(team):
         settings.update(CODE_SIGN_STYLE="Automatic", CODE_SIGN_IDENTITY="Apple Development", DEVELOPMENT_TEAM=team,
                         PRODUCT_NAME="WireGuard Preview", PRODUCT_BUNDLE_IDENTIFIER=bundle_id,
                         SWIFT_ACTIVE_COMPILATION_CONDITIONS="$(inherited) WG_PREVIEW")
-    PROJECT.mkdir(parents=True, exist_ok=True)
-    destination = PROJECT / "project.pbxproj"
+    project_path.mkdir(parents=True, exist_ok=True)
+    destination = project_path / "project.pbxproj"
     data = plistlib.dumps(project)
     if not destination.exists() or destination.read_bytes() != data:
         destination.write_bytes(data)
@@ -111,7 +110,8 @@ def run_preview(options):
         raise ValueError("provisioning updates are available only for an explicit device installation")
     if apple.read("xcodebuild", "-version") != apple.XCODE:
         raise ValueError("select the pinned Xcode 27.2 with DEVELOPER_DIR")
-    bundle_id = prepare_project(team)
+    project_path = OUTPUT / ("DevicePreview.xcodeproj" if install else "LocalPreview.xcodeproj")
+    bundle_id = prepare_project(team, project_path)
     udid = check_device(options.device, bundle_id) if install else None
     receipt_path = OUTPUT / ("development-status.json" if install else "signing-status.json")
     receipt = dict(profile="device-preview", revision=apple.read("git", "rev-parse", "HEAD"),
@@ -123,7 +123,7 @@ def run_preview(options):
     apple.write_status(receipt_path, receipt)
     derived = OUTPUT / ("DerivedData-development" if install else "DerivedData-local")
     destination = "id=" + options.device if install else "generic/platform=iOS"
-    command = ["xcodebuild", "-project", PROJECT, "-scheme", SCHEME, "-configuration", "Release", "-sdk", "iphoneos",
+    command = ["xcodebuild", "-project", project_path, "-scheme", SCHEME, "-configuration", "Release", "-sdk", "iphoneos",
                "-derivedDataPath", derived, "-destination", destination, "-disableAutomaticPackageResolution",
                "ONLY_ACTIVE_ARCH=NO", "ARCHS=arm64", "IPHONEOS_DEPLOYMENT_TARGET=15.0"]
     if options.provision:
@@ -136,7 +136,6 @@ def run_preview(options):
     if (info["CFBundleIdentifier"] != bundle_id or info["CFBundleDisplayName"] != "WireGuard Preview"
             or any(app.rglob("*.appex")) or (app / "PlugIns").exists()):
         raise ValueError("device preview contains an unexpected identity or embedded extension")
-    apple.verify_bundle(app, ["arm64"], "iphoneos", "15.0")
     if install:
         receipt["expiry"] = verify_signed(app, team, bundle_id, udid)
         receipt.update(signing="apple-development-verified", provisioning="verified")
@@ -145,6 +144,7 @@ def run_preview(options):
         if apple.capture("codesign", "-d", "--entitlements", "-", app).strip() or (app / "embedded.mobileprovision").exists():
             raise ValueError("unexpected entitlements or profile in the local device preview")
         receipt.update(signing="local-explicit", provisioning="absent")
+    apple.verify_bundle(app, ["arm64"], "iphoneos", "15.0")
     apple.run("codesign", "--verify", "--deep", "--strict", app)
     receipt.update(artifact=str(app.relative_to(ROOT)), bundleIdentifier=bundle_id)
     apple.write_status(receipt_path, receipt)
@@ -169,7 +169,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     OUTPUT.mkdir(parents=True, exist_ok=True)
     try:
-        with (OUTPUT / "build.lock").open("a") as lock:
+        lock_path = OUTPUT / ("build.lock" if args.command == "install" else "local-build.lock")
+        with lock_path.open("a") as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             run_preview(args)
     except (ValueError, OSError, subprocess.CalledProcessError) as failure:

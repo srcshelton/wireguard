@@ -58,6 +58,25 @@ clipped or inaccessible controls, with screenshots limited to non-secret
 content. Use a provisioned physical device and an approved test peer to check
 continuous VPN traffic across these transitions.
 
+### Recorded simulator checks
+
+Xcode 27.2 (27B52) required the dedicated iOS 27.2 iPhone Duo runtime
+`24B91016s`. CoreSimulator rejected the generic iOS 27.2 runtime
+`24B8117` for this device type. On preview commit `4547768`, a new unsaved
+profile name survived Device Hub’s Closed → Open transition from 466 × 678
+to 951 × 669 points. The canonical editor, profile lifecycle and Settings
+tests passed on the closed device, including the check that all four
+Settings rows clear Done.
+
+During a separate active-profile session, XCTest observed Home, Active and
+Deactivate after each host action. The inner app window measured 951 × 669
+and 669 × 951 points in both the Open and Partially Open poses. The closed
+outer window measured 678 × 466 in landscape. Closed portrait with Home
+active was observed separately on preview commit `0834ba1`. The measurement
+harness timed out waiting for completion after recording its final sample.
+The partially folded outer-display tent presentation and both Split View
+placements remain unverified. These observations used simulated VPN status.
+
 ## Storage compatibility
 
 The existing macOS file-based Keychain ACL names the app and its embedded provider. Startup and preference reload keep unreadable profiles intact. A successful explicit profile edit writes a fresh Keychain item before retiring the previous reference. An interrupted operation can leave a recoverable item. The app does not sweep the Keychain at startup. Profiles with a legacy inline configuration retain their stored data. On macOS a legacy inline profile without an owning UID or accessible Keychain reference remains unavailable to the app. Its owner can import a trusted copy of the original configuration.

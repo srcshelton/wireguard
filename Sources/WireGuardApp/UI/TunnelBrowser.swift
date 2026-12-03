@@ -571,6 +571,7 @@ private struct ConnectionIndicator: View {
 private struct TunnelSidebarRow: View {
     let tunnel: TunnelContainer
     var showsActivity = true
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var status = TunnelStatus.inactive
 
     var body: some View {
@@ -579,7 +580,8 @@ private struct TunnelSidebarRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(tunnel.name).font(.body.weight(.medium)).lineLimit(2)
                 if let address = tunnel.endpointSummary {
-                    Text(address).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    Text(address).font(.caption).foregroundStyle(.primary)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 }
             }
             Spacer(minLength: 2)
@@ -606,7 +608,7 @@ private struct ConnectionOverview: View {
                         .accessibilityValue(active == nil ? "" : TunnelStatus.active.localizedName)
                 }
                 Text(tr(format: "browserSavedTunnels", manager.tunnels.count))
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.primary)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !typeSize.isAccessibilitySize {
                 DragonArtwork(onBrandColor: false).frame(width: 40, height: 46)
@@ -865,8 +867,9 @@ private struct TunnelInspector: View {
     @ViewBuilder private func datum(_ title: String, values: [String]) -> some View {
         if !values.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline).foregroundStyle(.primary)
+                Text(title).font(.subheadline).foregroundStyle(.primary).accessibilityHidden(true)
                 Text(values.joined(separator: ", ")).font(.system(.body, design: .monospaced)).textSelection(.enabled)
+                    .accessibilityLabel(title).accessibilityValue(values.joined(separator: ", "))
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
     }
@@ -879,6 +882,7 @@ private struct InspectorSurface: ViewModifier {
 }
 
 private struct PeerSummary: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     let peer: PeerConfiguration
     let runtime: PeerConfiguration?
 
@@ -900,8 +904,10 @@ private struct PeerSummary: View {
         } label: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(peer.endpoint?.stringRepresentation ?? String(peer.publicKey.base64Key.prefix(12)) + "…")
-                    .font(.system(.body, design: .monospaced)).lineLimit(2)
-                Text(routeSummary).font(.caption).foregroundStyle(.primary).lineLimit(2)
+                    .font(.system(.body, design: .monospaced)).foregroundStyle(.primary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
+                Text(routeSummary).font(.caption).foregroundStyle(.primary)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
             }.padding(.vertical, 10)
         }
     }

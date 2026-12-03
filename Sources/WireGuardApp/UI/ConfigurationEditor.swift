@@ -166,11 +166,11 @@ struct ConfigurationEditor: View {
             Label(tr(creating ? "editorImportFile" : "editorExportFile"),
                   systemImage: creating ? "square.and.arrow.down" : "square.and.arrow.up")
         }
-        .modifier(EditorTransferStyle()).accessibilityIdentifier(creating ? "editor-import" : "editor-export")
+        .foregroundStyle(.primary).modifier(EditorTransferStyle()).accessibilityIdentifier(creating ? "editor-import" : "editor-export")
         Button(action: editSource) {
             Label(tr("editorEditSource"), systemImage: "chevron.left.forwardslash.chevron.right")
         }
-        .modifier(EditorTransferStyle()).accessibilityIdentifier("editor-source")
+        .foregroundStyle(.primary).modifier(EditorTransferStyle()).accessibilityIdentifier("editor-source")
     }
 
     private var interfaceSection: some View {
@@ -652,19 +652,26 @@ private struct CompactEditorActionStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     @ScaledMetric(relativeTo: .body) private var touchSize: CGFloat = 44
 
+    // Keep white confirmation text legible on the tinted capsule, including the
+    // bright portions of Liquid Glass. UIKit supplies the high-contrast blue.
+    private var confirmationTint: Color {
+        let traits = UITraitCollection(traitsFrom: [UITraitCollection(userInterfaceStyle: .light), UITraitCollection(accessibilityContrast: .high)])
+        return Color(UIColor.systemBlue.resolvedColor(with: traits))
+    }
+
     func makeBody(configuration: Configuration) -> some View {
         let label = configuration.label.font(.body.weight(.medium))
             .padding(.horizontal, 14).padding(.vertical, 6)
         Group {
             if #available(iOS 26, *) {
                 if prominent {
-                    label.foregroundStyle(.white).glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
+                    label.foregroundStyle(.white).glassEffect(.regular.tint(confirmationTint).interactive(), in: .capsule)
                 } else {
-                    label.glassEffect(.regular.interactive(), in: .capsule)
+                    label.foregroundStyle(.primary).glassEffect(.regular.interactive(), in: .capsule)
                 }
             } else {
-                label.foregroundStyle(prominent ? Color.white : Color.accentColor)
-                    .background(prominent ? Color.accentColor : Color.secondary.opacity(0.13), in: Capsule())
+                label.foregroundStyle(prominent ? Color.white : Color.primary)
+                    .background(prominent ? confirmationTint : Color.secondary.opacity(0.13), in: Capsule())
             }
         }
         .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
@@ -683,6 +690,7 @@ private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
 
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var widthClass
+    @Environment(\.dynamicTypeSize) private var headerTypeSize
     #endif
 
     var body: some View {
@@ -712,11 +720,24 @@ private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
 
     private var compactEditor: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                cancel.buttonStyle(CompactEditorActionStyle(prominent: false))
-                Text(verbatim: title).font(.headline).multilineTextAlignment(.center)
-                    .lineLimit(2).frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
-                confirm.buttonStyle(CompactEditorActionStyle(prominent: true))
+            Group {
+                if headerTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: title).font(.headline).accessibilityAddTraits(.isHeader)
+                        HStack {
+                            cancel.buttonStyle(CompactEditorActionStyle(prominent: false))
+                            Spacer()
+                            confirm.buttonStyle(CompactEditorActionStyle(prominent: true))
+                        }
+                    }
+                } else {
+                    HStack(spacing: 8) {
+                        cancel.buttonStyle(CompactEditorActionStyle(prominent: false))
+                        Text(verbatim: title).font(.headline).multilineTextAlignment(.center)
+                            .lineLimit(2).frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+                        confirm.buttonStyle(CompactEditorActionStyle(prominent: true))
+                    }
+                }
             }
             .padding(.horizontal, 16).padding(.vertical, 8)
             .background(.bar)

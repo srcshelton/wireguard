@@ -18,6 +18,12 @@ final class WindowLifecycleTests: XCTestCase {
         return (app, bundle)
     }
 
+    func testSourceEditingAndPersistence() throws {
+        continueAfterFailure = false
+        let (app, _) = try launchFixture()
+        try exerciseSourceEditor(in: app)
+    }
+
     func testFileMenuOffersTheArchiveFormatsInTheSavePanel() throws {
         continueAfterFailure = false
         let (app, _) = try launchFixture()
@@ -169,49 +175,106 @@ final class WindowLifecycleTests: XCTestCase {
 import UIKit
 import XCTest
 
-final class TabletEditorTests: XCTestCase {
-    func testEditSourceWithKeyboardAndReturnToSelectedTunnel() throws {
-        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Uses the full-width tablet sidebar")
+final class MobileSourceEditorTests: XCTestCase {
+    func testSourceEditingAndPersistence() throws {
         continueAfterFailure = false
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
         let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         addTeardownBlock { app.terminate() }
-        let profile = app.descendants(matching: .any).matching(identifier: "profile-Studio").firstMatch
-        XCTAssertTrue(profile.waitForExistence(timeout: 10))
-        profile.tap()
-        let edit = app.buttons["Edit"].firstMatch
-        XCTAssertTrue(edit.waitForExistence(timeout: 5))
-        edit.tap()
-        let name = app.textFields["configuration-name"].firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 5))
-        XCTAssertEqual(name.value as? String, "Studio")
-        XCTAssertGreaterThan(name.frame.minX, profile.frame.maxX)
-        app.buttons["editor-source"].firstMatch.tap()
-        let source = app.textViews["configuration-source"].firstMatch
-        XCTAssertTrue(source.waitForExistence(timeout: 5))
-        let cancel = app.buttons["editor-source-cancel"].firstMatch
-        let apply = app.buttons["editor-source-apply"].firstMatch
-        XCTAssertTrue(cancel.isHittable && apply.isHittable)
-        XCTAssertLessThan(cancel.frame.maxX, apply.frame.minX)
-        // Both the adaptive sheet header and its source field are inset.
-        // The compact sheet can appear inside a regular-width iPad window.
-        XCTAssertGreaterThanOrEqual(cancel.frame.minX, source.frame.minX - 4)
-        XCTAssertLessThanOrEqual(apply.frame.maxX, source.frame.maxX + 4)
-        source.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.04)).tap()
-        source.typeText("\nUnknownSetting = invalid\n")
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(cancel.isHittable && apply.isHittable)
-        apply.tap()
-        XCTAssertTrue(app.staticTexts["configuration-source-error"].firstMatch.waitForExistence(timeout: 5))
-        cancel.tap()
-        XCTAssertTrue(source.waitForNonExistence(timeout: 5))
-        XCTAssertEqual(name.value as? String, "Studio")
-        app.buttons["editor-cancel"].firstMatch.tap()
-        let selected = app.staticTexts["tunnel-hero-name"].firstMatch
-        XCTAssertTrue(selected.waitForExistence(timeout: 5))
-        XCTAssertEqual(selected.label, "Studio")
+        try exerciseSourceEditor(in: app)
     }
 }
 #endif
+
+private func exerciseSourceEditor(in app: XCUIApplication) throws {
+    let profile = app.descendants(matching: .any).matching(identifier: "profile-Studio").firstMatch
+    XCTAssertTrue(profile.waitForExistence(timeout: 10))
+    func press(_ element: XCUIElement) {
+        #if os(macOS)
+        element.click()
+        #else
+        element.tap()
+        #endif
+    }
+    press(profile)
+    func edit() {
+        #if os(macOS)
+        app.typeKey("e", modifierFlags: .command)
+        #else
+        let button = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        button.tap()
+        #endif
+    }
+    edit()
+    let name = app.textFields["configuration-name"].firstMatch
+    XCTAssertTrue(name.waitForExistence(timeout: 5))
+    XCTAssertEqual(name.value as? String, "Studio")
+    #if os(iOS)
+    if UIDevice.current.userInterfaceIdiom == .pad && profile.exists && profile.isHittable {
+        XCTAssertGreaterThan(name.frame.minX, profile.frame.maxX)
+    }
+    #endif
+
+    let source = app.textViews["configuration-source"].firstMatch
+    let sourceAction = app.buttons["editor-source"].firstMatch
+    let cancel = app.buttons["editor-source-cancel"].firstMatch
+    let apply = app.buttons["editor-source-apply"].firstMatch
+    let address = app.textFields["configuration-addresses"].firstMatch
+    let originalAddress = try XCTUnwrap(address.value as? String)
+    let newAddress = "192.0.2.228/32"
+    XCTAssertNotEqual(originalAddress, newAddress)
+
+    func enterSource(_ text: String) {
+        press(sourceAction)
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancel.isHittable && apply.isHittable)
+        XCTAssertLessThan(cancel.frame.maxX, apply.frame.minX)
+        #if os(iOS)
+        XCTAssertGreaterThanOrEqual(cancel.frame.minX, source.frame.minX - 4)
+        XCTAssertLessThanOrEqual(apply.frame.maxX, source.frame.maxX + 4)
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.04)).tap()
+        #else
+        source.click()
+        #endif
+        source.typeKey("a", modifierFlags: .command)
+        source.typeText(text)
+        #if os(iOS)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancel.isHittable && apply.isHittable)
+        #endif
+    }
+
+    // Only type a disposable fixture into the isolated preview. No real profile is read or exported.
+    let key = Data(repeating: 0x47, count: 32).base64EncodedString()
+    let valid = "[Interface]\nPrivateKey = \(key)\nAddress = \(newAddress)\n"
+    enterSource("[Interface]\nUnknownSetting = invalid\n")
+    press(apply)
+    XCTAssertTrue(app.staticTexts["configuration-source-error"].firstMatch.waitForExistence(timeout: 5))
+    press(cancel)
+    XCTAssertTrue(source.waitForNonExistence(timeout: 5))
+    XCTAssertEqual(address.value as? String, originalAddress)
+
+    enterSource(valid)
+    press(apply)
+    XCTAssertTrue(source.waitForNonExistence(timeout: 5))
+    #if os(iOS)
+    XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+    #endif
+    XCTAssertEqual(address.value as? String, newAddress)
+    press(app.buttons["editor-save"].firstMatch)
+    XCTAssertTrue(name.waitForNonExistence(timeout: 5))
+    let selected = app.staticTexts["tunnel-hero-name"].firstMatch
+    XCTAssertTrue(selected.waitForExistence(timeout: 5))
+    #if os(macOS)
+    XCTAssertEqual(selected.value as? String, "Studio")
+    #else
+    XCTAssertEqual(selected.label, "Studio")
+    #endif
+    edit()
+    XCTAssertTrue(address.waitForExistence(timeout: 5))
+    XCTAssertEqual(address.value as? String, newAddress)
+    press(app.buttons["editor-cancel"].firstMatch)
+}

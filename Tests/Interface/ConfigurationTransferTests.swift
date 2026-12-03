@@ -427,10 +427,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
             if !target.isEmpty && viewport.intersects(target) && element.isHittable { return }
             // Focusing a field can scroll past the next control, especially on the outer display.
             let towardBottom = target.isEmpty || target.midY > viewport.midY
-            let top = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-            let bottom = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
-            let start = towardBottom ? bottom : top
-            start.press(forDuration: 0.1, thenDragTo: towardBottom ? top : bottom, withVelocity: .slow, thenHoldForDuration: 0.1)
+            if towardBottom { scroller.swipeUp(velocity: .slow) } else { scroller.swipeDown(velocity: .slow) }
         }
         XCTFail("Could not reveal \(element.identifier) at \(element.frame) in \(scroller.frame)")
     }
@@ -438,7 +435,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
     func testNumericPortKeyboardCanBeDismissed() {
         let app = mobileApp()
         app.buttons["Add a tunnel"].firstMatch.tap()
-        let form = app.scrollViews.firstMatch
+        let form = app.scrollViews.containing(.textField, identifier: "configuration-name").firstMatch
         let advanced = app.buttons["editor-advanced"]
         reveal(advanced, in: form)
         advanced.tap()
@@ -451,14 +448,10 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
-        if done.isHittable {
-            done.tap()
-        } else {
-            // On iPad the keyboard accessory can sit outside the floating editor sheet.
-            let origin = keyboard.coordinate(withNormalizedOffset: .zero)
-            let offset = CGVector(dx: done.frame.midX - keyboard.frame.minX, dy: done.frame.midY - keyboard.frame.minY)
-            origin.withOffset(offset).tap()
-        }
+        // The accessory belongs to the keyboard window, including when the editor is a floating sheet.
+        let origin = keyboard.coordinate(withNormalizedOffset: .zero)
+        let offset = CGVector(dx: done.frame.midX - keyboard.frame.minX, dy: done.frame.midY - keyboard.frame.minY)
+        origin.withOffset(offset).tap()
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
     }
@@ -491,7 +484,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(sourceView.waitForExistence(timeout: 5))
         app.buttons["editor-source-cancel"].firstMatch.tap()
         XCTAssertTrue(sourceView.waitForNonExistence(timeout: 5))
-        let form = app.scrollViews.firstMatch
+        let form = app.scrollViews.containing(.textField, identifier: "configuration-name").firstMatch
         let matchDomain = app.textFields["configuration-match-domains"].firstMatch
         let addDomain = app.buttons["configuration-match-domains-add"].firstMatch
         reveal(addDomain, in: form)
@@ -590,7 +583,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
         let name = app.textFields["configuration-name"].firstMatch
         let adopted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Home"), object: name)
         XCTAssertEqual(XCTWaiter.wait(for: [adopted], timeout: 5), .completed)
-        let scroll = app.scrollViews.firstMatch
+        let scroll = app.scrollViews.containing(.textField, identifier: "configuration-name").firstMatch
         let address = app.textFields["configuration-addresses"].firstMatch
         reveal(address, in: scroll)
         XCTAssertEqual(address.value as? String, "10.24.0.2/32")
@@ -680,6 +673,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
         let picker = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier == %@", ["Cancel", "Close"], "CloseButton")).firstMatch
         XCTAssertTrue(picker.wait(for: \.isHittable, toEqual: true, timeout: 90))
         picker.tap()
+        XCTAssertTrue(picker.waitForNonExistence(timeout: 10))
         XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 8))
         XCTAssertFalse(app.tables["tools-profile-list"].exists)
     }

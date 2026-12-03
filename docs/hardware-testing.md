@@ -39,7 +39,7 @@ Use Xcode 27.2 with an installed iOS 27.1-or-later simulator runtime. Check
 `xcrun simctl list runtimes` and select a dedicated iPhone Duo in Device Hub.
 Build the isolated app with `make build-simulator SIGNING=adhoc`, then drag
 `.build/apple/simulator/WireGuard.app` onto that booted simulator. The
-automated smoke test is `python3 scripts/test-simulators.py duo`. It uses its
+automated interface suite is `python3 scripts/test-simulators.py duo`. It uses its
 own disposable device. A runtime skip leaves pose qualification outstanding.
 
 Apple illustrates six physical poses. Rotating the closed device adds a second outer-display layout. Keep the same selected preview profile through all seven checks. Device Hub provides Closed, Partially Open and Open controls, rotation and a hinge-angle slider. Record the active display and orientation for each observation. [Apple’s device poses](https://support.apple.com/guide/iphone/pose-iphone-duo-iphv3p93k1bm/ios) · [Device Hub controls](https://developer.apple.com/documentation/xcode/interacting-with-your-app-in-device-hub)
@@ -123,9 +123,7 @@ input with the software keyboard visible. Apply and Cancel remained inside
 the sheet, Apply rejected an unknown setting, and cancelling returned to the
 same profile. All connection changes in these UI checks were simulated.
 
-A fresh Duo simulator ran the canonical suite with the outer display active.
-All six mobile tasks passed. The iPad-only source editor test skipped on Duo
-and passed in the separate iPad run.
+The earlier six-task suite passed on the Duo’s outer display. Build 28 runs the same mobile suite on iPhone, iPad and Duo, including source editing on all three. The iPad run uses accessibility-large Dynamic Type. The hosted job for each destination records its XCTest counts.
 
 ## Storage compatibility
 

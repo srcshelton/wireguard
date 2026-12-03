@@ -190,7 +190,13 @@ final class MobileSourceEditorTests: XCTestCase {
 
 private func exerciseSourceEditor(in app: XCUIApplication) throws {
     let profile = app.descendants(matching: .any).matching(identifier: "profile-Studio").firstMatch
-    XCTAssertTrue(profile.waitForExistence(timeout: 10))
+    #if os(iOS)
+    if UIDevice.current.userInterfaceIdiom == .pad {
+        let showSidebar = app.buttons["Show Sidebar"].firstMatch
+        if showSidebar.exists && showSidebar.isHittable { showSidebar.tap() }
+    }
+    #endif
+    XCTAssertTrue(profile.wait(for: \.isHittable, toEqual: true, timeout: 10))
     func press(_ element: XCUIElement) {
         #if os(macOS)
         element.click()
@@ -199,6 +205,9 @@ private func exerciseSourceEditor(in app: XCUIApplication) throws {
         #endif
     }
     press(profile)
+    let studio = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND (label == %@ OR value == %@)",
+                                                      "tunnel-hero-name", "Studio", "Studio")).firstMatch
+    XCTAssertTrue(studio.waitForExistence(timeout: 5))
     func edit() {
         #if os(macOS)
         app.typeKey("e", modifierFlags: .command)

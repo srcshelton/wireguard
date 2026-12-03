@@ -50,12 +50,9 @@ def test_family(family, runtimes):
     print(f"Testing {name} on {runtime['name']} ({udid})", flush=True)
     try:
         subprocess.run(SIM + ["bootstatus", udid, "-b"], check=True, timeout=420)
-        if family == "iphone":
-            test_scan_name(udid)
-            subprocess.run([ROOT / "scripts/test-dns.sh", udid], check=True)
+        test_scan_name(udid)
+        subprocess.run([ROOT / "scripts/test-dns.sh", udid], check=True)
         subprocess.run(SIM + ["install", udid, ROOT / ".build/apple/simulator/WireGuard.app"], check=True)
-        if family == "iphone":
-            subprocess.run([ROOT / "scripts/test-dns.sh", udid], check=True)
         if family == "ipad":
             subprocess.run(SIM + ["ui", udid, "content_size", "accessibility-large"], check=True)
         subprocess.run([ROOT / "scripts/test-interface.sh", udid], check=True)
@@ -72,22 +69,25 @@ def main():
     parser.add_argument("families", choices=["all", "iphone", "ipad", "duo"], nargs="?", default="all")
     options = parser.parse_args()
     families = ["iphone", "ipad", "duo"] if options.families == "all" else [options.families]
-    tested = False
+    unavailable = []
     failures = []
     for family in families:
         data = json.loads(subprocess.check_output(SIM + ["list", "runtimes", "--json"]))
         runtimes = sorted((r for r in data["runtimes"] if r["isAvailable"] and r["name"].startswith("iOS ")),
                           key=lambda r: tuple(map(int, r["version"].split("."))), reverse=True)
         try:
-            if test_family(family, runtimes):
-                tested = True
+            if not test_family(family, runtimes):
+                unavailable.append(family)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             print(f"{family} failed: {error}", file=sys.stderr, flush=True)
             failures.append(family)
     if failures:
         print("Failed simulator families: " + ", ".join(failures), file=sys.stderr)
         return 1
-    return 0 if tested else 77
+    if unavailable:
+        print("Unavailable simulator families: " + ", ".join(unavailable), file=sys.stderr)
+        return 77
+    return 0
 
 
 if __name__ == "__main__":

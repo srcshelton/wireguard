@@ -94,7 +94,7 @@ jobs:
     if: github.event_name != 'push' || startsWith(github.ref, 'refs/heads/qualification/')
     needs: build
     runs-on: macos-15-intel
-    timeout-minutes: 15
+    timeout-minutes: 55
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     steps:
@@ -148,16 +148,32 @@ jobs:
 
   interface:
     if: github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || startsWith(github.ref, 'refs/heads/qualification/')
+    name: Interface (${{ matrix.target }})
+    needs: build
     runs-on: xcode-27
     timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [macos, iphone, ipad, duo]
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      PROFILE: ${{ matrix.target == 'macos' && 'preview' || 'simulator' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
-          go-version: '1.27.4'
-          cache: false
-      - run: make test-ui SIGNING=adhoc
+          name: local-${{ env.PROFILE }}
+          path: .build/apple/${{ env.PROFILE }}
+      - name: Verify the packaged preview
+        run: |
+          cd ".build/apple/$PROFILE"
+          shasum -a 256 -c SHA256SUMS
+          ditto -xk "WireGuard-$PROFILE.zip" .
+          codesign --verify --deep --strict WireGuard.app
+      - if: matrix.target == 'macos'
+        run: scripts/test-interface.sh macos
+      - if: matrix.target != 'macos'
+        run: python3 scripts/test-simulators.py ${{ matrix.target }}

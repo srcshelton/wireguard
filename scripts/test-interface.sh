@@ -50,8 +50,32 @@ else
     # Keep individual control assertions bounded while allowing that OS wait.
     allowance=300
 fi
+status=0
 xcodebuild test -project Tests/Interface/Interface.xcodeproj -scheme Interface \
     -sdk "$sdk" -destination "$destination" -parallel-testing-enabled NO \
     -derivedDataPath ".build/interface-tests/$sdk" -resultBundlePath "$work/interface.xcresult" \
     -test-timeouts-enabled YES -default-test-execution-time-allowance "$allowance" \
-    -maximum-test-execution-time-allowance "$allowance"
+    -maximum-test-execution-time-allowance "$allowance" || status=$?
+if [[ -d $work/interface.xcresult ]]; then
+    xcrun xcresulttool get test-results summary --path "$work/interface.xcresult" > "$work/summary.json"
+    python3 - "$work/summary.json" <<'PY'
+import json
+import os
+import sys
+
+with open(sys.argv[1]) as stream:
+    results = json.load(stream)
+for item in results["devicesAndConfigurations"]:
+    device = item["device"]
+    summary = (f'{device["modelName"]} ({device["platform"]} {device["osVersion"]}): '
+               f'{item["passedTests"]} passed, {item["failedTests"]} failed, '
+               f'{item["skippedTests"]} skipped.')
+    print(summary)
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a") as stream:
+            print(summary, file=stream)
+if not results["totalTestCount"] or results["skippedTests"]:
+    sys.exit("The complete interface suite did not execute on this destination.")
+PY
+fi
+exit "$status"

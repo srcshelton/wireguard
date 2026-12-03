@@ -123,11 +123,17 @@ struct SettingsSection<Content: View>: View {
         self.title = title
         self.content = content
     }
+    private var heading: some View {
+        Text(verbatim: title)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     var body: some View {
         if #available(macOS 13, *) {
-            Section { content() } header: { Text(title) }
+            Section { content() } header: { heading }
         } else {
-            GroupBox(label: Text(title).font(.headline)) {
+            GroupBox(label: heading.font(.headline)) {
                 VStack(alignment: .leading, spacing: 12, content: content)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(8)
             }

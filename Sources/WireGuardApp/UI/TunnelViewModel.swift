@@ -514,23 +514,18 @@ class TunnelViewModel {
     }
 
     func appendEmptyPeer() {
-        let peer = PeerData(index: peersData.count)
-        peersData.append(peer)
-        for peer in peersData {
-            peer.numberOfPeers = peersData.count
-            peer.updateExcludePrivateIPsFieldState()
-        }
+        setPeers(peersData + [PeerData(index: peersData.count)])
     }
 
     func deletePeer(peer: PeerData) {
-        let removedPeer = peersData.remove(at: peer.index)
-        assert(removedPeer.index == peer.index)
-        for peer in peersData[peer.index ..< peersData.count] {
-            assert(peer.index > 0)
-            peer.index -= 1
-        }
-        for peer in peersData {
-            peer.numberOfPeers = peersData.count
+        setPeers(peersData.filter { $0 !== peer })
+    }
+
+    func setPeers(_ peers: [PeerData]) {
+        peersData = peers
+        for (index, peer) in peers.enumerated() {
+            peer.index = index
+            peer.numberOfPeers = peers.count
             peer.updateExcludePrivateIPsFieldState()
         }
     }

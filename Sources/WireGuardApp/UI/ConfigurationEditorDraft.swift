@@ -4,16 +4,20 @@ import UniformTypeIdentifiers
 
 final class ConfigurationEditorDraft: ObservableObject {
     @Published private(set) var model: TunnelViewModel
+    private(set) var peerRows: [TunnelViewModel.PeerData]
+    private var addedPeers = Set<ObjectIdentifier>()
     @Published var name: String
     private var serverText: String
     private var searchText: String
     private(set) var fieldsEdited = false
 
-    init(_ configuration: TunnelConfiguration) {
-        name = configuration.name ?? ""
-        serverText = configuration.interface.dns.map(\.stringRepresentation).joined(separator: ", ")
-        searchText = configuration.interface.dnsSearch.joined(separator: ", ")
-        model = TunnelViewModel(tunnelConfiguration: configuration)
+    init(_ configuration: TunnelConfiguration?) {
+        name = configuration?.name ?? ""
+        serverText = configuration?.interface.dns.map(\.stringRepresentation).joined(separator: ", ") ?? ""
+        searchText = configuration?.interface.dnsSearch.joined(separator: ", ") ?? ""
+        let loaded = TunnelViewModel(tunnelConfiguration: configuration)
+        peerRows = loaded.peersData
+        model = loaded
     }
 
     func markListStructureEdited() { fieldsEdited = true }
@@ -42,27 +46,53 @@ final class ConfigurationEditorDraft: ObservableObject {
     }
 
     func field(_ key: TunnelViewModel.PeerField, of peer: TunnelViewModel.PeerData) -> Binding<String> {
-        Binding(get: { peer[key] }, set: { value in self.changed(); peer[key] = value })
+        Binding(get: { peer[key] }, set: { value in
+            self.changed()
+            peer[key] = value
+            if self.addedPeers.contains(ObjectIdentifier(peer)) {
+                self.synchronizePeers()
+            }
+        })
     }
 
     func addPeer() -> TunnelViewModel.PeerData {
+        if let blank = peerRows.first(where: isBlankPeer) { return blank }
         changed()
-        model.appendEmptyPeer()
-        return model.peersData[model.peersData.count - 1]
+        let peer = TunnelViewModel.PeerData(index: peerRows.count)
+        addedPeers.insert(ObjectIdentifier(peer))
+        peerRows.append(peer)
+        return peer
+    }
+
+    // Untouched optional rows do not participate in validation or affect single-peer routing.
+    func isBlankPeer(_ peer: TunnelViewModel.PeerData) -> Bool {
+        addedPeers.contains(ObjectIdentifier(peer)) && peer.scratchpad.isEmpty
+    }
+
+    private func synchronizePeers() {
+        let populated = peerRows.filter { !isBlankPeer($0) }
+        if !populated.elementsEqual(model.peersData, by: { $0 === $1 }) {
+            model.setPeers(populated)
+        }
     }
 
     func remove(_ peer: TunnelViewModel.PeerData) {
-        guard model.peersData.contains(where: { $0 === peer }) else { return }
+        guard peerRows.contains(where: { $0 === peer }) else { return }
         changed()
-        model.deletePeer(peer: peer)
+        peerRows.removeAll { $0 === peer }
+        addedPeers.remove(ObjectIdentifier(peer))
+        synchronizePeers()
     }
 
     func replace(with configuration: TunnelConfiguration) {
         changed()
+        addedPeers.removeAll()
         name = configuration.name ?? ""
         serverText = configuration.interface.dns.map(\.stringRepresentation).joined(separator: ", ")
         searchText = configuration.interface.dnsSearch.joined(separator: ", ")
-        model = TunnelViewModel(tunnelConfiguration: configuration)
+        let loaded = TunnelViewModel(tunnelConfiguration: configuration)
+        peerRows = loaded.peersData
+        model = loaded
     }
 
     func validated() -> TunnelViewModel.SaveResult<TunnelConfiguration> {

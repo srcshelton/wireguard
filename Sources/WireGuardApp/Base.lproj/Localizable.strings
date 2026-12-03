@@ -515,6 +515,7 @@
 "macSettingsProfile" = "Profile";
 "macSettingsNoProfiles" = "No available profiles";
 "macSettingsOptions" = "Connection options";
+"macSettingsConnectionOptionsForProfile" = "Connection options for %@";
 "macSettingsConfigure" = "Configure…";
 "macSettingsRouting" = "Routing";
 "macSettingsDiagnostics" = "Diagnostics";

@@ -30,9 +30,9 @@ struct ConfigurationEditor: View {
     }
 
     private enum Confirmation: Identifiable {
-        case replace(TunnelConfiguration, skipped: Int), regenerate, remove(TunnelViewModel.PeerData)
+        case replace(TunnelConfiguration, skipped: Int), regenerate
         var id: String {
-            switch self { case .replace: return "replace"; case .regenerate: return "key"; case .remove: return "peer" }
+            switch self { case .replace: return "replace"; case .regenerate: return "key" }
         }
     }
 
@@ -171,43 +171,58 @@ struct ConfigurationEditor: View {
     }
 
     private var peerSection: some View {
-        section(tr("browserPeers")) {
-            ForEach(draft.model.peersData, id: \.selfID) { peer in
-                peerFields(peer)
-                Divider()
+        VStack(alignment: .leading, spacing: 10) {
+            ListAdditionHeading(title: tr("browserPeers"), label: tr("addPeerButtonTitle"), identifier: "editor-add-peer") {
+                expandedPeer = draft.addPeer().selfID
+            }.font(.headline)
+            if !draft.peerRows.isEmpty {
+                editorCard {
+                    ForEach(Array(draft.peerRows.enumerated()), id: \.element.selfID) { index, peer in
+                        if index > 0 { Divider() }
+                        peerFields(peer, index: index)
+                    }
+                }
             }
-            Button { expandedPeer = draft.addPeer().selfID } label: {
-                Label(tr("addPeerButtonTitle"), systemImage: "plus")
-            }.accessibilityIdentifier("editor-add-peer")
         }
     }
 
-    private func peerFields(_ peer: TunnelViewModel.PeerData) -> some View {
-        DisclosureGroup(isExpanded: Binding(get: { expandedPeer == peer.selfID }, set: { expandedPeer = $0 ? peer.selfID : nil })) {
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach([TunnelViewModel.PeerField.publicKey, .endpoint, .allowedIPs, .persistentKeepAlive, .preSharedKey], id: \.self) { key in
-                    if key == .allowedIPs {
-                        ConfigurationListField(key.localizedUIString, value: draft.field(key, of: peer),
-                                               placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs", structureEdited: draft.markListStructureEdited)
-                    } else {
-                        field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
+    private func peerFields(_ peer: TunnelViewModel.PeerData, index: Int) -> some View {
+        let title = peer[.endpoint].isEmpty ? tr(format: "editorPeerNumber", index + 1) : peer[.endpoint]
+        return HStack(alignment: .top, spacing: 8) {
+            DisclosureGroup(isExpanded: Binding(get: { expandedPeer == peer.selfID }, set: { expandedPeer = $0 ? peer.selfID : nil })) {
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach([TunnelViewModel.PeerField.publicKey, .endpoint, .allowedIPs, .persistentKeepAlive, .preSharedKey], id: \.self) { key in
+                        if key == .allowedIPs {
+                            ConfigurationListField(key.localizedUIString, value: draft.field(key, of: peer),
+                                                   placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs", structureEdited: draft.markListStructureEdited)
+                        } else {
+                            field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
+                        }
                     }
-                }
-                Button(tr("deletePeerButtonTitle"), role: .destructive) { confirmation = .remove(peer) }
-            }.padding(.vertical, 6)
-        } label: {
-            Text(peer[.endpoint].isEmpty ? tr(format: "editorPeerNumber", peer.index + 1) : peer[.endpoint])
-                .lineLimit(2)
+                }.padding(.vertical, 6)
+            } label: {
+                Text(verbatim: title).lineLimit(2)
+            }
+            ListEntryRemovalButton(value: draft.isBlankPeer(peer) ? "" : title,
+                                   label: tr("deletePeerButtonTitle"),
+                                   identifier: "editor-remove-peer") {
+                if expandedPeer == peer.selfID { expandedPeer = nil }
+                draft.remove(peer)
+            }
         }
     }
 
     private func section<Content: View>(_ title: String, @ViewBuilder fields: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title).font(.headline).accessibilityAddTraits(.isHeader)
-            VStack(alignment: .leading, spacing: 12, content: fields)
-                .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
+            editorCard(fields)
         }
+    }
+
+    private func editorCard<Content: View>(@ViewBuilder _ fields: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 12, content: fields)
+            .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
     }
 
     private func field(_ label: String, _ text: Binding<String>, id: String, secret: Bool = false, focusName: Bool = false) -> some View {
@@ -347,10 +362,6 @@ struct ConfigurationEditor: View {
                 guard let key = PrivateKey.generate() else { errorMessage = tr("keyGenerationFailed"); return }
                 draft.field(.privateKey).wrappedValue = key.base64Key
             }, secondaryButton: cancel)
-        case .remove(let peer):
-            return Alert(title: Text(tr("deletePeerConfirmationAlertMessage")), primaryButton: .destructive(Text(tr("tunnelsListDeleteButtonTitle"))) {
-                draft.remove(peer)
-            }, secondaryButton: cancel)
         }
     }
 
@@ -426,15 +437,9 @@ struct ConfigurationListField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.subheadline).foregroundStyle(.secondary)
-                Spacer()
-                Button(action: appendRow) {
-                    listControl("plus.circle")
-                }
-                .buttonStyle(.borderless).accessibilityLabel(tr(format: "editorAddListEntry", title))
-                .accessibilityIdentifier(identifier + "-add")
-            }
+            ListAdditionHeading(title: title, label: tr(format: "editorAddListEntry", title),
+                                identifier: identifier + "-add", add: appendRow)
+                .font(.subheadline)
             ForEach(Array(rows.entries.enumerated()), id: \.element.id) { index, entry in
                 HStack(spacing: 8) {
                     TextField(placeholder, text: Binding(get: {
@@ -476,11 +481,36 @@ struct ConfigurationListField: View {
         focused = rows.append()
         if rows.entries.count != count { structureEdited() }
     }
+}
 
-    private func listControl(_ symbol: String) -> some View {
+struct ListAdditionHeading: View {
+    let title: String
+    let label: String
+    let identifier: String
+    let add: () -> Void
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Text(verbatim: title)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier(identifier + "-heading")
+            Button(action: add) { ListControlIcon(symbol: "plus.circle") }
+                .buttonStyle(.borderless)
+                .accessibilityLabel(label)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
+private struct ListControlIcon: View {
+    let symbol: String
+    var body: some View {
         Image(systemName: symbol)
+            .font(.body)
             #if os(iOS)
             .frame(minWidth: 44, minHeight: 44)
+            #else
+            .frame(minWidth: 22, minHeight: 22)
             #endif
             .contentShape(Rectangle())
     }
@@ -493,20 +523,16 @@ struct ListEntryRemovalButton: View {
     let remove: () -> Void
     @State private var confirming = false
 
-    private var icon: some View {
-        Image(systemName: "minus.circle")
-            #if os(iOS)
-            .frame(minWidth: 44, minHeight: 44)
-            #endif
-    }
+    private var icon: some View { ListControlIcon(symbol: "minus.circle") }
 
     var body: some View {
         if value.isEmpty {
             icon.hidden().accessibilityHidden(true).allowsHitTesting(false)
         } else {
-            Button { confirming = true } label: { icon.contentShape(Rectangle()) }
+            Button { confirming = true } label: { icon }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(label)
+                .accessibilityValue(Text(verbatim: value))
                 .accessibilityIdentifier(identifier)
                 .confirmationDialog(Text(verbatim: label), isPresented: $confirming, titleVisibility: .visible) {
                     Button(tr("tunnelsListDeleteButtonTitle"), role: .destructive, action: remove)

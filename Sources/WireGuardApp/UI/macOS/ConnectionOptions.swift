@@ -84,64 +84,23 @@ private struct ConnectionOptionsForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(tr("macSettingsOptions")).font(.title2.bold()).padding([.top, .horizontal], 20)
+            Text(tr(format: "macSettingsConnectionOptionsForProfile", tunnel.name))
+                .font(.title2.bold()).fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader).accessibilityIdentifier("connection-options-title")
+                .padding([.top, .horizontal], 20)
             SettingsForm {
-                SettingsSection("macSettingsProfile") {
+                SettingsSection(title: tr(format: "macSettingsOnDemandForProfile", tunnel.name)) {
                     Picker(tr("macSettingsProfile"), selection: Binding(get: { tunnel }, set: chooseProfile)) {
                         ForEach(manager.tunnels.filter(\.isTunnelAvailableToUser), id: \.self) { Text($0.name).tag($0) }
                     }.accessibilityIdentifier("connection-profile")
-                }
-                SettingsSection(title: tr(format: "macSettingsOnDemandForProfile", tunnel.name)) {
                     Toggle(tr("tunnelOnDemandEthernet"), isOn: $ethernet).accessibilityIdentifier("on-demand-ethernet")
                     Toggle(tr("tunnelOnDemandWiFi"), isOn: $wifi).accessibilityIdentifier("on-demand-wifi")
-                }
-                if wifi {
-                    SettingsSection("macSettingsWiFiNetworks") {
-                        WiFiNetworkRulePicker(selection: $ssidRule)
-                            .fixedSize(horizontal: true, vertical: true)
-                        if ssidRule != .anySSID {
-                            ForEach(networks) { network in
-                                let id = network.id
-                                HStack {
-                                    TextField(tr("macSettingsNetworkName"), text: Binding(get: {
-                                        networks.first(where: { $0.id == id })?.name ?? ""
-                                    }, set: { name in
-                                        guard let index = networks.firstIndex(where: { $0.id == id }) else { return }
-                                        networks[index].name = name
-                                        if name.isEmpty { networks.removeAll { $0.id != id && $0.name.isEmpty } }
-                                    }))
-                                        .accessibilityIdentifier("on-demand-network-name")
-                                        .focused($focusedNetwork, equals: id)
-                                    ListEntryRemovalButton(value: network.name, label: tr("macSettingsRemoveNetwork"),
-                                                           identifier: "remove-on-demand-network") {
-                                        guard let index = networks.firstIndex(where: { $0.id == id }) else { return }
-                                        networks.remove(at: index)
-                                        if focusedNetwork == id {
-                                            focusedNetwork = networks.dropFirst(index).first?.id ?? networks.last?.id
-                                        }
-                                    }
-                                }
-                            }
-                            Button {
-                                if let blank = networks.first(where: { $0.name.isEmpty }) {
-                                    focusedNetwork = blank.id
-                                    return
-                                }
-                                let network = NetworkName(name: "")
-                                networks.append(network)
-                                focusedNetwork = network.id
-                            } label: {
-                                Label(tr("macSettingsAddNetwork"), systemImage: "plus")
-                            }.accessibilityIdentifier("add-on-demand-network")
-                            if needsSSID {
-                                Text(tr("macSettingsNeedsNetwork")).font(.caption).foregroundStyle(.secondary)
-                            }
+                    if wifi { wifiOptions }
+                    if routeState.available {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(tr("macSettingsRouting")).font(.headline).accessibilityAddTraits(.isHeader)
+                            Toggle(tr("tunnelPeerExcludePrivateIPs"), isOn: $excludePrivate)
                         }
-                    }
-                }
-                if routeState.available {
-                    SettingsSection("macSettingsRouting") {
-                        Toggle(tr("tunnelPeerExcludePrivateIPs"), isOn: $excludePrivate)
                     }
                 }
             }
@@ -160,6 +119,59 @@ private struct ConnectionOptionsForm: View {
             Button(tr("macSettingsDiscardSwitch"), role: .destructive) { switchProfile(next) }
         } message: { next in Text(tr(format: "macSettingsSwitchDetail", tunnel.name, next.name)) }
         .onAppear { if original == nil { error = tr("configurationUnavailable") } }
+    }
+
+    private var wifiOptions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if ssidRule == .anySSID {
+                Text(tr("macSettingsWiFiNetworks")).font(.headline).accessibilityAddTraits(.isHeader)
+            } else {
+                ListAdditionHeading(title: tr("macSettingsWiFiNetworks"), label: tr("macSettingsAddNetwork"),
+                                    identifier: "add-on-demand-network", add: addNetwork)
+                    .font(.headline)
+            }
+            WiFiNetworkRulePicker(selection: $ssidRule).fixedSize(horizontal: true, vertical: true)
+            if ssidRule != .anySSID {
+                ForEach(networks) { network in networkRow(network) }
+                if needsSSID {
+                    Text(tr("macSettingsNeedsNetwork")).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
+    private func addNetwork() {
+        if let blank = networks.first(where: { $0.name.isEmpty }) {
+            focusedNetwork = blank.id
+        } else {
+            let network = NetworkName(name: "")
+            networks.append(network)
+            focusedNetwork = network.id
+        }
+    }
+
+    private func networkRow(_ network: NetworkName) -> some View {
+        let id = network.id
+        return HStack(spacing: 8) {
+            TextField(tr("macSettingsNetworkName"), text: Binding(get: {
+                networks.first(where: { $0.id == id })?.name ?? ""
+            }, set: { name in
+                guard let index = networks.firstIndex(where: { $0.id == id }) else { return }
+                networks[index].name = name
+                if name.isEmpty { networks.removeAll { $0.id != id && $0.name.isEmpty } }
+            }))
+            .textFieldStyle(.roundedBorder)
+            .accessibilityIdentifier("on-demand-network-name")
+            .focused($focusedNetwork, equals: id)
+            ListEntryRemovalButton(value: network.name, label: tr("macSettingsRemoveNetwork"),
+                                   identifier: "remove-on-demand-network") {
+                guard let index = networks.firstIndex(where: { $0.id == id }) else { return }
+                networks.remove(at: index)
+                if focusedNetwork == id {
+                    focusedNetwork = networks.dropFirst(index).first?.id ?? networks.last?.id
+                }
+            }
+        }
     }
 
     private func save() {

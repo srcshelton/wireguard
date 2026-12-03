@@ -76,6 +76,18 @@ private enum CheckStorage {
         precondition(choices.profiles == [original] && choices.skipped == 2)
         precondition(ConfigurationArchiveChoices([nil]).profiles.isEmpty)
         let draft = ConfigurationEditorDraft(original)
+        let pending = draft.addPeer()
+        precondition(draft.addPeer() === pending && draft.isBlankPeer(pending))
+        precondition(draft.model.peersData.count == 1)
+        guard case .saved(let untouched) = draft.validated(), untouched == original else {
+            preconditionFailure("A blank peer changed the saved configuration")
+        }
+        draft.field(.endpoint, of: pending).wrappedValue = "other.example:51820"
+        precondition(!draft.isBlankPeer(pending) && draft.model.peersData.count == 2)
+        guard case .error = draft.validated() else { preconditionFailure("Accepted a partially filled peer without its key") }
+        draft.field(.endpoint, of: pending).wrappedValue = ""
+        precondition(draft.isBlankPeer(pending) && draft.model.peersData.count == 1)
+        draft.remove(pending)
         draft.field(.addresses).wrappedValue = "192.0.2.20/32, 2001:db8::20/128"
         draft.dnsList(servers: true).wrappedValue = "192.0.2.53, 2001:db8::53"
         draft.dnsList(servers: false).wrappedValue = "office.example, lab.example"

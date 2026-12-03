@@ -28,8 +28,7 @@ final class ConfigurationTransferTests: XCTestCase {
         let name = app.textFields["configuration-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         try attachConcealedEditor(app, title: "New configuration")
-        name.click()
-        name.typeText("Keep this draft")
+        enterDraftName("Keep this draft", in: name, app: app)
 
         let importFile = {
             app.buttons["editor-import"].click()
@@ -166,8 +165,7 @@ final class ConfigurationTransferTests: XCTestCase {
         add.click()
         let name = app.textFields["configuration-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
-        name.click()
-        name.typeText("Original draft")
+        enterDraftName("Original draft", in: name, app: app)
         let choose = {
             app.buttons["editor-import"].click()
             self.goTo(archive, in: app)
@@ -208,7 +206,7 @@ final class ConfigurationTransferTests: XCTestCase {
         let file = directory.appendingPathComponent("OptionsSample.conf")
         let key = Curve25519.KeyAgreement.PrivateKey().rawRepresentation.base64EncodedString()
         let peer = Curve25519.KeyAgreement.PrivateKey().publicKey.rawRepresentation.base64EncodedString()
-        let config = "[Interface]\nPrivateKey = \(key)\nDNS = 10.8.0.53\n[Peer]\nPublicKey = \(peer)\nAllowedIPs = 0.0.0.0/0, 3fff:1::/64\n"
+        let config = "[Interface]\nPrivateKey = \(key)\nDNS = 10.8.0.53, office.example\nDNSMatchDomains = internal.example\n[Peer]\nPublicKey = \(peer)\nAllowedIPs = 0.0.0.0/0, 3fff:1::/64\n"
         XCTAssertTrue(FileManager.default.createFile(atPath: file.path, contents: Data(config.utf8), attributes: [.posixPermissions: 0o600]))
         app.launch()
         let addProfile = app.buttons["Add a tunnel"].firstMatch
@@ -226,6 +224,12 @@ final class ConfigurationTransferTests: XCTestCase {
         app.typeKey(.return, modifierFlags: [])
         let loaded = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "OptionsSample"), object: name)
         XCTAssertEqual(XCTWaiter.wait(for: [loaded], timeout: 5), .completed)
+        func verifyDNS() {
+            XCTAssertEqual(sheet.textFields["configuration-dns"].firstMatch.value as? String, "10.8.0.53")
+            XCTAssertEqual(sheet.textFields["configuration-search-domains"].firstMatch.value as? String, "office.example")
+            XCTAssertEqual(sheet.textFields["configuration-match-domains"].firstMatch.value as? String, "internal.example")
+        }
+        verifyDNS()
         let addPeer = sheet.buttons["editor-add-peer"].firstMatch
         let removePeer = sheet.buttons["editor-remove-peer"].firstMatch
         sheet.scrollViews.firstMatch.scroll(byDeltaX: 0, deltaY: -950)
@@ -263,6 +267,7 @@ final class ConfigurationTransferTests: XCTestCase {
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         app.typeKey("e", modifierFlags: .command)
         XCTAssertTrue(name.waitForExistence(timeout: 5))
+        verifyDNS()
         let advanced = sheet.buttons["editor-advanced"].firstMatch
         for _ in 0..<5 where !scroll.frame.contains(CGPoint(x: advanced.frame.midX, y: advanced.frame.midY)) {
             scroll.scroll(byDeltaX: 0, deltaY: advanced.frame.midY > scroll.frame.maxY ? -240 : 240)
@@ -302,6 +307,15 @@ final class ConfigurationTransferTests: XCTestCase {
         XCTAssertEqual(state(exclude), "1")
         try attachConcealedEditor(app, title: "Profile connection options")
         sheet.buttons["editor-cancel"].click()
+    }
+
+    private func enterDraftName(_ value: String, in field: XCUIElement, app: XCUIApplication) {
+        // AppKit exposes the sheet's text fields before the sheet can accept keyboard input.
+        app.activate()
+        XCTAssertTrue(field.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).click()
+        field.typeText(value)
+        XCTAssertEqual(field.value as? String, value)
     }
 
     private func goTo(_ url: URL, in app: XCUIApplication) {
@@ -431,8 +445,18 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertEqual(port.value as? String, "51820")
         let done = app.buttons["editor-keyboard-done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 5))
-        done.tap()
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        if done.isHittable {
+            done.tap()
+        } else {
+            // On iPad the keyboard accessory can sit outside the floating editor sheet.
+            let origin = keyboard.coordinate(withNormalizedOffset: .zero)
+            let offset = CGVector(dx: done.frame.midX - keyboard.frame.minX, dy: done.frame.midY - keyboard.frame.minY)
+            origin.withOffset(offset).tap()
+        }
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
     }
 
     func testProfileInspectorAndEditorSecondaryViews() {
@@ -464,6 +488,12 @@ final class MobileConfigurationEditorTests: XCTestCase {
         app.buttons["editor-source-cancel"].firstMatch.tap()
         XCTAssertTrue(sourceView.waitForNonExistence(timeout: 5))
         let form = app.scrollViews.firstMatch
+        let matchDomain = app.textFields["configuration-match-domains"].firstMatch
+        let addDomain = app.buttons["configuration-match-domains-add"].firstMatch
+        reveal(addDomain, in: form)
+        addDomain.tap()
+        matchDomain.typeText("private.example\n\n")
+        XCTAssertEqual(matchDomain.value as? String, "private.example")
         let advanced = app.buttons["editor-advanced"]
         reveal(advanced, in: form)
         advanced.tap()
@@ -500,9 +530,66 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(excluded.isEnabled)
         let wasExcluded = excluded.value as? String
         excluded.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        XCTAssertNotEqual(excluded.value as? String, wasExcluded)
+        let savedRouting = excluded.value as? String
+        XCTAssertNotEqual(savedRouting, wasExcluded)
+        app.buttons["editor-save"].tap()
+        XCTAssertTrue(edit.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        edit.tap()
+        reveal(matchDomain, in: form)
+        XCTAssertEqual(matchDomain.value as? String, "private.example")
+        let server = app.textFields["configuration-dns"].firstMatch
+        XCTAssertEqual(server.value as? String, "10.52.0.1")
+        reveal(demand, in: form)
+        demand.tap()
+        reveal(network, in: form)
+        XCTAssertEqual(wifi.value as? String, "1")
+        XCTAssertEqual(network.value as? String, "Example Wi-Fi")
+        reveal(routing, in: form)
+        routing.tap()
+        reveal(excluded, in: form)
+        XCTAssertEqual(excluded.value as? String, savedRouting)
         app.buttons["editor-cancel"].tap()
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
+    }
+
+    func testExportArchiveToFilesAndImportAProfileIntoADraft() {
+        let app = mobileApp()
+        let actions = app.buttons["browser-actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 10))
+        actions.tap()
+        app.buttons["Export Tunnels…"].firstMatch.tap()
+        app.buttons["Tar archive (gzip)"].firstMatch.tap()
+        let saveFile = app.buttons["Save"].firstMatch
+        XCTAssertTrue(saveFile.wait(for: \.isHittable, toEqual: true, timeout: 90))
+        saveFile.tap()
+        let add = app.buttons["Add a tunnel"].firstMatch
+        XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 15))
+        add.tap()
+        let importFile = app.buttons["editor-import"].firstMatch
+        XCTAssertTrue(importFile.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        importFile.tap()
+        let archive = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label BEGINSWITH[c] %@", "wireguard-export"
+        )).firstMatch
+        XCTAssertTrue(archive.wait(for: \.isHittable, toEqual: true, timeout: 90))
+        archive.tap()
+        let choices = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "archive-profile-"))
+        let home = choices.matching(NSPredicate(format: "label == %@", "Home")).firstMatch
+        XCTAssertTrue(home.wait(for: \.isHittable, toEqual: true, timeout: 10))
+        XCTAssertEqual(choices.count, 5)
+        home.tap()
+        let name = app.textFields["configuration-name"].firstMatch
+        let adopted = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Home"), object: name)
+        XCTAssertEqual(XCTWaiter.wait(for: [adopted], timeout: 5), .completed)
+        let scroll = app.scrollViews.firstMatch
+        let address = app.textFields["configuration-addresses"].firstMatch
+        reveal(address, in: scroll)
+        XCTAssertEqual(address.value as? String, "10.24.0.2/32")
+        let domain = app.textFields["configuration-match-domains"].firstMatch
+        reveal(domain, in: scroll)
+        XCTAssertEqual(domain.value as? String, "home.arpa")
+        app.buttons["editor-cancel"].tap()
+        XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
     func testSidebarBulkSelectionKeepsProfilesOnCancel() {
@@ -529,7 +616,21 @@ final class MobileConfigurationEditorTests: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
         }
         app.buttons["Cancel"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "profile-Home").firstMatch.exists)
+        let savedHome = app.descendants(matching: .any).matching(identifier: "profile-Home").firstMatch
+        XCTAssertTrue(savedHome.exists)
+        actions.tap()
+        app.buttons["Select Tunnels…"].firstMatch.tap()
+        let office = app.descendants(matching: .any).matching(identifier: "select-profile-Office").firstMatch
+        home.tap()
+        office.tap()
+        remove.tap()
+        let confirmation = app.buttons["confirm-remove-profile"].firstMatch
+        XCTAssertTrue(confirmation.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        confirmation.tap()
+        XCTAssertTrue(savedHome.waitForNonExistence(timeout: 5))
+        let remaining = app.descendants(matching: .any).matching(identifier: "profile-Travel").firstMatch
+        XCTAssertTrue(remaining.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "profile-Office").firstMatch.exists)
         XCTAssertFalse(app.tables["tools-profile-list"].exists)
     }
 

@@ -96,10 +96,15 @@ zero activity indicators, and the Files picker remained reachable.
 On the 669 × 951-point inner display, the new-profile draft retained its
 name with the software keyboard visible and both Save and Cancel reachable.
 To show the keyboard, focus an editable field. If necessary, use Device Hub’s
-**Toggle Software Keyboard** command. In this portrait layout, left and right automated drags from the
-home indicator produced app-switcher cards for Files and WireGuard. Neither
-attempt established two live side-by-side windows. True Split View and the
-partially open outer display in tent orientation remain outstanding.
+**Toggle Software Keyboard** command.
+
+On the landscape inner display, WireGuard occupied the left 469 × 669-point
+window in system Split View. After opening Travel and returning to the list,
+dragging the divider fully right restored Travel’s inspector and WireGuard
+artwork at 951 × 669 points with the sidebar hidden. The user moved the system
+divider in Device Hub and XCTest checked the app on both sides of the resize.
+Right-hand placement and the partially open outer display in tent orientation
+remain outstanding.
 
 On an iPad Pro 13-inch simulator running iOS 27.2, the source editor accepted
 input with the software keyboard visible. Apply and Cancel remained inside

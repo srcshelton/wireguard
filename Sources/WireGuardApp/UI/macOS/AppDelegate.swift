@@ -12,7 +12,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     var tunnelsTracker: TunnelsTracker?
     var statusItemController: StatusItemController?
 
-    private var aboutWindow: NSWindow?
+    private var aboutWindow: NSPanel?
     private let activityLog = ActivityLogAvailability()
     var manageTunnelsWindowObject: NSWindow?
     var onAppDeactivation: (() -> Void)?
@@ -193,10 +193,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 extension AppDelegate {
     @objc func aboutClicked() {
         if aboutWindow == nil {
-            let window = NSWindow(contentViewController: NSHostingController(rootView: MacAbout()))
+            let window = NSPanel(contentViewController: NSHostingController(rootView: MacAbout()))
             window.title = tr("macMenuAbout")
             window.identifier = NSUserInterfaceItemIdentifier("wireguard-about")
-            window.styleMask = [.titled, .closable, .miniaturizable]
+            window.styleMask = [.titled, .closable, .utilityWindow]
+            window.isExcludedFromWindowsMenu = true
+            window.tabbingMode = .disallowed
             window.isReleasedWhenClosed = false
             window.center()
             aboutWindow = window

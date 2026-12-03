@@ -156,6 +156,13 @@ struct TunnelBrowser: View {
         ConnectionOverview(manager: manager).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
     }
 
+    private func restoreInspector() {
+        if selection == nil, let previous = actions.lastInspected, manager.tunnels.contains(previous) {
+            selection = previous
+        }
+        selectInitialTunnel()
+    }
+
     private var measuredDetail: some View {
         detail.modifier(MobileColumnBounds(column: .detail))
     }
@@ -181,7 +188,12 @@ struct TunnelBrowser: View {
 
     @available(iOS 16, *)
     private var mobileList: some View {
-        List(selection: choosingProfiles ? nil : $actions.selection) {
+        let listSelection = Binding<TunnelContainer?>(get: { selection }, set: { tunnel in
+            // A split-view relayout can send a transient deselection as it rebuilds the list.
+            // A compact back navigation still needs to be able to return to the sidebar.
+            if tunnel != nil || compact { selection = tunnel }
+        })
+        return List(selection: choosingProfiles ? nil : listSelection) {
             if compact || choosingProfiles { overview }
             ForEach(manager.tunnels, id: \.self) { tunnel in
                 if choosingProfiles { selectionRow(tunnel) } else if !compact {
@@ -262,11 +274,14 @@ struct TunnelBrowser: View {
             sidebarOverlaysDetail = sidebar.intersection(detail).width > 1
         }
         .onAppear {
-            if !compact { selectInitialTunnel() }
+            if !compact { restoreInspector() }
             if selection != nil { compactShowsDetail = true }
             activityLog.start(url: FileManager.logFileURL)
         }
         .onDisappear { activityLog.stop() }
+        .onChange(of: compact) { isCompact in
+            if !isCompact { restoreInspector() }
+        }
         .onChange(of: actions.selection) { tunnel in
             compactShowsDetail = tunnel != nil
             if tunnel == nil { columns = .all }
@@ -275,6 +290,7 @@ struct TunnelBrowser: View {
         .onChange(of: manager.tunnels) { profiles in
             if let selection, !profiles.contains(selection) { self.selection = nil }
             chosenProfiles.formIntersection(profiles)
+            if !compact && selection == nil { restoreInspector() }
         }
         .fileImporter(isPresented: $importing, allowedContentTypes: TunnelArchiveFormat.importTypes, allowsMultipleSelection: true) { result in
             switch result {

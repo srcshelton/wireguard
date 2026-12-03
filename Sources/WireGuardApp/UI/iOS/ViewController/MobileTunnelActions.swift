@@ -8,7 +8,10 @@ import Combine
 final class MobileTunnelActions: NSObject, ObservableObject {
     let manager: TunnelsManager
     weak var host: UIViewController?
-    @Published var selection: TunnelContainer?
+    private(set) weak var lastInspected: TunnelContainer?
+    @Published var selection: TunnelContainer? {
+        didSet { if let selection { lastInspected = selection } }
+    }
     @Published private(set) var exporting = false
     private var exportFolder: URL?
 

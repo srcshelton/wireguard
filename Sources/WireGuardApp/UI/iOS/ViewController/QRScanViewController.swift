@@ -26,15 +26,29 @@ class QRScanViewController: UIViewController {
         tipLabel.numberOfLines = 0
         tipLabel.font = .preferredFont(forTextStyle: .body)
         tipLabel.adjustsFontForContentSizeCategory = true
-        tipLabel.textColor = .lightGray
+        tipLabel.textColor = .white
         tipLabel.textAlignment = .center
 
-        view.addSubview(tipLabel)
+        let tip = UIView()
+        tip.backgroundColor = UIColor.black.withAlphaComponent(0.78)
+        tip.layer.cornerRadius = 12
+        tip.layer.cornerCurve = .continuous
+        tip.directionalLayoutMargins = NSDirectionalEdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12)
+        tip.insetsLayoutMarginsFromSafeArea = false
+        tip.isUserInteractionEnabled = false
+        view.addSubview(tip)
+        tip.addSubview(tipLabel)
+        tip.translatesAutoresizingMaskIntoConstraints = false
         tipLabel.translatesAutoresizingMaskIntoConstraints = false
         NSLayoutConstraint.activate([
-            tipLabel.leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
-            tipLabel.trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
-            tipLabel.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -32)
+            tip.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            tip.leadingAnchor.constraint(greaterThanOrEqualTo: view.safeAreaLayoutGuide.leadingAnchor, constant: 16),
+            tip.trailingAnchor.constraint(lessThanOrEqualTo: view.safeAreaLayoutGuide.trailingAnchor, constant: -16),
+            tip.bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor, constant: -16),
+            tipLabel.leadingAnchor.constraint(equalTo: tip.layoutMarginsGuide.leadingAnchor),
+            tipLabel.trailingAnchor.constraint(equalTo: tip.layoutMarginsGuide.trailingAnchor),
+            tipLabel.topAnchor.constraint(equalTo: tip.layoutMarginsGuide.topAnchor),
+            tipLabel.bottomAnchor.constraint(equalTo: tip.layoutMarginsGuide.bottomAnchor)
         ])
 
         guard let videoCaptureDevice = AVCaptureDevice.default(for: .video),
@@ -84,6 +98,7 @@ class QRScanViewController: UIViewController {
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
+        previewLayer?.frame = view.bounds
 
         if let connection = previewLayer?.connection {
             let currentDevice = UIDevice.current

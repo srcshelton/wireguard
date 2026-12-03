@@ -366,7 +366,9 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertFalse(remove.exists)
         addAddress.tap()
         XCTAssertEqual(addresses.count, 1)
+        addresses.firstMatch.tap()
         addresses.firstMatch.typeText("1")
+        XCTAssertEqual(addresses.firstMatch.value as? String, "1")
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         addAddress.tap()
         XCTAssertEqual(addresses.count, 2)
@@ -444,20 +446,24 @@ final class MobileConfigurationEditorTests: XCTestCase {
         port.tap()
         port.typeText("51820")
         XCTAssertEqual(port.value as? String, "51820")
-        let done = app.buttons["editor-keyboard-done"].firstMatch
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         if UIDevice.current.userInterfaceIdiom == .pad {
-            XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
-            done.tap()
+            // iPad's full keyboard supplies its own dismissal key and supports Return.
+            let dismiss = keyboard.descendants(matching: .any).matching(NSPredicate(
+                format: "label IN[c] %@", ["Hide keyboard", "Dismiss keyboard"]
+            )).firstMatch
+            if dismiss.exists && dismiss.isHittable { dismiss.tap() } else { port.typeText("\n") }
         } else {
+            let done = app.buttons["editor-keyboard-done"].firstMatch
+            XCTAssertTrue(done.waitForExistence(timeout: 5))
             let origin = keyboard.coordinate(withNormalizedOffset: .zero)
             let offset = CGVector(dx: done.frame.midX - keyboard.frame.minX, dy: done.frame.midY - keyboard.frame.minY)
             origin.withOffset(offset).tap()
+            XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         }
-        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(port.value as? String, "51820")
     }
 
     func testProfileInspectorAndEditorSecondaryViews() {
@@ -567,7 +573,9 @@ final class MobileConfigurationEditorTests: XCTestCase {
         app.buttons["Tar archive (gzip)"].firstMatch.tap()
         let saveFile = app.buttons["Save"].firstMatch
         XCTAssertTrue(saveFile.wait(for: \.isHittable, toEqual: true, timeout: 90))
+        XCTAssertTrue(saveFile.wait(for: \.isEnabled, toEqual: true, timeout: 30))
         saveFile.tap()
+        XCTAssertTrue(saveFile.waitForNonExistence(timeout: 60))
         let add = app.buttons["Add a tunnel"].firstMatch
         XCTAssertTrue(add.wait(for: \.isHittable, toEqual: true, timeout: 15))
         add.tap()

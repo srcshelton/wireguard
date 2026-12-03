@@ -98,21 +98,29 @@ final class TunnelBrowserTests: XCTestCase {
         home.click()
         XCUIElement.perform(withKeyModifiers: .shift) { profile("Studio").click() }
         XCTAssertTrue(app.staticTexts["3 profiles selected"].waitForExistence(timeout: 5))
+        profile("Travel").click()
         home.click()
+        let selectedHome = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND value == %@",
+                                                                "tunnel-hero-name", "Home")).firstMatch
+        XCTAssertTrue(selectedHome.waitForExistence(timeout: 5))
         XCUIElement.perform(withKeyModifiers: .command) { office.click() }
         XCTAssertTrue(app.staticTexts["2 profiles selected"].waitForExistence(timeout: 5))
         let menu = app.menuBars.menuBarItems["Tunnel"]
         menu.click()
         XCTAssertFalse(menu.menuItems["Edit…"].isEnabled)
         XCTAssertFalse(menu.menuItems["Activate"].isEnabled)
-        menu.menuItems["Remove…"].click()
-        let prompt = app.sheets.firstMatch
-        XCTAssertTrue(prompt.staticTexts["Home, Office"].waitForExistence(timeout: 5))
-        prompt.buttons["Cancel"].click()
+        let removeItem = menu.menuItems["Remove…"]
+        XCTAssertTrue(removeItem.isEnabled)
+        removeItem.click()
+        let names = app.windows.staticTexts["Home, Office"].firstMatch
+        XCTAssertTrue(names.waitForExistence(timeout: 8))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(names.waitForNonExistence(timeout: 5))
         XCTAssertTrue(home.exists && office.exists)
 
         app.buttons["remove-profile"].firstMatch.click()
-        prompt.buttons["Remove"].firstMatch.click()
+        XCTAssertTrue(names.waitForExistence(timeout: 8))
+        app.windows.buttons["Remove"].firstMatch.click()
         XCTAssertTrue(home.waitForNonExistence(timeout: 5))
         XCTAssertFalse(office.exists)
         XCTAssertTrue(profile("Studio").exists)

@@ -27,6 +27,10 @@ For a disposable Mac guest with normal security, clone the exact commit, install
 6. Exercise the same preview-tested editing and navigation with the provisioned build. Test Shortcuts with the device locked and unlocked. Use a disposable profile to verify explicit import/export from the official app if required. Handle exported configurations like passwords.
 7. Deactivate, turn off on-demand, verify restoration of baseline routing and DNS, and remove only the profiles created for this run. Release users should review the fork's name, icons and WireGuard trademark permissions before public distribution.
 
+## Physical iPhone preview
+
+On 3 December 2026, the iPhone 17 Pro camera scanned a complete configuration into the 1.1.0 (28) Personal Team preview. After saving, the tester confirmed one peer and both intended DNS match domains. The fixture used documentation addresses and disposable keys. This exercised optical import and profile presentation. Native resolver selection requires the provisioned provider test above.
+
 ## iPhone Duo in Device Hub
 
 Duo interface qualification uses the simulator. Record any presentation that Device Hub cannot reproduce as an outstanding simulator check.

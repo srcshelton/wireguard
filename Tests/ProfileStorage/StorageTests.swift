@@ -4,6 +4,12 @@ import NetworkExtension
 import os.log
 
 // These doubles are linked only into the command-line regression test.
+struct Logger {
+    static let global: Logger? = nil
+
+    func log(message: String) {}
+}
+
 enum Keychain {
     static var items = [Data: String]()
     static var failWrite = false
@@ -110,6 +116,47 @@ private enum CheckStorage {
         precondition(next == UInt64(1) << 32)
     }
 
+    static func verifyEditorAndSourceValidation(_ original: TunnelConfiguration) {
+        enum Field {
+            case interface(TunnelViewModel.InterfaceField)
+            case peer(TunnelViewModel.PeerField)
+        }
+        struct Check {
+            let key: String
+            let field: Field
+            let examples: [(String, Bool)]
+        }
+        let checks = [
+            Check(key: "ListenPort", field: .interface(.listenPort), examples: [("0", true), ("65535", true), ("65536", false), ("-1", false)]),
+            Check(key: "MTU", field: .interface(.mtu), examples: [("0", true), ("575", false), ("576", true), ("65535", true), ("65536", false)]),
+            Check(key: "Address", field: .interface(.addresses), examples: [("192.0.2.2/33", false), ("2001:db8::2/129", false)]),
+            Check(key: "AllowedIPs", field: .peer(.allowedIPs), examples: [("0.0.0.0/0, ::/0", true), ("192.0.2.0/37", false)]),
+            Check(key: "PersistentKeepalive", field: .peer(.persistentKeepAlive), examples: [("0", true), ("65535", true), ("65536", false), ("1.5", false)]),
+            Check(key: "Endpoint", field: .peer(.endpoint), examples: [("vpn.example:51820", true), ("192.0.2.1:1", true), ("[2001:db8::1]:65535", true),
+                                                                      (":51820", false), ("[bad]:51820", false), ("[2001:db8::1]:65536", false)])
+        ]
+        for check in checks {
+            for (value, valid) in check.examples {
+                let key = check.key
+                let draft = ConfigurationEditorDraft(original)
+                var source = "[Interface]\nPrivateKey = " + original.interface.privateKey.base64Key + "\n"
+                switch check.field {
+                case .interface(let entry): draft.field(entry).wrappedValue = value
+                case .peer(let entry):
+                    draft.field(entry, of: draft.peerRows[0]).wrappedValue = value
+                    source += "[Peer]\nPublicKey = " + original.peers[0].publicKey.base64Key + "\n"
+                }
+                let parsed = try? TunnelConfiguration(fromWgQuickConfig: source + key + " = " + value)
+                precondition((parsed != nil) == valid, "Unexpected source validation for \(key) = \(value)")
+                if case .saved = draft.validated() {
+                    precondition(valid, "Editor accepted invalid \(key) = \(value)")
+                } else {
+                    precondition(!valid, "Editor rejected valid \(key) = \(value)")
+                }
+            }
+        }
+    }
+
     static func verifyEditorTransfer(in directory: URL) throws {
         guard let key = PrivateKey.generate(), let other = PrivateKey.generate() else {
             preconditionFailure("Key generation failed")
@@ -120,6 +167,7 @@ private enum CheckStorage {
         peer.preSharedKey = PreSharedKey(rawValue: other.rawValue)
         let original = TunnelConfiguration(name: "Imported", interface: InterfaceConfiguration(privateKey: key), peers: [peer])
         verifyProfileOptions(original)
+        verifyEditorAndSourceValidation(original)
         let choices = ConfigurationArchiveChoices([nil, original, nil])
         precondition(choices.profiles == [original] && choices.skipped == 2)
         precondition(ConfigurationArchiveChoices([nil]).profiles.isEmpty)

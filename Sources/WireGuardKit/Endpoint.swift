@@ -56,18 +56,17 @@ extension Endpoint {
             guard string[afterEndOfHost] == ":" else { return nil }
             startOfPort = string.index(after: afterEndOfHost)
             hostString = String(string[startOfHost ..< endOfHost])
+            guard !hostString.utf8.contains(0), let address = IPv6Address(hostString) else { return nil }
+            host = .ipv6(address)
         } else {
             // Look for an IPv4-style endpoint, like 127.0.0.1:80
             guard let endOfHost = string.firstIndex(of: ":") else { return nil }
             startOfPort = string.index(after: endOfHost)
             hostString = String(string[string.startIndex ..< endOfHost])
+            guard !hostString.isEmpty, hostString.unicodeScalars.allSatisfy(CharacterSet.urlHostAllowed.contains) else { return nil }
+            host = NWEndpoint.Host(hostString)
         }
         guard let endpointPort = NWEndpoint.Port(String(string[startOfPort ..< string.endIndex])) else { return nil }
-        let invalidCharacterIndex = hostString.unicodeScalars.firstIndex { char in
-            return !CharacterSet.urlHostAllowed.contains(char)
-        }
-        guard invalidCharacterIndex == nil else { return nil }
-        host = NWEndpoint.Host(hostString)
         port = endpointPort
     }
 }

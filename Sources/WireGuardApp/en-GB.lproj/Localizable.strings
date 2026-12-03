@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: MIT
+
+"tunnelOnDemandCellular" = "Mobile Service";
+"tunnelOnDemandOptionWiFiOrCellular" = "Wi-Fi or Mobile Service";
+"tunnelOnDemandOptionCellularOnly" = "Mobile Service only";
+"macAlertUnrecognizedInterfaceKey (%@)" = "Interface contains unrecognised key ‘%@’";
+"macAlertUnrecognizedPeerKey (%@)" = "Peer contains unrecognised key ‘%@’";

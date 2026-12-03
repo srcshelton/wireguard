@@ -98,7 +98,7 @@
 "tunnelPeerRxBytes" = "Data received";
 "tunnelPeerTxBytes" = "Data sent";
 "tunnelPeerLastHandshakeTime" = "Latest handshake";
-"tunnelPeerExcludePrivateIPs" = "Exclude private IPs";
+"tunnelPeerExcludePrivateIPs" = "Keep private and reserved IPv4 ranges outside the tunnel";
 
 "tunnelSectionTitleOnDemand" = "On-Demand Activation";
 
@@ -177,9 +177,9 @@
 "alertInvalidInterfaceMessageNameRequired" = "Interface name is required";
 "alertInvalidInterfaceMessagePrivateKeyRequired" = "Interface’s private key is required";
 "alertInvalidInterfaceMessagePrivateKeyInvalid" = "Interface’s private key must be a 32-byte key in base64 encoding";
-"alertInvalidInterfaceMessageAddressInvalid" = "Interface addresses must be a list of comma-separated IP addresses, optionally in CIDR notation";
+"alertInvalidInterfaceMessageAddressInvalid" = "Enter an IPv4 or IPv6 address. An optional prefix length must be 0–32 for IPv4 or 0–128 for IPv6.";
 "alertInvalidInterfaceMessageListenPortInvalid" = "Interface’s listen port must be between 0 and 65535, or unspecified";
-"alertInvalidInterfaceMessageMTUInvalid" = "Interface’s MTU must be between 576 and 65535, or unspecified";
+"alertInvalidInterfaceMessageMTUInvalid" = "Enter an MTU from 576 to 65535 bytes. Leave it blank or enter 0 for automatic sizing.";
 "alertInvalidInterfaceMessageDNSInvalid" = "Interface’s DNS servers must be a list of comma-separated IP addresses";
 
 /* Alert title for error in the peer data */
@@ -189,9 +189,9 @@
 "alertInvalidPeerMessagePublicKeyRequired" = "Peer’s public key is required";
 "alertInvalidPeerMessagePublicKeyInvalid" = "Peer’s public key must be a 32-byte key in base64 encoding";
 "alertInvalidPeerMessagePreSharedKeyInvalid" = "Peer’s preshared key must be a 32-byte key in base64 encoding";
-"alertInvalidPeerMessageAllowedIPsInvalid" = "Peer’s allowed IPs must be a list of comma-separated IP addresses, optionally in CIDR notation";
-"alertInvalidPeerMessageEndpointInvalid" = "Peer’s endpoint must be of the form ‘host:port’ or ‘[host]:port’";
-"alertInvalidPeerMessagePersistentKeepaliveInvalid" = "Peer’s persistent keepalive must be between 0 to 65535, or unspecified";
+"alertInvalidPeerMessageAllowedIPsInvalid" = "Enter an IPv4 or IPv6 destination. An optional prefix length must be 0–32 for IPv4 or 0–128 for IPv6.";
+"alertInvalidPeerMessageEndpointInvalid" = "Enter a hostname or IPv4 address followed by a port, such as vpn.example:51820. Enclose an IPv6 address in brackets, as in [2001:db8::1]:51820.";
+"alertInvalidPeerMessagePersistentKeepaliveInvalid" = "Enter a keepalive interval from 1 to 65535 seconds. Leave it blank or enter 0 to turn it off.";
 "alertInvalidPeerMessagePublicKeyDuplicated" = "Two or more peers cannot have the same public key";
 
 // Scanning QR code UI
@@ -603,9 +603,17 @@
 
 "editorDisclosureExpanded" = "Expanded";
 "editorDisclosureCollapsed" = "Collapsed";
-"editorRoutingNeedsPeer" = "Available when one peer routes all IPv4 traffic or already excludes these ranges.";
-"editorRoutingExplanation" = "Exclude these IPv4 ranges from this peer’s default route:";
-"editorRoutingDNS" = "Enabling this option keeps existing IPv6 routes and adds a host route through the tunnel for each configured DNS server, including servers in the excluded ranges.";
+"editorRoutingNeedsPeer" = "To use this option, the profile needs exactly one peer. In that peer’s Allowed IPs, 0.0.0.0/0 routes all IPv4 traffic. After you turn this on, a list of smaller IPv4 routes replaces 0.0.0.0/0.";
+"editorRoutingExplanation" = "When enabled, traffic to these IPv4 ranges uses the local network’s routes. Existing IPv6 routes stay in place.";
+"editorRoutingDNS" = "The tunnel still carries traffic to each configured DNS server, even one in an excluded range, so it can resolve names that are only available on the remote network.";
+"editorAddressGuidance" = "Use an IPv4 or IPv6 address, optionally with a prefix length, such as 192.0.2.2/32 or 2001:db8::2/128.";
+"editorAllowedIPsGuidance" = "Enter the destinations to route through this peer, such as 192.0.2.0/24 or 2001:db8::/64. Use 0.0.0.0/0 for all IPv4 traffic or ::/0 for all IPv6 traffic.";
+"editorEndpointGuidance" = "Enter the peer’s hostname or IP address with its port, such as vpn.example:51820, 192.0.2.1:51820 or [2001:db8::1]:51820.";
+"editorKeepaliveSeconds" = "Persistent keepalive (seconds)";
+"editorAddressPlaceholder" = "IPv4 or IPv6 address/prefix";
+"editorDNSAddressPlaceholder" = "IPv4 or IPv6 address";
+"editorKeyboardDone" = "Done";
+"editorMatchDomainGuidance" = "Each match domain and its subdomains use the same tunnel DNS servers. Leave this list empty to use those servers for all domains. A default-route VPN may also resolve other names. Use Search domains to look up short names.";
 
 "editorTitleForProfile" = "Edit %@";
 

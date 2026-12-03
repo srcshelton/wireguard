@@ -192,7 +192,7 @@ class TunnelViewModel {
                 }
             }
             if let mtuString = scratchpad[.mtu] {
-                if let mtu = UInt16(mtuString), mtu >= 576 {
+                if let mtu = InterfaceConfiguration.parseMTU(mtuString) {
                     config.mtu = mtu
                 } else {
                     fieldsWithError.insert(.mtu)

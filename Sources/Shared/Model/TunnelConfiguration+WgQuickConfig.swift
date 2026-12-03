@@ -197,7 +197,7 @@ extension TunnelConfiguration {
         }
         try interface.parseDNS(attributes["dns"], matchDomains: attributes["dnsmatchdomains"])
         if let mtuString = attributes["mtu"] {
-            guard let mtu = UInt16(mtuString) else {
+            guard let mtu = InterfaceConfiguration.parseMTU(mtuString) else {
                 throw ParseError.interfaceHasInvalidMTU(mtuString)
             }
             interface.mtu = mtu
@@ -247,6 +247,12 @@ extension TunnelConfiguration {
 }
 
 extension InterfaceConfiguration {
+    /// The packet tunnel treats zero as an explicit request for automatic sizing.
+    static func parseMTU(_ value: String) -> UInt16? {
+        guard let mtu = UInt16(value), mtu == 0 || mtu >= 576 else { return nil }
+        return mtu
+    }
+
     /// Parse the same DNS fields for imported configurations and the form editor.
     mutating func parseDNS(_ value: String?, matchDomains: String?) throws {
         var servers = [DNSServer]()

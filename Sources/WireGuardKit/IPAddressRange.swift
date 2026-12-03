@@ -39,6 +39,7 @@ extension IPAddressRange {
     }
 
     private static func parseAddressString(_ string: String) -> (IPAddress, UInt8)? {
+        guard !string.utf8.contains(0) else { return nil }
         let endOfIPAddress = string.lastIndex(of: "/") ?? string.endIndex
         let addressString = String(string[string.startIndex ..< endOfIPAddress])
         let address: IPAddress
@@ -56,8 +57,8 @@ extension IPAddressRange {
             let indexOfNetworkPrefixLength = string.index(after: endOfIPAddress)
             guard indexOfNetworkPrefixLength < string.endIndex else { return nil }
             let networkPrefixLengthSubstring = string[indexOfNetworkPrefixLength ..< string.endIndex]
-            guard let npl = UInt8(networkPrefixLengthSubstring) else { return nil }
-            networkPrefixLength = min(npl, maxNetworkPrefixLength)
+            guard let prefix = UInt8(networkPrefixLengthSubstring), prefix <= maxNetworkPrefixLength else { return nil }
+            networkPrefixLength = prefix
         } else {
             networkPrefixLength = maxNetworkPrefixLength
         }

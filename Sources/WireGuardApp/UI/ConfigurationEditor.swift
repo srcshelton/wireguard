@@ -11,6 +11,7 @@ struct ConfigurationEditor: View {
     @ObservedObject var draft: ConfigurationEditorDraft
     @Environment(\.dismiss) private var dismiss
     @FocusState private var nameFocused: Bool
+    @FocusState private var focusedNumber: String?
     @AccessibilityFocusState private var validationFocused: Bool
     @State private var errorMessage: String?
     @State private var busy = false
@@ -118,6 +119,17 @@ struct ConfigurationEditor: View {
                     .onAppear { validationFocused = true }
             }
         }
+        #if os(iOS)
+        .toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if focusedNumber != nil {
+                    Spacer()
+                    Button(tr("editorKeyboardDone")) { focusedNumber = nil }
+                        .accessibilityIdentifier("editor-keyboard-done")
+                }
+            }
+        }
+        #endif
     }
 
     private var cancelButton: some View {
@@ -165,21 +177,23 @@ struct ConfigurationEditor: View {
         section(tr("tunnelSectionTitleInterface")) {
             field(tr("editorProfileName"), $draft.name, id: "configuration-name", focusName: true)
             ConfigurationListField(TunnelViewModel.InterfaceField.addresses.localizedUIString, value: draft.field(.addresses),
-                                   placeholder: "192.0.2.2/32", identifier: "configuration-addresses", structureEdited: draft.markListStructureEdited)
+                                   placeholder: tr("editorAddressPlaceholder"), identifier: "configuration-addresses",
+                                   guidance: tr("editorAddressGuidance"), structureEdited: draft.markListStructureEdited)
             ConfigurationListField(tr("browserDNSServers"), value: draft.dnsList(servers: true),
-                                   placeholder: "192.0.2.53", identifier: "configuration-dns", structureEdited: draft.markListStructureEdited)
+                                   placeholder: tr("editorDNSAddressPlaceholder"), identifier: "configuration-dns", structureEdited: draft.markListStructureEdited)
             ConfigurationListField(tr("browserDNSSearch"), value: draft.dnsList(servers: false),
                                    placeholder: "example.org", identifier: "configuration-search-domains", structureEdited: draft.markListStructureEdited)
             ConfigurationListField(TunnelViewModel.InterfaceField.dnsMatchDomains.localizedUIString, value: draft.field(.dnsMatchDomains),
-                                   placeholder: "internal.example", identifier: "configuration-match-domains", structureEdited: draft.markListStructureEdited)
+                                   placeholder: "internal.example", identifier: "configuration-match-domains",
+                                   guidance: tr("editorMatchDomainGuidance"), structureEdited: draft.markListStructureEdited)
             EditorDisclosureButton(title: tr("editorAdvanced"), identifier: "editor-advanced", expanded: $advanced)
             if advanced {
-                VStack(alignment: .leading, spacing: 10) {
-                    field(TunnelViewModel.InterfaceField.listenPort.localizedUIString, draft.field(.listenPort), id: "configuration-port")
-                    field(TunnelViewModel.InterfaceField.mtu.localizedUIString, draft.field(.mtu), id: "configuration-mtu")
+                VStack(alignment: .leading, spacing: EditorSpacing.fields) {
+                    field(TunnelViewModel.InterfaceField.listenPort.localizedUIString, draft.field(.listenPort), id: "configuration-port", input: .number)
+                    field(TunnelViewModel.InterfaceField.mtu.localizedUIString, draft.field(.mtu), id: "configuration-mtu", input: .number)
                     field(TunnelViewModel.InterfaceField.privateKey.localizedUIString, draft.field(.privateKey), id: "configuration-key", secret: true)
                     if !draft.model.interfaceData[.publicKey].isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
+                        VStack(alignment: .leading, spacing: EditorSpacing.label) {
                             Text(TunnelViewModel.InterfaceField.publicKey.localizedUIString).font(.subheadline).foregroundStyle(.secondary)
                             Text(draft.model.interfaceData[.publicKey]).font(.body.monospaced()).textSelection(.enabled)
                         }
@@ -205,7 +219,7 @@ struct ConfigurationEditor: View {
     private func peerFields(_ peer: TunnelViewModel.PeerData, index: Int) -> some View {
         let title = peer[.endpoint].isEmpty ? tr(format: "editorPeerNumber", index + 1) : peer[.endpoint]
         let expanded = Binding(get: { expandedPeer == peer.selfID }, set: { expandedPeer = $0 ? peer.selfID : nil })
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: EditorSpacing.fields) {
             HStack(spacing: 8) {
                 EditorDisclosureButton(title: title, identifier: "editor-peer-disclosure-" + String(index), expanded: expanded)
                 ListEntryRemovalButton(value: draft.isBlankPeer(peer) ? "" : title,
@@ -215,14 +229,14 @@ struct ConfigurationEditor: View {
                 }
             }
             if expanded.wrappedValue {
-                ForEach([TunnelViewModel.PeerField.publicKey, .endpoint, .allowedIPs, .persistentKeepAlive, .preSharedKey], id: \.self) { key in
-                    if key == .allowedIPs {
-                        ConfigurationListField(key.localizedUIString, value: draft.field(key, of: peer),
-                                               placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs", structureEdited: draft.markListStructureEdited)
-                    } else {
-                        field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
-                    }
-                }
+                field(TunnelViewModel.PeerField.publicKey.localizedUIString, draft.field(.publicKey, of: peer), id: "peer-publicKey")
+                field(TunnelViewModel.PeerField.endpoint.localizedUIString, draft.field(.endpoint, of: peer), id: "peer-endpoint",
+                      input: .network, guidance: tr("editorEndpointGuidance"))
+                ConfigurationListField(TunnelViewModel.PeerField.allowedIPs.localizedUIString, value: draft.field(.allowedIPs, of: peer),
+                                       placeholder: tr("editorAddressPlaceholder"), identifier: "peer-allowedIPs",
+                                       guidance: tr("editorAllowedIPsGuidance"), structureEdited: draft.markListStructureEdited)
+                field(tr("editorKeepaliveSeconds"), draft.field(.persistentKeepAlive, of: peer), id: "peer-persistentKeepAlive", input: .number)
+                field(TunnelViewModel.PeerField.preSharedKey.localizedUIString, draft.field(.preSharedKey, of: peer), id: "peer-preSharedKey", secret: true)
             }
         }
     }
@@ -235,13 +249,14 @@ struct ConfigurationEditor: View {
     }
 
     private func editorCard<Content: View>(@ViewBuilder _ fields: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 12, content: fields)
+        VStack(alignment: .leading, spacing: EditorSpacing.fields, content: fields)
             .padding(14).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private func field(_ label: String, _ text: Binding<String>, id: String, secret: Bool = false, focusName: Bool = false) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+    private func field(_ label: String, _ text: Binding<String>, id: String, secret: Bool = false, focusName: Bool = false,
+                       input: EditorInput.Kind = .text, guidance: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: EditorSpacing.label) {
             Text(label).font(.subheadline).foregroundStyle(.secondary).accessibilityHidden(true)
             if secret {
                 SecureField(label, text: text).privacySensitive()
@@ -249,10 +264,14 @@ struct ConfigurationEditor: View {
             } else if focusName {
                 TextField(label, text: text).focused($nameFocused)
                     .modifier(EditorInput(label: label, id: id))
+            } else if input == .number {
+                TextField(label, text: text).focused($focusedNumber, equals: id)
+                    .modifier(EditorInput(label: label, id: id, kind: input))
             } else {
                 TextField(label, text: text)
-                    .modifier(EditorInput(label: label, id: id))
+                    .modifier(EditorInput(label: label, id: id, kind: input))
             }
+            if let guidance { Text(verbatim: guidance).font(.footnote).foregroundStyle(.secondary) }
         }
     }
 
@@ -412,14 +431,34 @@ private extension TunnelViewModel.PeerData {
     var selfID: ObjectIdentifier { ObjectIdentifier(self) }
 }
 
+private enum EditorSpacing {
+    static let label: CGFloat = 6
+    static let fields: CGFloat = 14
+}
+
 private struct EditorInput: ViewModifier {
+    enum Kind {
+        case text, number, network
+        #if os(iOS)
+        var keyboard: UIKeyboardType {
+            switch self {
+            case .text: return .default
+            case .number: return .numberPad
+            case .network: return .URL
+            }
+        }
+        #endif
+    }
+
     let label: String
     let id: String
+    var kind = Kind.text
 
     func body(content: Content) -> some View {
         content.textFieldStyle(.roundedBorder).disableAutocorrection(true)
             #if os(iOS)
             .textInputAutocapitalization(.never)
+            .keyboardType(kind.keyboard)
             #endif
             .accessibilityLabel(label).accessibilityIdentifier(id)
     }
@@ -437,21 +476,24 @@ struct ConfigurationListField: View {
     @Binding var value: String
     let placeholder: String
     let identifier: String
+    let guidance: String?
     let structureEdited: () -> Void
     @State private var rows: ConfigurationListRows
     @FocusState private var focused: UUID?
 
-    init(_ title: String, value: Binding<String>, placeholder: String, identifier: String, structureEdited: @escaping () -> Void = {}) {
+    init(_ title: String, value: Binding<String>, placeholder: String, identifier: String, guidance: String? = nil,
+         structureEdited: @escaping () -> Void = {}) {
         self.title = title
         _value = value
         self.placeholder = placeholder
         self.identifier = identifier
+        self.guidance = guidance
         self.structureEdited = structureEdited
         _rows = State(initialValue: ConfigurationListRows(value.wrappedValue))
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: EditorSpacing.label) {
             ListAdditionHeading(title: title, label: tr(format: "editorAddListEntry", title),
                                 identifier: identifier + "-add", add: appendRow)
                 .font(.subheadline)
@@ -466,6 +508,7 @@ struct ConfigurationListField: View {
                     .textFieldStyle(.roundedBorder).disableAutocorrection(true)
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
+                    .keyboardType(.URL)
                     .submitLabel(.next)
                     #endif
                     .onSubmit {
@@ -487,6 +530,7 @@ struct ConfigurationListField: View {
                     }
                 }
             }
+            if let guidance { Text(verbatim: guidance).font(.footnote).foregroundStyle(.secondary) }
         }
         .onChange(of: value) { rows.synchronize($0) }
     }

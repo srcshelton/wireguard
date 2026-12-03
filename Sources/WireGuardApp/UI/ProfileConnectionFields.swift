@@ -92,13 +92,13 @@ struct ProfileRoutingFields: View {
         Toggle(tr("tunnelPeerExcludePrivateIPs"), isOn: Binding(
             get: { draft.routingPeer?.excludePrivateIPsValue ?? false }, set: draft.setPrivateRangeExclusion))
             .disabled(draft.routingPeer == nil).accessibilityIdentifier("editor-exclude-private")
-        if draft.routingPeer == nil {
-            Text(tr("editorRoutingNeedsPeer")).foregroundStyle(.secondary)
-        }
         Text(tr("editorRoutingExplanation"))
         Text(verbatim: TunnelViewModel.PeerData.excludedIPv4Ranges.joined(separator: ", "))
             .font(.callout.monospaced()).textSelection(.enabled).accessibilityIdentifier("editor-routing-ranges")
         Text(tr("editorRoutingDNS")).foregroundStyle(.secondary)
+        if draft.routingPeer == nil {
+            Text(tr("editorRoutingNeedsPeer")).foregroundStyle(.secondary)
+        }
     }
 }
 

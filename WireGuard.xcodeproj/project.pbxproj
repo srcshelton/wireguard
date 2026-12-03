@@ -296,6 +296,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		7B16A5E967E84D68BD018E53 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = Sources/WireGuardApp/en.lproj/Localizable.strings; sourceTree = "<group>"; };
+		57E4CC1B44E54ECBAFA17919 /* en-GB */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "en-GB"; path = "Sources/WireGuardApp/en-GB.lproj/Localizable.strings"; sourceTree = "<group>"; };
 		58233BCE2591F842002060A8 /* NotificationToken.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationToken.swift; sourceTree = "<group>"; };
 		585B10462577E293004F691E /* InterfaceConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = InterfaceConfiguration.swift; sourceTree = "<group>"; };
 		585B10472577E293004F691E /* PeerConfiguration.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = PeerConfiguration.swift; sourceTree = "<group>"; };
@@ -1025,6 +1027,7 @@
 			knownRegions = (
 				Base,
 				en,
+				"en-GB",
 				"zh-Hant",
 				"zh-Hans",
 				id,
@@ -1485,6 +1488,8 @@
 		6FE1765421C90BBE002690EA /* Localizable.strings */ = {
 			isa = PBXVariantGroup;
 			children = (
+				7B16A5E967E84D68BD018E53 /* en */,
+				57E4CC1B44E54ECBAFA17919 /* en-GB */,
 				6FE1765521C90BBE002690FC /* zh-Hant */,
 				6FE1765521C90BBE002690F0 /* zh-Hans */,
 				6FE1765521C90BBE002690FB /* id */,

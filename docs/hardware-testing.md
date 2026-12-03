@@ -48,7 +48,7 @@ Apple illustrates six physical poses. Rotating the closed device adds a second o
 | Open, inner landscape | Rotate the open device. Check the wider sidebar and detail. |
 | Partially open like a book | Keep the inner display in landscape with a vertical fold. Inspect both sides of the fold. |
 | Seated | Use the partially folded inner display in portrait. Open the editor and keyboard. |
-| Standing like a tent | Use the outer display in landscape with the device partially folded. Record whether the OS presents the app or a system experience such as StandBy. |
+| Standing like a tent | For the app layout in Device Hub, close the Duo and rotate it to landscape. A physical tent posture and system StandBy are separate device behaviours. |
 
 For system Split View, open the Duo in landscape. Touch and hold the WireGuard icon on the Home Screen, choose **Open in Split View**, then select a second app. To change sides, swipe up from the bottom of WireGuard, pause in the centre and continue dragging across the divider before lifting. Check the controls on both sides. [Apple’s Split View instructions](https://support.apple.com/en-ie/guide/iphone/iphrj13y9uxz/ios)
 
@@ -75,8 +75,8 @@ and 669 × 951 points in both the Open and Partially Open poses. The closed
 outer window measured 678 × 466 in landscape. Closed portrait with Home
 active was observed separately on preview commit `0834ba1`. The measurement
 harness timed out waiting for completion after recording its final sample.
-The partially folded outer-display tent presentation and both Split View
-placements remain unverified. These observations used simulated VPN status.
+These observations used simulated VPN status. The Split View and outer-display
+layout checks are recorded below.
 
 On the closed 27.2 Duo simulator, the revised editor passed New and Edit
 with the software keyboard open, address-removal confirmation and Cancel,
@@ -103,8 +103,16 @@ window in system Split View. After opening Travel and returning to the list,
 dragging the divider fully right restored Travel’s inspector and WireGuard
 artwork at 951 × 669 points with the sidebar hidden. The user moved the system
 divider in Device Hub and XCTest checked the app on both sides of the resize.
-Right-hand placement and the partially open outer display in tent orientation
-remain outstanding.
+With WireGuard on the right at x = 482, the 469 × 669-point pane kept Home’s
+title, activation switch and Edit control on screen. Opening the editor exposed
+Save and Cancel, and cancelling restored Home.
+
+For the foreground app’s tent layout on iOS 27.2, the closed Duo in landscape
+presented WireGuard on its 678 × 466-point outer display. XCTest opened Home,
+checked the title, switch and Edit control against the window bounds, and
+opened and cancelled the editor. This checks the app’s outer-screen layout.
+Physical hinge sensing and the system’s transition to StandBy require separate
+observations. [Apple’s Duo app layout guidance](https://developer.apple.com/videos/play/tech-talks/111461/) · [Device Hub layout procedure](https://stackoverflow.com/questions/80014110/iphone-duo-device-hub-how-to-test-when-set-in-tent-mode)
 
 On an iPad Pro 13-inch simulator running iOS 27.2, the source editor accepted
 input with the software keyboard visible. Apply and Cancel remained inside

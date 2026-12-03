@@ -43,7 +43,7 @@ default resolver settings when the property is absent.
 
 Run `scripts/test-dns.sh` on macOS with Xcode selected. It exercises import,
 round-trip export, editor validation, UAPI readback, syntax highlighting and
-the actual Apple settings objects without installing a resolver.
+the actual Apple settings objects without installing a resolver. The same suite runs against the iOS framework in the ordinary iPhone simulator job. To run it on an already booted simulator, pass its UDID to `scripts/test-dns.sh`. Both platforms verify that Apple’s secure archiver preserves the resolver addresses, match domains, search suffixes and search policy.
 
 To verify resolver selection on a **dedicated test device** with an approved
 packet tunnel, use an isolated dual-stack network:

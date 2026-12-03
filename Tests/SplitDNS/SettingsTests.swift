@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: MIT
+#if os(macOS)
 import AppKit
+#else
+import Foundation
+#endif
 import NetworkExtension
 
 private struct CheckFailure: Error {
@@ -22,6 +26,7 @@ private enum SettingsTests {
     }
 
     @MainActor static func verify() throws {
+        #if os(macOS)
         let source = "# café 🚲\r\n[Interface]\r\nDNSMatchDomains = internal.example\r\nListenPort = nope\r\nBogus = 1\r\n"
         let storage = NSTextStorage(string: source)
         let sourceString = source as NSString
@@ -36,6 +41,8 @@ private enum SettingsTests {
         storage.replaceCharacters(in: invalid, with: "51820")
         ConfigurationSyntax.apply(to: storage, font: font)
         try check(storage.attribute(.underlineStyle, at: invalid.location, effectiveRange: nil) == nil)
+
+        #endif
 
         let key = Data(repeating: 0x37, count: 32).base64EncodedString() // Offline test fixture.
         func profile(_ fields: String) throws -> TunnelConfiguration {
@@ -77,6 +84,12 @@ private enum SettingsTests {
         try check(dns?.searchDomains == ["search.test"])
         try check(dns?.matchDomainsNoSearch == true)
         try check(split.interface != original.interface)
+        // Network Extension transfers these settings across a process boundary.
+        guard let dns else { throw CheckFailure(message: "Missing tunnel DNS settings") }
+        let archive = try NSKeyedArchiver.archivedData(withRootObject: dns, requiringSecureCoding: true)
+        let decoded = try NSKeyedUnarchiver.unarchivedObject(ofClass: NEDNSSettings.self, from: archive)
+        try check(decoded?.servers == dns.servers && decoded?.searchDomains == dns.searchDomains)
+        try check(decoded?.matchDomains == suffixes && decoded?.matchDomainsNoSearch == true)
         let exported = split.asWgQuickConfig()
         try check(exported.contains("DNSMatchDomains = lab.test, second.test, nested.lab.test\n"))
         try check(try TunnelConfiguration(fromWgQuickConfig: exported, called: "Test") == split)

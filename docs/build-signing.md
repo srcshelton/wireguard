@@ -52,6 +52,18 @@ make build PROFILE=modern SIGNING=required
 
 No automatic developer-account updates are requested. For physical iOS development installation, choose the registered device in Xcode's Devices and Simulators or Device Hub and install the verified app. On Mac replace the same signed installation in `/Applications` with tunnels and on-demand rules disabled. A fork with a different signing identity requires explicit configuration import to migrate from the official app.
 
+## Physical iPhone preview with a Personal Team
+
+`make build-device-preview` compiles a locally signed arm64 iOS UI preview. To run it on your own device, sign in with your Apple Account in Xcode Settings → Apple Accounts, connect and pair the device, enable Developer Mode and unlock it. Use the ten-character Personal Team ID and the physical device UDID shown by `xcrun devicectl list devices`.
+
+```sh
+make install-device-preview DEVICE=<device-UDID> PREVIEW_TEAM=<team-ID> PROVISION=1
+```
+
+The `PROVISION=1` option authorizes Xcode to register this preview ID and device and create or refresh its development profile. Omit it to use existing local provisioning. Free Personal Team profiles expire after seven days. Run the same command again to renew. If Xcode reports that the saved login was rejected, authenticate the account in Xcode and rerun. A device trust prompt may require confirmation on the iPhone. [Apple development-account comparison](https://developer.apple.com/help/account/basics/about-your-developer-account/)
+
+The generated Xcode project under `.build/apple/device-preview/` takes its source and resource memberships from the regular iOS app. Its only target is **WireGuard Preview**, with a team-specific bundle ID, isolated in-memory profiles and simulated tunnel activation. The production app and VPN settings keep their own identity and storage. Before installation, the script checks the device, developer certificate, signed entitlements, expiry, arm64 deployment target and absence of embedded providers. `development-status.json` records the verified signature, installation and launch. The simulator and local device builds need no account access.
+
 ## Trusted signing in Actions
 
 Configure protected environments named `apple-{development,app-store}-{ios,macos}`. Restrict deployments to the default branch and require release reviewer approval. Add environment variables `WG_TEAM_ID` and `WG_APP_ID`. Export the identity and private key as a password-protected PKCS#12 file using Keychain Access. Store the following in the matching environment through standard input:

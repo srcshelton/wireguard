@@ -13,6 +13,11 @@ build:
 	python3 scripts/apple_build.py $(PROFILE) --signing $(SIGNING)
 build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator:
 	python3 scripts/apple_build.py $(@:build-%=%) --signing $(SIGNING)
+.PHONY: build-device-preview install-device-preview
+build-device-preview:
+	python3 scripts/device-preview.py build
+install-device-preview:
+	python3 scripts/device-preview.py install $(if $(filter 1,$(PROVISION)),--provision)
 test-portable:
 	python3 -m unittest discover -s Tests/BuildTools -p 'test_*.py'
 test: test-portable

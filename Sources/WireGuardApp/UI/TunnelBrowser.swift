@@ -418,7 +418,7 @@ struct TunnelBrowser: View {
 
     @ViewBuilder private var previewNotice: some View {
         if TunnelsManager.isPreview {
-            Label(tr("previewMode"), systemImage: "eye").font(.caption).foregroundStyle(.secondary)
+            Label(tr("previewMode"), systemImage: "eye").font(.caption).foregroundStyle(.primary)
                 .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                 .background(.bar)
         }
@@ -865,7 +865,7 @@ private struct TunnelInspector: View {
     @ViewBuilder private func datum(_ title: String, values: [String]) -> some View {
         if !values.isEmpty {
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                Text(title).font(.subheadline).foregroundStyle(.primary)
                 Text(values.joined(separator: ", ")).font(.system(.body, design: .monospaced)).textSelection(.enabled)
             }.frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -901,7 +901,7 @@ private struct PeerSummary: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(peer.endpoint?.stringRepresentation ?? String(peer.publicKey.base64Key.prefix(12)) + "…")
                     .font(.system(.body, design: .monospaced)).lineLimit(2)
-                Text(routeSummary).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(routeSummary).font(.caption).foregroundStyle(.primary).lineLimit(2)
             }.padding(.vertical, 10)
         }
     }
@@ -918,7 +918,7 @@ private struct PeerSummary: View {
 
     private func value(_ title: String, _ content: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title).font(.caption).foregroundStyle(.primary)
             Text(content).font(.system(.body, design: .monospaced)).textSelection(.enabled)
         }
     }
@@ -932,7 +932,7 @@ private struct MobilePublicKey: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack {
-                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                Text(title).font(.subheadline).foregroundStyle(.primary)
                 Spacer()
                 Button {
                     UIPasteboard.general.string = value

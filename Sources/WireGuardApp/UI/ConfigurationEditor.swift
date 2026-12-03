@@ -272,7 +272,7 @@ struct ConfigurationEditor: View {
                 TextField(placeholder ?? label, text: text)
                     .modifier(EditorInput(label: label, id: id, kind: input))
             }
-            if let guidance { Text(verbatim: guidance).font(.footnote).foregroundStyle(.secondary) }
+            if let guidance { Text(verbatim: guidance).font(.footnote).foregroundStyle(.primary) }
         }
     }
 
@@ -531,7 +531,7 @@ struct ConfigurationListField: View {
                     }
                 }
             }
-            if let guidance { Text(verbatim: guidance).font(.footnote).foregroundStyle(.secondary) }
+            if let guidance { Text(verbatim: guidance).font(.footnote).foregroundStyle(.primary) }
         }
         .onChange(of: value) { rows.synchronize($0) }
     }

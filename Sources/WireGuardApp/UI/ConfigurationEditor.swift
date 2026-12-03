@@ -313,10 +313,12 @@ struct ConfigurationEditor: View {
             HStack {
                 Spacer()
                 Button(tr("actionCancel")) { archiveChoices = nil }.keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("archive-picker-cancel")
             }
         }
         .padding(20)
         #if os(macOS)
+        .onExitCommand { archiveChoices = nil }
         .frame(minWidth: 330, idealWidth: 430, minHeight: 260, idealHeight: 360)
         #endif
     }

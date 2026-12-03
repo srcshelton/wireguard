@@ -90,7 +90,7 @@ private struct ConnectionOptionsForm: View {
                         ForEach(manager.tunnels.filter(\.isTunnelAvailableToUser), id: \.self) { Text($0.name).tag($0) }
                     }.accessibilityIdentifier("connection-profile")
                 }
-                SettingsSection("tunnelSectionTitleOnDemand") {
+                SettingsSection(title: tr(format: "macSettingsOnDemandForProfile", tunnel.name)) {
                     Toggle(tr("tunnelOnDemandEthernet"), isOn: $ethernet).accessibilityIdentifier("on-demand-ethernet")
                     Toggle(tr("tunnelOnDemandWiFi"), isOn: $wifi).accessibilityIdentifier("on-demand-wifi")
                 }

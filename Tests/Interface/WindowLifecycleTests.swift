@@ -64,6 +64,7 @@ final class WindowLifecycleTests: XCTestCase {
         XCTAssertFalse(appMenu.menuItems["View Log"].exists)
         appMenu.menuItems["About WireGuard"].click()
         XCTAssertTrue(about.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(about.frame.width, 350)
         appMenu.click()
         appMenu.menuItems["About WireGuard"].click()
         XCTAssertEqual(app.windows.matching(identifier: "wireguard-about").count, 1)

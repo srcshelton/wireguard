@@ -8,15 +8,15 @@ struct MacAbout: View {
     @State private var showingLicence = false
 
     var body: some View {
-        VStack(spacing: 18) {
+        VStack(spacing: 14) {
             VStack(spacing: 4) {
                 Image(nsImage: NSImage(named: NSImage.applicationIconName) ?? NSWorkspace.shared.icon(forFile: bundle.bundlePath))
-                    .resizable().scaledToFit().frame(width: 94, height: 94)
+                    .resizable().scaledToFit().frame(width: 80, height: 80)
                     .accessibilityHidden(true)
-                Text("WireGuard").font(.system(size: 28, weight: .bold))
+                Text("WireGuard").font(.system(size: 25, weight: .bold))
             }
 
-            VStack(spacing: 9) {
+            VStack(spacing: 7) {
                 metadata("macAboutVersion", info("CFBundleShortVersionString"), id: "about-version")
                 Divider()
                 metadata("macAboutBuild", info("CFBundleVersion"), id: "about-build")
@@ -27,7 +27,7 @@ struct MacAbout: View {
                 Divider()
                 metadata("macAboutEngine", WIREGUARD_GO_VERSION, id: "about-engine")
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
+            .padding(.horizontal, 12).padding(.vertical, 10)
             .background(.quaternary.opacity(0.55), in: RoundedRectangle(cornerRadius: 12))
 
             VStack(spacing: 5) {
@@ -47,8 +47,8 @@ struct MacAbout: View {
                     .accessibilityIdentifier("about-license")
             }
         }
-        .padding(.horizontal, 30).padding(.vertical, 20)
-        .frame(width: 440)
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(width: 332)
         .sheet(isPresented: $showingLicence) { licenceSheet }
     }
 
@@ -65,11 +65,14 @@ struct MacAbout: View {
     }
 
     private func metadata(_ label: String, _ value: String, id: String) -> some View {
-        HStack {
-            Text(tr(label)).foregroundStyle(.secondary)
-            Spacer(minLength: 12)
-            Text(verbatim: value).monospacedDigit().textSelection(.enabled).accessibilityIdentifier(id)
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            Text(tr(label)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 6)
+            Text(verbatim: value).monospacedDigit().multilineTextAlignment(.trailing)
+                .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
+                .textSelection(.enabled).accessibilityIdentifier(id)
         }
+        .font(.callout)
     }
 
     private var licenceSheet: some View {

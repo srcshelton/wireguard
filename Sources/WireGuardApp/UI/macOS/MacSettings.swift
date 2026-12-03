@@ -78,8 +78,21 @@ struct MacSettings: View {
         }
     }
 
+    private static let actionTitleKeys = ["macSettingsImportButton", "macSettingsExportButton", "macSettingsManageButton",
+                                          "macSettingsConfigure", "macSettingsLogButton"]
+
     @ViewBuilder private func actionButton(_ title: String, action: @escaping () -> Void) -> some View {
-        let button = Button(title, action: action)
+        let button = Button(action: action) {
+            // Reserve the widest translated title, including actions outside the visible scroll area.
+            ZStack {
+                ForEach(Self.actionTitleKeys, id: \.self) { key in
+                    Text(tr(key)).hidden().accessibilityHidden(true)
+                }
+                Text(title)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+        }
+        .accessibilityLabel(title)
         if #available(macOS 26, *) {
             button.buttonStyle(.glass)
         } else {
@@ -103,8 +116,11 @@ struct SettingsForm<Content: View>: View {
 struct SettingsSection<Content: View>: View {
     let title: String
     @ViewBuilder let content: () -> Content
-    init(_ title: String, @ViewBuilder content: @escaping () -> Content) {
-        self.title = tr(title)
+    init(_ key: String, @ViewBuilder content: @escaping () -> Content) {
+        self.init(title: tr(key), content: content)
+    }
+    init(title: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
         self.content = content
     }
     var body: some View {

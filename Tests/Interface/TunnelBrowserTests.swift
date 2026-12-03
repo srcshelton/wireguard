@@ -61,6 +61,14 @@ final class TunnelBrowserTests: XCTestCase {
         let settings = app.windows["Settings"]
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         XCTAssertTrue(settings.buttons["export-configurations"].isEnabled)
+        let actions = ["import-configurations", "export-configurations", "manage-profiles", "connection-options", "view-log"]
+            .map { settings.buttons[$0].firstMatch }
+        let reference = actions[0].frame
+        XCTAssertGreaterThan(reference.width, 24)
+        for action in actions.dropFirst() {
+            XCTAssertEqual(action.frame.width, reference.width, accuracy: 1)
+            XCTAssertEqual(action.frame.maxX, reference.maxX, accuracy: 1)
+        }
 
         let summary = settings.staticTexts["connection-options-summary"]
         XCTAssertTrue((summary.value as? String)?.contains("Office") == true)
@@ -75,6 +83,7 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(ethernet.waitForExistence(timeout: 5))
         let picker = settings.sheets.descendants(matching: .any).matching(identifier: "connection-profile").firstMatch
         XCTAssertEqual(picker.value as? String, "Office")
+        XCTAssertTrue(settings.sheets.staticTexts["On-demand activation for Office"].exists)
         let previous = String(describing: try XCTUnwrap(ethernet.value))
         ethernet.click()
         let updated = String(describing: try XCTUnwrap(ethernet.value))
@@ -117,6 +126,18 @@ final class TunnelBrowserTests: XCTestCase {
         revealNetworkName()
         XCTAssertEqual(mode.value as? String, "All except these networks")
         XCTAssertEqual(networkName.value as? String, "Lab, East")
+        let removeNetwork = app.buttons["remove-on-demand-network"].firstMatch
+        removeNetwork.click()
+        XCTAssertTrue(app.staticTexts["Lab, East"].firstMatch.waitForExistence(timeout: 5))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertEqual(networkName.value as? String, "Lab, East")
+        removeNetwork.click()
+        let identified = app.buttons["remove-on-demand-network-confirm"].firstMatch
+        let dialog = app.sheets.containing(.staticText, identifier: "Lab, East")
+        let confirmRemoval = identified.exists ? identified : dialog.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirmRemoval.waitForExistence(timeout: 5))
+        confirmRemoval.click()
+        XCTAssertTrue(networkName.waitForNonExistence(timeout: 5))
         app.buttons["Cancel"].click()
 
         settings.buttons["manage-profiles"].click()
@@ -190,6 +211,14 @@ final class TunnelBrowserTests: XCTestCase {
                 XCTAssertGreaterThan(logoLeft, max(name.frame.maxX, activate.frame.maxX))
                 XCTAssertGreaterThan(CGFloat(logo.count) / scale, 10, "Expected visible dragon artwork")
             }
+            activate.click()
+            let active = window.buttons["Deactivate"].firstMatch
+            XCTAssertTrue(active.waitForExistence(timeout: 5))
+            XCTAssertEqual(active.value as? String, "Active")
+            let status = XCTAttachment(screenshot: window.screenshot())
+            status.name = restoredWidth == 410 ? "WireGuard compact active window" : "WireGuard active window"
+            status.lifetime = .keepAlways
+            add(status)
             app.terminate()
         }
     }
@@ -294,10 +323,20 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(savedProfile.waitForExistence(timeout: 5))
         XCTAssertTrue(activate.wait(for: \.isHittable, toEqual: true, timeout: 5))
         activate.pressControl()
-        XCTAssertTrue(app.staticTexts["Active"].waitForExistence(timeout: 5))
+        let deactivate = app.buttons["Deactivate"]
+        XCTAssertTrue(deactivate.waitForExistence(timeout: 5))
+        XCTAssertEqual(deactivate.value as? String, "Active")
+        XCTAssertFalse(activate.exists)
         XCTAssertTrue(app.staticTexts["Preview · Simulated VPN"].firstMatch.exists)
-        app.buttons["Deactivate"].pressControl()
-        XCTAssertTrue(app.staticTexts["Inactive"].waitForExistence(timeout: 5))
+        #if os(iOS)
+        let activeScreen = XCTAttachment(screenshot: app.screenshot())
+        activeScreen.name = "Active mobile preview"
+        activeScreen.lifetime = .keepAlways
+        self.add(activeScreen)
+        #endif
+        deactivate.pressControl()
+        XCTAssertTrue(activate.waitForExistence(timeout: 5))
+        XCTAssertEqual(activate.value as? String, "Inactive")
         let remove = app.buttons["remove-profile"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.pressControl()

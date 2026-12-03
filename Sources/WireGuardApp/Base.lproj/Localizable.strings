@@ -556,7 +556,7 @@
 "editorAdvanced" = "Keys and advanced options";
 "editorEditSource" = "Edit configuration source…";
 "editorPeerNumber" = "Peer %d";
-"editorImportFailed" = "Choose a valid WireGuard .conf file.";
+"editorImportFailed" = "Choose a valid WireGuard configuration in a .conf or .txt file.";
 "editorExportFailed" = "The configuration could not be written.";
 "editorReplaceDraft" = "Replace this draft?";
 "editorReplaceDetail" = "Importing replaces the name, interface and peers you have entered.";
@@ -582,7 +582,7 @@
 "archiveWriteMessage" = "The archive could not be written.";
 "archiveInvalidMessage" = "The archive is damaged or unsupported.";
 "archiveEmptyTitle" = "No tunnels in archive";
-"archiveEmptyMessage" = "The archive contains no .conf tunnel files.";
+"archiveEmptyMessage" = "The archive contains no tunnel configurations.";
 
 "editorAddListEntry" = "Add an entry to %@";
 "editorListEntry" = "%@, entry %d";
@@ -594,3 +594,5 @@
 "editorArchiveSkippedOne" = "One invalid or duplicate configuration was skipped.";
 "editorArchiveSkippedMany" = "%d invalid or duplicate configurations were skipped.";
 "editorArchiveNoValidProfiles" = "The archive contains no valid configuration to import.";
+
+"macSettingsOnDemandForProfile" = "On-demand activation for %@";

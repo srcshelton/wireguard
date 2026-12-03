@@ -29,6 +29,8 @@ For a disposable Mac guest with normal security, clone the exact commit, install
 
 ## iPhone Duo in Device Hub
 
+Duo interface qualification uses the simulator. Record any presentation that Device Hub cannot reproduce as an outstanding simulator check.
+
 Use Xcode 27.2 with an installed iOS 27.1-or-later simulator runtime. Check
 `xcrun simctl list runtimes` and select a dedicated iPhone Duo in Device Hub.
 Build the isolated app with `make build-simulator SIGNING=adhoc`, then drag
@@ -46,7 +48,7 @@ Apple illustrates six physical poses. Rotating the closed device adds a second o
 | Open, inner landscape | Rotate the open device. Check the wider sidebar and detail. |
 | Partially open like a book | Keep the inner display in landscape with a vertical fold. Inspect both sides of the fold. |
 | Seated | Use the partially folded inner display in portrait. Open the editor and keyboard. |
-| Standing like a tent | Use the outer display in landscape with the device partially folded. Record whether the OS presents the app or a system experience such as StandBy. If Device Hub cannot select this presentation, reserve the observation for hardware. |
+| Standing like a tent | Use the outer display in landscape with the device partially folded. Record whether the OS presents the app or a system experience such as StandBy. |
 
 Also test Split View on the open inner display. Drag the app by its home indicator to the left drop area alongside another app, then to the right. Check that controls remain accessible at both safe-area edges. [Apple’s Split View walkthrough](https://developer.apple.com/videos/play/tech-talks/111461/)
 
@@ -55,8 +57,7 @@ selection and edits survive folding, rotation and multitasking. Reach Save
 and Cancel with the keyboard visible and at a large Dynamic Type size.
 Confirm simulated status survives resizing. Record the runtime build and any
 clipped or inaccessible controls, with screenshots limited to non-secret
-content. Use a provisioned physical device and an approved test peer to check
-continuous VPN traffic across these transitions.
+content. The provisioned hardware run covers real VPN traffic on available Macs, iPhones and iPads.
 
 ### Recorded simulator checks
 

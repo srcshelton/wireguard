@@ -164,6 +164,38 @@ func TestLoopback(t *testing.T) {
 	}
 }
 
+// Each pair uses its own authenticated session in the same bridge process.
+// Stopping or rebinding one tunnel must leave the other usable.
+func TestIndependentTunnelLifetimes(t *testing.T) {
+	a, ta := startChannel(t)
+	b, tb := startChannel(t)
+	c, tc := startChannel(t)
+	d, td := startChannel(t)
+	left := netip.MustParseAddr("192.0.2.1")
+	right := netip.MustParseAddr("192.0.2.2")
+	configure(t, a, b, right)
+	configure(t, b, a, left)
+	configure(t, c, d, right)
+	configure(t, d, c, left)
+
+	exchange := func(from, to *tuntest.ChannelTUN, src, dst netip.Addr) {
+		t.Helper()
+		packet := testPacket(src, dst)
+		sendPacket(t, from, packet)
+		if !bytes.Equal(receivePacket(t, to), packet) {
+			t.Fatal("wrong payload on independent tunnel")
+		}
+	}
+	exchange(ta, tb, left, right)
+	exchange(tc, td, left, right)
+	rebind(t, a.handle)
+	exchange(tb, ta, right, left)
+	wgTurnOff(a.handle)
+	wgTurnOff(b.handle)
+	exchange(td, tc, right, left)
+	exchange(tc, td, left, right)
+}
+
 func TestCleanup(t *testing.T) {
 	// Warm up the runtime's poller before comparing descriptor counts.
 	valid, _ := startChannel(t)

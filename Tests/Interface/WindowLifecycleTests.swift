@@ -108,7 +108,7 @@ final class WindowLifecycleTests: XCTestCase {
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(licence.waitForNonExistence(timeout: 5))
         app.menuBars.menuBarItems["File"].click()
-        app.menuItems["Close Window"].firstMatch.click()
+        app.menuItems["Close"].firstMatch.click()
         XCTAssertTrue(about.waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Activate"].firstMatch.isHittable)
     }
@@ -124,7 +124,7 @@ final class WindowLifecycleTests: XCTestCase {
         XCTAssertTrue(active.waitForExistence(timeout: 5))
 
         app.menuBars.menuBarItems["File"].click()
-        app.menuItems["Close Window"].firstMatch.click()
+        app.menuItems["Close"].firstMatch.click()
         XCTAssertTrue(app.windows.firstMatch.waitForNonExistence(timeout: 5))
         XCTAssertFalse(running.isTerminated)
         XCTAssertEqual(running.activationPolicy, .regular)

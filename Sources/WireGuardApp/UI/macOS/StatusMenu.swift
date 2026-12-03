@@ -122,9 +122,11 @@ class StatusMenu: NSMenu {
     func addTunnelManagementItems() {
         let manageItem = NSMenuItem(title: tr("macMenuManageTunnels"), action: #selector(manageTunnelsClicked), keyEquivalent: "")
         manageItem.target = self
+        manageItem.image = NSImage(systemSymbolName: "sidebar.leading", accessibilityDescription: nil)
         addItem(manageItem)
         let importItem = NSMenuItem(title: tr("macMenuImportTunnels"), action: #selector(importTunnelsClicked), keyEquivalent: "")
         importItem.target = self
+        importItem.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)
         addItem(importItem)
     }
 

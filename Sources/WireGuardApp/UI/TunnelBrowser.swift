@@ -7,7 +7,7 @@ import AppKit
 
 /// The active browser handles the same menu selectors as the AppKit tunnel list.
 final class BrowserMenuCommands {
-    enum Action { case new, edit, toggle, remove }
+    enum Action { case new, edit, toggle, remove, removeProfiles }
     let actions = PassthroughSubject<Action, Never>()
     weak var selected: TunnelContainer?
 }
@@ -18,9 +18,19 @@ final class TunnelBrowserHostingController: NSHostingController<TunnelBrowser>, 
     @objc func handleToggleActiveStatusAction() { rootView.menu.actions.send(.toggle) }
     @objc func handleRemoveTunnelAction() { rootView.menu.actions.send(.remove) }
 
+    @objc func handleRemoveProfilesAction() { rootView.menu.actions.send(.removeProfiles) }
+
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        if item.action == #selector(handleToggleActiveStatusAction) {
+            switch rootView.menu.selected?.status {
+            case .active: item.title = tr("macToggleStatusButtonDeactivate")
+            case .inactive, nil: item.title = tr("macToggleStatusButtonActivate")
+            case let status?: item.title = status.localizedName
+            }
+        }
         guard view.window?.isKeyWindow == true, view.window?.attachedSheet == nil else { return false }
         if item.action == #selector(handleAddEmptyTunnelAction) { return true }
+        if item.action == #selector(handleRemoveProfilesAction) { return rootView.manager.tunnels.contains(where: \.isTunnelAvailableToUser) }
         guard let selected = rootView.menu.selected, rootView.manager.tunnels.contains(selected),
               selected.isTunnelAvailableToUser else { return false }
         if item.action == #selector(handleToggleActiveStatusAction) { return selected.canToggleConnection }
@@ -43,9 +53,13 @@ private extension TunnelContainer {
 /// Shares the selection and editor across window sizes. Advanced tools use the same manager.
 struct TunnelBrowser: View {
     @ObservedObject var manager: TunnelsManager
-    let showTools: () -> Void
     #if os(macOS)
+    @ObservedObject var activityLog: ActivityLogAvailability
+    let showLog: () -> Void
     let menu = BrowserMenuCommands()
+    @State private var removingProfiles = false
+    #else
+    let showTools: () -> Void
     #endif
     @State private var selection: TunnelContainer?
     @State private var draft: Draft?
@@ -75,7 +89,7 @@ struct TunnelBrowser: View {
                 #if os(macOS)
                 .navigationSplitViewColumnWidth(min: 182, ideal: 220, max: 300)
                 #endif
-                .safeAreaInset(edge: .bottom) { previewNotice }
+                .safeAreaInset(edge: .bottom, spacing: 0) { sidebarFooter }
                 .navigationTitle(title)
                 .toolbar { tools }
             } detail: { detail })
@@ -87,7 +101,7 @@ struct TunnelBrowser: View {
                 } label: { TunnelSidebarRow(tunnel: tunnel) }
                 .accessibilityIdentifier("profile-" + tunnel.name)
             }
-            .safeAreaInset(edge: .bottom) { previewNotice }
+            .safeAreaInset(edge: .bottom, spacing: 0) { sidebarFooter }
             .navigationTitle(title)
             .toolbar { tools }
             emptyDetail
@@ -103,14 +117,16 @@ struct TunnelBrowser: View {
         }
         .onChange(of: selection) { menu.selected = $0 }
         .onReceive(menu.actions) { action in
-            guard draft == nil, removalCandidate == nil else { return }
+            guard draft == nil, removalCandidate == nil, !removingProfiles else { return }
             switch action {
+            case .removeProfiles: removingProfiles = true
             case .new: addTunnel()
             case .edit: if let selection = selection { editTunnel(selection) }
             case .toggle: selection?.toggleConnection(using: manager)
             case .remove: if selection?.isTunnelAvailableToUser == true { removalCandidate = selection }
             }
         }
+        .sheet(isPresented: $removingProfiles) { ProfileRemoval(manager: manager) }
         #else
         .onAppear { if !compact { selectInitialTunnel() } }
         #endif
@@ -148,6 +164,26 @@ struct TunnelBrowser: View {
         selection = manager.tunnelInOperation() ?? (TunnelsManager.isPreview ? manager.tunnel(named: "Home") : nil) ?? manager.tunnels.first
     }
 
+    @ViewBuilder private var sidebarFooter: some View {
+        #if os(macOS)
+        VStack(alignment: .leading, spacing: 0) {
+            Divider()
+            Button(action: showLog) {
+                Label(tr("macSettingsActivityLog"), systemImage: "list.bullet.rectangle")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 5).contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless).disabled(!activityLog.hasEntries)
+            .accessibilityIdentifier("view-log")
+            .help(tr(activityLog.hasEntries ? "macSettingsLogHint" : (TunnelsManager.isPreview ? "macSettingsPreviewLogEmpty" : "macSettingsLogEmpty")))
+            .padding(.horizontal, 12).padding(.vertical, 4)
+            previewNotice
+        }
+        #else
+        previewNotice
+        #endif
+    }
+
     @ViewBuilder private var previewNotice: some View {
         if TunnelsManager.isPreview {
             Label(tr("previewMode"), systemImage: "eye").font(.caption).foregroundStyle(.secondary)
@@ -167,10 +203,7 @@ struct TunnelBrowser: View {
         ToolbarItemGroup {
             Button(action: addTunnel) { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
             .keyboardShortcut("n")
-            #if os(macOS)
-            Button(action: showTools) { Label(tr("settingsViewTitle"), systemImage: "slider.horizontal.3") }
-                .help(tr("settingsViewTitle"))
-            #else
+            #if os(iOS)
             Button(action: showTools) { Label(tr("tunnelTools"), systemImage: "slider.horizontal.3") }
             #endif
         }
@@ -277,20 +310,22 @@ private struct ConnectionOverview: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                ConnectionIndicator(status: active == nil ? .inactive : .active)
-                Text(active ?? tr("browserNoActiveTunnel")).font(.headline)
-                    .accessibilityValue(active == nil ? "" : TunnelStatus.active.localizedName)
-                Text(tr(format: "browserSavedTunnels", manager.tunnels.count)).font(.subheadline).foregroundStyle(.secondary)
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 7) {
+                    ConnectionIndicator(status: active == nil ? .inactive : .active)
+                    Text(active ?? tr("browserNoActiveTunnel")).font(.headline)
+                        .accessibilityValue(active == nil ? "" : TunnelStatus.active.localizedName)
+                }
+                Text(tr(format: "browserSavedTunnels", manager.tunnels.count))
+                    .font(.subheadline).foregroundStyle(.secondary)
             }.frame(maxWidth: .infinity, alignment: .leading)
             if !typeSize.isAccessibilitySize {
-                DragonArtwork(onBrandColor: false).frame(width: 72, height: 72)
+                DragonArtwork(onBrandColor: false).frame(width: 40, height: 46)
             }
         }
-        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .padding(.bottom, 8)
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .background(Color.primary.opacity(0.035), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .onReceive(Publishers.MergeMany(manager.tunnels.map { $0.publisher(for: \.status) })) { _ in
             active = manager.tunnels.first { $0.status == .active }?.name
         }
@@ -363,25 +398,30 @@ private struct TunnelInspector: View {
     }
 
     private func inspectorContent(width: CGFloat) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
-                header(width: max(0, min(width, 800) - 40))
+        #if os(iOS)
+        let inset: CGFloat = width < 540 ? 16 : 20
+        let sectionSpacing: CGFloat = 20
+        #else
+        let inset: CGFloat = 20
+        let sectionSpacing: CGFloat = 24
+        #endif
+        let availableWidth = max(0, min(width, 800) - inset * 2)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: sectionSpacing) {
+                #if os(iOS)
+                if availableWidth < 500 {
+                    compactHeader
+                } else {
+                    header(width: availableWidth)
+                }
+                #else
+                header(width: availableWidth)
+                #endif
                 if available, let config = tunnel.tunnelConfiguration {
                     let iface = config.interface
                     VStack(alignment: .leading, spacing: 10) {
                         sectionTitle(tr("tunnelSectionTitleInterface"), symbol: "point.3.connected.trianglepath.dotted")
-                        LazyVGrid(columns: [GridItem(typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 156),
-                                                          spacing: 16, alignment: .topLeading)], alignment: .leading, spacing: 12) {
-                            datum(tr("tunnelInterfaceAddresses"), values: iface.addresses.map(\.stringRepresentation))
-                            datum(tr("browserDNSServers"), values: iface.dns.map(\.stringRepresentation))
-                            datum(tr("browserDNSSearch"), values: iface.dnsSearch)
-                            datum(tr("tunnelInterfaceDNSMatchDomains"), values: iface.dnsMatchDomains.map(\.stringRepresentation))
-                            if let port = iface.listenPort { datum(tr("tunnelInterfaceListenPort"), values: [String(port)]) }
-                            if let mtu = iface.mtu { datum(tr("tunnelInterfaceMTU"), values: [String(mtu)]) }
-                            if iface.addresses.isEmpty && iface.dns.isEmpty && iface.dnsSearch.isEmpty && iface.dnsMatchDomains.isEmpty {
-                                datum(tr("tunnelInterfacePublicKey"), values: [iface.privateKey.publicKey.base64Key])
-                            }
-                        }.padding(16).modifier(InspectorSurface())
+                        interfaceSurface(iface, width: availableWidth)
                     }
                     if !config.peers.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
@@ -401,10 +441,61 @@ private struct TunnelInspector: View {
                     }
                 } else { Text(tr("configurationUnavailable")).foregroundStyle(.secondary) }
             }
-            .padding(20).frame(maxWidth: 800)
+            .padding(inset).frame(maxWidth: 800)
             .frame(maxWidth: .infinity)
         }
     }
+
+    @ViewBuilder private func interfaceSurface(_ iface: InterfaceConfiguration, width: CGFloat) -> some View {
+        let hasNetworkValues = !iface.addresses.isEmpty || !iface.dns.isEmpty || !iface.dnsSearch.isEmpty || !iface.dnsMatchDomains.isEmpty
+        #if os(iOS)
+        let singleColumn = typeSize.isAccessibilitySize || width < 440
+        #else
+        let singleColumn = typeSize.isAccessibilitySize
+        #endif
+        let columns = [GridItem(singleColumn ? .flexible() : .adaptive(minimum: 156), spacing: 16, alignment: .topLeading)]
+        let grid = LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+            datum(tr("tunnelInterfaceAddresses"), values: iface.addresses.map(\.stringRepresentation))
+            datum(tr("browserDNSServers"), values: iface.dns.map(\.stringRepresentation))
+            datum(tr("browserDNSSearch"), values: iface.dnsSearch)
+            datum(tr("tunnelInterfaceDNSMatchDomains"), values: iface.dnsMatchDomains.map(\.stringRepresentation))
+            if let port = iface.listenPort { datum(tr("tunnelInterfaceListenPort"), values: [String(port)]) }
+            if let mtu = iface.mtu { datum(tr("tunnelInterfaceMTU"), values: [String(mtu)]) }
+            #if os(macOS)
+            if !hasNetworkValues { datum(tr("tunnelInterfacePublicKey"), values: [iface.privateKey.publicKey.base64Key]) }
+            #endif
+        }
+        #if os(iOS)
+        VStack(alignment: .leading, spacing: 12) {
+            if hasNetworkValues || iface.listenPort != nil || iface.mtu != nil { grid }
+            if !hasNetworkValues { MobilePublicKey(title: tr("tunnelInterfacePublicKey"), value: iface.privateKey.publicKey.base64Key) }
+        }.padding(16).modifier(InspectorSurface())
+        #else
+        grid.padding(16).modifier(InspectorSurface())
+        #endif
+    }
+
+    #if os(iOS)
+    private var compactHeader: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(tunnel.name).font(.title.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("tunnel-hero-name")
+            HStack(spacing: 12) {
+                connectionButton
+                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize {
+                    DragonArtwork(onBrandColor: true).frame(width: 43, height: 52)
+                }
+            }
+        }
+        .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .foregroundStyle(.white)
+        .background(LinearGradient(colors: [heroGround, Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)],
+                                   startPoint: .bottomLeading, endPoint: .topTrailing),
+                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+    #endif
 
     private func header(width: CGFloat) -> some View {
         #if os(macOS)
@@ -488,7 +579,11 @@ private struct PeerSummary: View {
     var body: some View {
         DisclosureGroup {
             VStack(alignment: .leading, spacing: 12) {
+                #if os(iOS)
+                MobilePublicKey(title: tr("tunnelPeerPublicKey"), value: peer.publicKey.base64Key)
+                #else
                 value(tr("tunnelPeerPublicKey"), peer.publicKey.base64Key)
+                #endif
                 if !peer.allowedIPs.isEmpty { value(tr("tunnelPeerAllowedIPs"), peer.allowedIPs.map(\.stringRepresentation).joined(separator: ", ")) }
                 if let handshake = runtime?.lastHandshakeTime { value(tr("tunnelPeerLastHandshakeTime"), handshake.formatted()) }
                 if let rx = runtime?.rxBytes { value(tr("tunnelPeerRxBytes"), ByteCountFormatter.string(fromByteCount: Int64(clamping: rx), countStyle: .binary)) }
@@ -520,3 +615,60 @@ private struct PeerSummary: View {
         }
     }
 }
+
+#if os(iOS)
+private struct MobilePublicKey: View {
+    let title: String
+    let value: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack {
+                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                Spacer()
+                Button {
+                    UIPasteboard.general.string = value
+                } label: {
+                    Image(systemName: "doc.on.doc").frame(minWidth: 44, minHeight: 44)
+                }
+                .accessibilityLabel(tr("macMenuCopy")).accessibilityHint(title)
+                .accessibilityIdentifier("copy-public-key")
+            }
+            Characters(value: value)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("public-key-value")
+        }
+    }
+
+    // A public key has no word boundaries. Wrap its literal characters without hyphenation.
+    private struct Characters: UIViewRepresentable {
+        final class Label: UILabel {
+            override func layoutSubviews() {
+                super.layoutSubviews()
+                if bounds.width > 0 && preferredMaxLayoutWidth != bounds.width { preferredMaxLayoutWidth = bounds.width }
+            }
+        }
+
+        let value: String
+
+        func makeUIView(context: Context) -> Label {
+            let label = Label()
+            label.font = UIFontMetrics(forTextStyle: .body).scaledFont(for: .monospacedSystemFont(ofSize: 16, weight: .regular))
+            label.adjustsFontForContentSizeCategory = true
+            label.numberOfLines = 0
+            label.lineBreakMode = .byCharWrapping
+            label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            return label
+        }
+
+        func updateUIView(_ label: Label, context: Context) { label.text = value }
+
+        @available(iOS 16.0, *)
+        func sizeThatFits(_ proposal: ProposedViewSize, uiView: Label, context: Context) -> CGSize? {
+            guard let width = proposal.width else { return nil }
+            return CGSize(width: width, height: uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        }
+    }
+}
+#endif

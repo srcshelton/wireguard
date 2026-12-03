@@ -35,10 +35,6 @@ class MainMenu: NSMenu {
 
         menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(withTitle: tr("macMenuSettings"), action: #selector(AppDelegate.showSettings), keyEquivalent: ",").target = NSApp.delegate
-
-        menu.addItem(NSMenuItem.separator())
-
         let hideMenuItem = menu.addItem(withTitle: tr("macMenuHideApp"),
                                         action: #selector(NSApplication.hide), keyEquivalent: "h")
         hideMenuItem.target = NSApp
@@ -61,19 +57,18 @@ class MainMenu: NSMenu {
     private func createFileMenu() -> NSMenu {
         let menu = NSMenu(title: tr("macMenuFile"))
 
-        menu.addItem(withTitle: tr("macMenuAddEmptyTunnel"),
-            action: #selector(TunnelsListTableViewController.handleAddEmptyTunnelAction), keyEquivalent: "n")
-        menu.addItem(withTitle: tr("macMenuImportTunnels"),
-            action: #selector(AppDelegate.importProfiles), keyEquivalent: "o").target = NSApp.delegate
+        let importItem = menu.addItem(withTitle: tr("macMenuImportTunnels"),
+                                      action: #selector(AppDelegate.importProfiles), keyEquivalent: "o")
+        importItem.target = NSApp.delegate
+        importItem.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)
+        let exportItem = menu.addItem(withTitle: tr("menuExportTunnels"),
+                                      action: #selector(AppDelegate.exportProfiles), keyEquivalent: "")
+        exportItem.target = NSApp.delegate
+        exportItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
 
         menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(withTitle: tr("menuExportTunnels"),
-            action: #selector(AppDelegate.exportProfiles), keyEquivalent: "").target = NSApp.delegate
-
-        menu.addItem(NSMenuItem.separator())
-
-        menu.addItem(withTitle: tr("macMenuCloseWindow"), action: #selector(NSWindow.performClose(_:)), keyEquivalent:"w")
+        menu.addItem(withTitle: tr("macLogButtonTitleClose"), action: #selector(NSWindow.performClose(_:)), keyEquivalent:"w")
 
         return menu
     }
@@ -100,12 +95,24 @@ class MainMenu: NSMenu {
     private func createTunnelMenu() -> NSMenu {
         let menu = NSMenu(title: tr("macMenuTunnel"))
 
-        menu.addItem(withTitle: tr("macMenuToggleStatus"), action: #selector(TunnelDetailTableViewController.handleToggleActiveStatusAction), keyEquivalent:"t")
+        let newItem = menu.addItem(withTitle: tr("menuNewConfiguration"), action: #selector(TunnelBrowserHostingController.handleAddEmptyTunnelAction), keyEquivalent: "n")
+        newItem.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
+
+        let toggleItem = menu.addItem(withTitle: tr("macToggleStatusButtonActivate"),
+                                      action: #selector(TunnelDetailTableViewController.handleToggleActiveStatusAction), keyEquivalent: "t")
+        toggleItem.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
 
         menu.addItem(NSMenuItem.separator())
+        let editItem = menu.addItem(withTitle: tr("macMenuEditTunnel"),
+                                    action: #selector(TunnelDetailTableViewController.handleEditTunnelAction), keyEquivalent: "e")
+        editItem.image = NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)
+        let deleteItem = menu.addItem(withTitle: tr("macMenuDeleteSelected"),
+                                      action: #selector(TunnelsListTableViewController.handleRemoveTunnelAction), keyEquivalent: "")
+        deleteItem.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
 
-        menu.addItem(withTitle: tr("macMenuEditTunnel"), action: #selector(TunnelDetailTableViewController.handleEditTunnelAction), keyEquivalent:"e")
-        menu.addItem(withTitle: tr("macMenuDeleteSelected"), action: #selector(TunnelsListTableViewController.handleRemoveTunnelAction), keyEquivalent: "")
+        menu.addItem(NSMenuItem.separator())
+        menu.addItem(withTitle: tr("macMenuRemoveProfiles"),
+                     action: #selector(TunnelBrowserHostingController.handleRemoveProfilesAction), keyEquivalent: "")
 
         return menu
     }

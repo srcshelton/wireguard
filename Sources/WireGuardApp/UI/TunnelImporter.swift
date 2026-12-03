@@ -10,18 +10,19 @@ class TunnelImporter {
             return
         }
         let dispatchGroup = DispatchGroup()
-        var configs = [TunnelConfiguration?]()
+        // Keep the picker order when two inputs contain the same profile name.
+        var imported = Array(repeating: [TunnelConfiguration?](), count: urls.count)
         var lastFileImportErrorText: (title: String, message: String)?
-        for url in urls {
+        for (index, url) in urls.enumerated() {
             if TunnelArchiveFormat.matching(url) != nil {
                 dispatchGroup.enter()
                 TunnelArchiveImporter.importConfigFiles(from: url) { result in
                     switch result {
                     case .failure(let error):
-                        if urls.count > 1 { configs.append(nil) }
+                        if urls.count > 1 { imported[index] = [nil] }
                         lastFileImportErrorText = error.alertText
                     case .success(let archivedConfigs):
-                        configs.append(contentsOf: archivedConfigs)
+                        imported[index] = archivedConfigs
                     }
                     dispatchGroup.leave()
                 }
@@ -40,7 +41,7 @@ class TunnelImporter {
                             } else {
                                 lastFileImportErrorText = (title: tr("alertCantOpenInputConfFileTitle"), message: tr(format: "alertCantOpenInputConfFileMessage (%@)", fileName))
                             }
-                            configs.append(nil)
+                            imported[index] = [nil]
                             dispatchGroup.leave()
                         }
                         return
@@ -60,13 +61,14 @@ class TunnelImporter {
                                 lastFileImportErrorText = (title: tr("alertBadConfigImportTitle"), message: tr(format: "alertBadConfigImportMessage (%@)", fileName))
                             }
                         }
-                        configs.append(tunnelConfiguration)
+                        imported[index] = [tunnelConfiguration]
                         dispatchGroup.leave()
                     }
                 }
             }
         }
         dispatchGroup.notify(queue: .main) {
+            let configs = imported.flatMap { $0 }
             tunnelsManager.addMultiple(tunnelConfigurations: configs.compactMap { $0 }) { numberSuccessful, lastAddError in
                 if !configs.isEmpty && numberSuccessful == configs.count {
                     completionHandler?()

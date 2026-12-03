@@ -210,14 +210,26 @@ struct TunnelBrowser: View {
     }
 }
 
+private extension TunnelStatus {
+    var symbol: String {
+        switch self {
+        case .inactive: return "circle"
+        case .active: return "checkmark.circle.fill"
+        default: return "ellipsis.circle"
+        }
+    }
+
+    var localizedName: String { tr("tunnelStatus" + debugDescription.capitalized) }
+}
+
 private struct TunnelSidebarRow: View {
     let tunnel: TunnelContainer
     @State private var status = TunnelStatus.inactive
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "network")
-                .imageScale(.medium)
+            Image(systemName: status.symbol)
+                .font(.body.weight(.medium))
                 .foregroundStyle(status == .active ? Color.green : .secondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 3) {
@@ -227,15 +239,10 @@ private struct TunnelSidebarRow: View {
                 }
             }
             Spacer(minLength: 2)
-            if status != .inactive {
-                Image(systemName: status == .active ? "checkmark.circle.fill" : "ellipsis.circle")
-                    .imageScale(.small)
-                    .foregroundStyle(status == .active ? Color.green : .secondary)
-            }
         }
         .padding(.vertical, 5)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(tr("tunnelStatus" + status.debugDescription.capitalized))
+        .accessibilityValue(status.localizedName)
         .onReceive(tunnel.publisher(for: \.status)) { status = $0 }
     }
 }
@@ -385,11 +392,6 @@ private struct TunnelInspector: View {
         let inset: CGFloat = width < 300 ? 14 : 22
         return HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 7) {
-                    Image(systemName: connected ? "checkmark.circle.fill" : status == .inactive ? "circle" : "ellipsis.circle")
-                        .foregroundStyle(connected ? Color.mint : .white.opacity(0.75))
-                    Text(tr("tunnelStatus" + status.debugDescription.capitalized)).font(.subheadline.weight(.semibold))
-                }
                 Text(tunnel.name).font(.system(.largeTitle, design: .rounded).weight(.semibold))
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("tunnel-hero-name")
@@ -410,12 +412,23 @@ private struct TunnelInspector: View {
     }
 
     @ViewBuilder private var connectionButton: some View {
+        let title: String = {
+            switch status {
+            case .active: return tr("macToggleStatusButtonDeactivate")
+            case .inactive: return tr("macToggleStatusButtonActivate")
+            default: return status.localizedName
+            }
+        }()
         let button = Button {
             tunnel.toggleConnection(using: manager)
         } label: {
-            Label(tr(status == .inactive ? "macToggleStatusButtonActivate" : "macToggleStatusButtonDeactivate"), systemImage: "power")
-                .font(.body.weight(.semibold)).padding(.horizontal, 3)
+            Label {
+                Text(title)
+            } icon: {
+                Image(systemName: status.symbol).foregroundStyle(connected ? Color.mint : .white)
+            }.font(.body.weight(.semibold)).padding(.horizontal, 3)
         }.disabled(!available || (status != .inactive && !connected) || onDemandEnabled)
+            .accessibilityValue(status.localizedName)
         if #available(macOS 26, iOS 26, *) {
             button.buttonStyle(.glass).controlSize(.large).environment(\.colorScheme, .dark)
         } else {

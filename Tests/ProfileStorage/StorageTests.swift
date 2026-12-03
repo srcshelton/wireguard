@@ -63,6 +63,53 @@ private enum CheckStorage {
         precondition(provider.onDemandRules == nil && !provider.isOnDemandEnabled)
     }
 
+    static func verifyProfileOptions(_ original: TunnelConfiguration) {
+        let unchanged = ActivateOnDemandOption.wiFiInterfaceOnly(.exceptSpecificSSIDs(["Lab, East", "Lab, East"]))
+        let draft = ConfigurationEditorDraft(original, onDemand: unchanged)
+        precondition(draft.onDemand.option == unchanged)
+        precondition(ConfigurationEditorDraft(nil).onDemand.option == .off)
+        let blank = draft.onDemand.addNetwork()
+        precondition(draft.onDemand.addNetwork() == blank && draft.onDemand.option == unchanged)
+        draft.onDemand.updateNetwork(blank, to: " Lab West ")
+        draft.onDemand.nonWiFi = true
+        precondition(draft.onDemand.option == .anyInterface(.exceptSpecificSSIDs(["Lab, East", " Lab West "])))
+        draft.onDemand.networks.removeAll()
+        precondition(draft.onDemand.needsNetwork)
+        draft.onDemand.wifi = false
+        precondition(!draft.onDemand.needsNetwork && draft.onDemand.option == .nonWiFiInterfaceOnly)
+        precondition(draft.routingPeer == nil)
+        let peer = draft.peerRows[0]
+        draft.field(.allowedIPs, of: peer).wrappedValue = "0.0.0.0/0, 2001:db8::/64"
+        draft.dnsList(servers: true).wrappedValue = "10.8.0.53"
+        precondition(draft.routingPeer === peer)
+        draft.setPrivateRangeExclusion(true)
+        guard case .saved(let routed) = draft.validated() else { preconditionFailure("Invalid routing draft") }
+        let expected = ["2001:db8::/64"] + TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String + ["10.8.0.53/32"]
+        precondition(routed.peers[0].allowedIPs.map(\.stringRepresentation) == expected)
+        precondition(original.peers[0].allowedIPs.map(\.stringRepresentation) == ["2001:db8::/64"])
+        draft.dnsList(servers: true).wrappedValue = "10.8.0.54"
+        precondition(peer[.allowedIPs].contains("10.8.0.54/32") && !peer[.allowedIPs].contains("10.8.0.53/32"))
+        draft.setPrivateRangeExclusion(false)
+        precondition(peer[.allowedIPs] == "2001:db8::/64, 0.0.0.0/0")
+        draft.replace(with: routed)
+        precondition(draft.onDemand.option == .nonWiFiInterfaceOnly && draft.routingPeer?.excludePrivateIPsValue == true)
+
+        // Both sets must partition the complete IPv4 address space without gaps or overlap.
+        let all = TunnelViewModel.PeerData.excludedIPv4Ranges + TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String
+        let ranges: [(start: UInt64, count: UInt64)] = all.map { cidr in
+            let network = IPAddressRange(from: cidr)!
+            precondition(network.address.rawValue.count == 4)
+            let start = network.address.rawValue.reduce(UInt64(0)) { ($0 << 8) | UInt64($1) }
+            return (start, UInt64(1) << (32 - Int(network.networkPrefixLength)))
+        }
+        var next: UInt64 = 0
+        for range in ranges.sorted(by: { $0.start < $1.start }) {
+            precondition(range.start == next && range.start % range.count == 0)
+            next += range.count
+        }
+        precondition(next == UInt64(1) << 32)
+    }
+
     static func verifyEditorTransfer(in directory: URL) throws {
         guard let key = PrivateKey.generate(), let other = PrivateKey.generate() else {
             preconditionFailure("Key generation failed")
@@ -72,6 +119,7 @@ private enum CheckStorage {
         peer.allowedIPs = [IPAddressRange(from: "2001:db8::/64")!]
         peer.preSharedKey = PreSharedKey(rawValue: other.rawValue)
         let original = TunnelConfiguration(name: "Imported", interface: InterfaceConfiguration(privateKey: key), peers: [peer])
+        verifyProfileOptions(original)
         let choices = ConfigurationArchiveChoices([nil, original, nil])
         precondition(choices.profiles == [original] && choices.skipped == 2)
         precondition(ConfigurationArchiveChoices([nil]).profiles.isEmpty)

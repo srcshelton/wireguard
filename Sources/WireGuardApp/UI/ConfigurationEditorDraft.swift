@@ -6,18 +6,33 @@ final class ConfigurationEditorDraft: ObservableObject {
     @Published private(set) var model: TunnelViewModel
     private(set) var peerRows: [TunnelViewModel.PeerData]
     private var addedPeers = Set<ObjectIdentifier>()
+    let originalOnDemand: ActivateOnDemandOption
+    @Published var onDemand: ProfileOnDemandDraft
     @Published var name: String
     private var serverText: String
     private var searchText: String
     private(set) var fieldsEdited = false
 
-    init(_ configuration: TunnelConfiguration?) {
+    init(_ configuration: TunnelConfiguration?, onDemand option: ActivateOnDemandOption = .off) {
+        originalOnDemand = option
+        onDemand = ProfileOnDemandDraft(option)
         name = configuration?.name ?? ""
         serverText = configuration?.interface.dns.map(\.stringRepresentation).joined(separator: ", ") ?? ""
         searchText = configuration?.interface.dnsSearch.joined(separator: ", ") ?? ""
         let loaded = TunnelViewModel(tunnelConfiguration: configuration)
         peerRows = loaded.peersData
         model = loaded
+    }
+
+    var routingPeer: TunnelViewModel.PeerData? {
+        guard let peer = model.peersData.first, peer.shouldAllowExcludePrivateIPsControl else { return nil }
+        return peer
+    }
+
+    func setPrivateRangeExclusion(_ enabled: Bool) {
+        guard let peer = routingPeer, peer.excludePrivateIPsValue != enabled else { return }
+        changed()
+        peer.excludePrivateIPsValueChanged(isOn: enabled, dnsServers: serverText, oldDNSServers: serverText)
     }
 
     func markListStructureEdited() { fieldsEdited = true }
@@ -109,6 +124,56 @@ final class ConfigurationEditorDraft: ObservableObject {
         let documentName = trimmed.isEmpty ? tr("newTunnelViewTitle") : trimmed
         if model.interfaceData[.name] != documentName { model.interfaceData[.name] = documentName }
         return model.save()
+    }
+}
+
+struct ProfileOnDemandDraft {
+    struct NetworkName: Identifiable {
+        let id = UUID()
+        var name: String
+    }
+
+    private let initial: ActivateOnDemandOption
+    var nonWiFi: Bool
+    var wifi: Bool
+    var rule: ActivateOnDemandViewModel.OnDemandSSIDOption
+    var networks: [NetworkName]
+
+    init(_ option: ActivateOnDemandOption) {
+        initial = option
+        let model = ActivateOnDemandViewModel(option: option)
+        nonWiFi = model.isNonWiFiInterfaceEnabled
+        wifi = model.isWiFiInterfaceEnabled
+        rule = model.ssidOption
+        let names = model.selectedSSIDs.filter { !$0.isEmpty }
+        networks = (names.isEmpty ? [""] : names).map { NetworkName(name: $0) }
+    }
+
+    var needsNetwork: Bool { wifi && rule != .anySSID && !networks.contains { !$0.name.isEmpty } }
+
+    var option: ActivateOnDemandOption {
+        let names = networks.map(\.name).filter { !$0.isEmpty }
+        let model = ActivateOnDemandViewModel(option: initial)
+        if model.isNonWiFiInterfaceEnabled == nonWiFi, model.isWiFiInterfaceEnabled == wifi,
+           model.ssidOption == rule, model.selectedSSIDs.filter({ !$0.isEmpty }) == names { return initial }
+        model.isNonWiFiInterfaceEnabled = nonWiFi
+        model.isWiFiInterfaceEnabled = wifi
+        model.ssidOption = rule
+        model.selectedSSIDs = names
+        return model.toOnDemandOption()
+    }
+
+    mutating func addNetwork() -> UUID {
+        if let blank = networks.first(where: { $0.name.isEmpty }) { return blank.id }
+        let network = NetworkName(name: "")
+        networks.append(network)
+        return network.id
+    }
+
+    mutating func updateNetwork(_ id: UUID, to name: String) {
+        guard let index = networks.firstIndex(where: { $0.id == id }) else { return }
+        networks[index].name = name
+        if name.isEmpty { networks.removeAll { $0.id != id && $0.name.isEmpty } }
     }
 }
 

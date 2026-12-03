@@ -401,6 +401,9 @@ class TunnelViewModel {
         }
 
         static let ipv4DefaultRouteString = "0.0.0.0/0"
+        // Complements the allowed IPv4 routes below. The profile storage tests verify
+        // the two sets cover IPv4 exactly once, including multicast and reserved space.
+        static let excludedIPv4Ranges = ["0.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "224.0.0.0/3"]
         static let ipv4DefaultRouteModRFC1918String = [ // Set of all non-private IPv4 IPs
             "1.0.0.0/8", "2.0.0.0/8", "3.0.0.0/8", "4.0.0.0/6", "8.0.0.0/7", "11.0.0.0/8",
             "12.0.0.0/6", "16.0.0.0/4", "32.0.0.0/3", "64.0.0.0/2", "128.0.0.0/3",

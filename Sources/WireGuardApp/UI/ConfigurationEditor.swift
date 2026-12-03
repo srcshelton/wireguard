@@ -14,6 +14,8 @@ struct ConfigurationEditor: View {
     @State private var errorMessage: String?
     @State private var busy = false
     @State private var advanced = false
+    @State private var onDemandExpanded = false
+    @State private var routingExpanded = false
     @State private var expandedPeer: ObjectIdentifier?
     @State private var sourceDraft: SourceDraft?
     @State private var confirmation: Confirmation?
@@ -41,11 +43,14 @@ struct ConfigurationEditor: View {
         self.tunnel = tunnel
         self.initial = initial
         self.saved = saved
-        _draft = StateObject(wrappedValue: ConfigurationEditorDraft(initial))
+        _draft = StateObject(wrappedValue: ConfigurationEditorDraft(initial, onDemand: tunnel?.onDemandOption ?? .off))
     }
 
     private var creating: Bool { tunnel == nil }
-    private var title: String { tr(creating ? "newTunnelViewTitle" : "editTunnelViewTitle") }
+    private var title: String {
+        if !creating, let name = initial.name { return tr(format: "editorTitleForProfile", name) }
+        return tr("newTunnelViewTitle")
+    }
     private var named: Bool { !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
@@ -77,13 +82,11 @@ struct ConfigurationEditor: View {
             .alert(item: $confirmation, content: alert)
     }
 
-    private var presentation: AnyView {
-        #if os(iOS)
-        if #available(iOS 16, *) { return AnyView(NavigationStack { editor }) }
-        return AnyView(NavigationView { editor }.navigationViewStyle(.stack))
-        #else
-        return AnyView(editor.frame(minWidth: 390, idealWidth: 575, minHeight: 390, idealHeight: 640))
-        #endif
+    private var presentation: some View {
+        EditorSheet(title: title, cancel: cancelButton, confirm: saveButton) { editor }
+            #if os(macOS)
+            .frame(minWidth: 390, idealWidth: 575, minHeight: 390, idealHeight: 640)
+            #endif
     }
 
     private var editor: some View {
@@ -92,9 +95,14 @@ struct ConfigurationEditor: View {
                 heading
                 interfaceSection
                 peerSection
-                Button(action: editSource) {
-                    Label(tr("editorEditSource"), systemImage: "chevron.left.forwardslash.chevron.right")
-                }.accessibilityIdentifier("editor-source")
+                editorCard {
+                    EditorDisclosureButton(title: tr("tunnelSectionTitleOnDemand"), summary: ActivateOnDemandViewModel(option: draft.onDemand.option).localizedInterfaceDescription,
+                                           identifier: "editor-on-demand", expanded: $onDemandExpanded)
+                    if onDemandExpanded { ProfileOnDemandFields(draft: $draft.onDemand) }
+                    Divider()
+                    EditorDisclosureButton(title: tr("macSettingsRouting"), identifier: "editor-routing", expanded: $routingExpanded)
+                    if routingExpanded { ProfileRoutingFields(draft: draft) }
+                }
             }
             .id(ObjectIdentifier(draft.model))
             .frame(maxWidth: 680, alignment: .leading)
@@ -108,38 +116,45 @@ struct ConfigurationEditor: View {
                     .onAppear { validationFocused = true }
             }
         }
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-        .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-                Button(tr("actionCancel")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(busy)
-            }
-            ToolbarItem(placement: .confirmationAction) {
-                Button(tr("actionSave"), action: save).keyboardShortcut("s", modifiers: .command).disabled(!named || busy)
-            }
-        }
+    }
+
+    private var cancelButton: some View {
+        Button(tr("actionCancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+            .disabled(busy).accessibilityIdentifier("editor-cancel")
+    }
+
+    private var saveButton: some View {
+        Button(tr("actionSave"), action: save).keyboardShortcut("s", modifiers: .command)
+            .disabled(!named || busy || draft.onDemand.needsNetwork).accessibilityIdentifier("editor-save")
     }
 
     private var heading: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                Image(systemName: creating ? "plus.square" : "slider.horizontal.3")
-                    .font(.title2).foregroundStyle(.secondary).accessibilityHidden(true)
-                Text(title).font(.title2.bold()).accessibilityAddTraits(.isHeader)
-                Spacer()
+        VStack(alignment: .leading, spacing: 8) {
+            if #available(iOS 16, macOS 13, *) {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { transferActions }.fixedSize(horizontal: true, vertical: false)
+                    VStack(alignment: .leading, spacing: 8) { transferActions }
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 8) { transferActions }
             }
-            Button(action: fileAction) {
-                Label(tr(creating ? "editorImportFile" : "editorExportFile"),
-                      systemImage: creating ? "square.and.arrow.down" : "square.and.arrow.up")
-            }
-            .modifier(EditorTransferStyle())
-            .accessibilityIdentifier(creating ? "editor-import" : "editor-export")
             if let importNotice {
                 Text(importNotice).font(.callout).foregroundStyle(.secondary)
                     .accessibilityIdentifier("editor-import-notice")
             }
         }
+    }
+
+    @ViewBuilder private var transferActions: some View {
+        Button(action: fileAction) {
+            Label(tr(creating ? "editorImportFile" : "editorExportFile"),
+                  systemImage: creating ? "square.and.arrow.down" : "square.and.arrow.up")
+        }
+        .modifier(EditorTransferStyle()).accessibilityIdentifier(creating ? "editor-import" : "editor-export")
+        Button(action: editSource) {
+            Label(tr("editorEditSource"), systemImage: "chevron.left.forwardslash.chevron.right")
+        }
+        .modifier(EditorTransferStyle()).accessibilityIdentifier("editor-source")
     }
 
     private var interfaceSection: some View {
@@ -153,7 +168,8 @@ struct ConfigurationEditor: View {
                                    placeholder: "example.org", identifier: "configuration-search-domains", structureEdited: draft.markListStructureEdited)
             ConfigurationListField(TunnelViewModel.InterfaceField.dnsMatchDomains.localizedUIString, value: draft.field(.dnsMatchDomains),
                                    placeholder: "internal.example", identifier: "configuration-match-domains", structureEdited: draft.markListStructureEdited)
-            DisclosureGroup(tr("editorAdvanced"), isExpanded: $advanced) {
+            EditorDisclosureButton(title: tr("editorAdvanced"), identifier: "editor-advanced", expanded: $advanced)
+            if advanced {
                 VStack(alignment: .leading, spacing: 10) {
                     field(TunnelViewModel.InterfaceField.listenPort.localizedUIString, draft.field(.listenPort), id: "configuration-port")
                     field(TunnelViewModel.InterfaceField.mtu.localizedUIString, draft.field(.mtu), id: "configuration-mtu")
@@ -171,43 +187,38 @@ struct ConfigurationEditor: View {
     }
 
     private var peerSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        editorCard {
             ListAdditionHeading(title: tr("browserPeers"), label: tr("addPeerButtonTitle"), identifier: "editor-add-peer") {
                 expandedPeer = draft.addPeer().selfID
             }.font(.headline)
-            if !draft.peerRows.isEmpty {
-                editorCard {
-                    ForEach(Array(draft.peerRows.enumerated()), id: \.element.selfID) { index, peer in
-                        if index > 0 { Divider() }
-                        peerFields(peer, index: index)
-                    }
-                }
+            ForEach(Array(draft.peerRows.enumerated()), id: \.element.selfID) { index, peer in
+                Divider()
+                peerFields(peer, index: index)
             }
         }
     }
 
     private func peerFields(_ peer: TunnelViewModel.PeerData, index: Int) -> some View {
         let title = peer[.endpoint].isEmpty ? tr(format: "editorPeerNumber", index + 1) : peer[.endpoint]
-        return HStack(alignment: .top, spacing: 8) {
-            DisclosureGroup(isExpanded: Binding(get: { expandedPeer == peer.selfID }, set: { expandedPeer = $0 ? peer.selfID : nil })) {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach([TunnelViewModel.PeerField.publicKey, .endpoint, .allowedIPs, .persistentKeepAlive, .preSharedKey], id: \.self) { key in
-                        if key == .allowedIPs {
-                            ConfigurationListField(key.localizedUIString, value: draft.field(key, of: peer),
-                                                   placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs", structureEdited: draft.markListStructureEdited)
-                        } else {
-                            field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
-                        }
-                    }
-                }.padding(.vertical, 6)
-            } label: {
-                Text(verbatim: title).lineLimit(2)
+        let expanded = Binding(get: { expandedPeer == peer.selfID }, set: { expandedPeer = $0 ? peer.selfID : nil })
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                EditorDisclosureButton(title: title, identifier: "editor-peer-disclosure-" + String(index), expanded: expanded)
+                ListEntryRemovalButton(value: draft.isBlankPeer(peer) ? "" : title,
+                                       label: tr("deletePeerButtonTitle"), identifier: "editor-remove-peer") {
+                    if expandedPeer == peer.selfID { expandedPeer = nil }
+                    draft.remove(peer)
+                }
             }
-            ListEntryRemovalButton(value: draft.isBlankPeer(peer) ? "" : title,
-                                   label: tr("deletePeerButtonTitle"),
-                                   identifier: "editor-remove-peer") {
-                if expandedPeer == peer.selfID { expandedPeer = nil }
-                draft.remove(peer)
+            if expanded.wrappedValue {
+                ForEach([TunnelViewModel.PeerField.publicKey, .endpoint, .allowedIPs, .persistentKeepAlive, .preSharedKey], id: \.self) { key in
+                    if key == .allowedIPs {
+                        ConfigurationListField(key.localizedUIString, value: draft.field(key, of: peer),
+                                               placeholder: "192.0.2.0/24", identifier: "peer-allowedIPs", structureEdited: draft.markListStructureEdited)
+                    } else {
+                        field(key.localizedUIString, draft.field(key, of: peer), id: "peer-" + String(describing: key), secret: key == .preSharedKey)
+                    }
+                }
             }
         }
     }
@@ -366,20 +377,20 @@ struct ConfigurationEditor: View {
     }
 
     private func save() {
-        guard !busy, named, let config = validated() else { return }
+        guard !busy, named, !draft.onDemand.needsNetwork, let config = validated() else { return }
         busy = true
         if let tunnel {
-            guard manager.tunnels.contains(tunnel), tunnel.tunnelConfiguration == initial else {
+            guard manager.tunnels.contains(tunnel), tunnel.tunnelConfiguration == initial, tunnel.onDemandOption == draft.originalOnDemand else {
                 busy = false
                 errorMessage = NEVPNError(.configurationStale).localizedDescription
                 return
             }
-            manager.modify(tunnel: tunnel, tunnelConfiguration: config, onDemandOption: tunnel.onDemandOption) { error in
+            manager.modify(tunnel: tunnel, tunnelConfiguration: config, onDemandOption: draft.onDemand.option) { error in
                 busy = false
                 if let error { show(error) } else { saved(tunnel) }
             }
         } else {
-            manager.add(tunnelConfiguration: config) { result in
+            manager.add(tunnelConfiguration: config, onDemandOption: draft.onDemand.option) { result in
                 busy = false
                 switch result { case .success(let tunnel): saved(tunnel); case .failure(let error): show(error) }
             }
@@ -483,6 +494,35 @@ struct ConfigurationListField: View {
     }
 }
 
+private struct EditorDisclosureButton: View {
+    let title: String
+    var summary: String?
+    let identifier: String
+    @Binding var expanded: Bool
+
+    var body: some View {
+        Button { expanded.toggle() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: expanded ? "chevron.down" : "chevron.forward")
+                    .font(.caption.bold()).foregroundStyle(.secondary).frame(width: 12)
+                Text(verbatim: title).multilineTextAlignment(.leading)
+                Spacer(minLength: 4)
+                if let summary { Text(verbatim: summary).font(.subheadline).foregroundStyle(.secondary) }
+            }
+            #if os(iOS)
+            .frame(minHeight: 44)
+            #else
+            .frame(minHeight: 24)
+            #endif
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityValue([summary, tr(expanded ? "editorDisclosureExpanded" : "editorDisclosureCollapsed")].compactMap { $0 }.joined(separator: ", "))
+        .accessibilityIdentifier(identifier)
+    }
+}
+
 struct ListAdditionHeading: View {
     let title: String
     let label: String
@@ -494,6 +534,7 @@ struct ListAdditionHeading: View {
             Text(verbatim: title)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier(identifier + "-heading")
+            Spacer(minLength: 6)
             Button(action: add) { ListControlIcon(symbol: "plus.circle") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(label)
@@ -545,6 +586,42 @@ struct ListEntryRemovalButton: View {
     }
 }
 
+private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
+    let title: String
+    let cancel: Cancel
+    let confirm: Confirm
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        #if os(iOS)
+        if #available(iOS 16, *) {
+            NavigationStack { mobileEditor }
+        } else {
+            NavigationView { mobileEditor }.navigationViewStyle(.stack)
+        }
+        #else
+        content().safeAreaInset(edge: .top, spacing: 0) {
+            HStack(spacing: 10) {
+                Text(title).font(.headline).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                cancel
+                confirm.buttonStyle(.borderedProminent)
+            }.padding(.horizontal, 18).padding(.vertical, 10).background(.bar)
+        }
+        #endif
+    }
+
+    #if os(iOS)
+    private var mobileEditor: some View {
+        content().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { cancel }
+                ToolbarItem(placement: .confirmationAction) { confirm }
+            }
+    }
+    #endif
+}
+
 private struct ConfigurationSourceEditor: View {
     let name: String
     @State var source: String
@@ -553,42 +630,49 @@ private struct ConfigurationSourceEditor: View {
     @State private var errorMessage: String?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(tr("editorConfigurationSource")).font(.title2.bold())
-            Label(tr("editorPrivateKeyHint"), systemImage: "lock.fill").font(.subheadline).foregroundStyle(.secondary)
-            TextEditor(text: $source).font(.body.monospaced()).privacySensitive().disableAutocorrection(true)
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-                .accessibilityLabel(tr("editorConfigurationSource")).accessibilityIdentifier("configuration-source")
-            if let errorMessage { Text(errorMessage).foregroundStyle(.red).accessibilityIdentifier("configuration-source-error") }
-            HStack {
-                Spacer()
-                Button(tr("actionCancel")) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(tr("editorApply")) {
-                    do {
-                        try apply(TunnelConfiguration(fromWgQuickConfig: source, called: name))
-                    } catch let error as TunnelConfiguration.ParseError {
-                        // Invalid source lines can contain a private or preshared key.
-                        switch error {
-                        case .invalidLine, .peerHasInvalidTransferBytes, .peerHasInvalidLastHandshakeTime:
-                            errorMessage = tr("editorInvalidLine")
-                        case .multipleEntriesForKey:
-                            errorMessage = tr("editorDuplicateSetting")
-                        case .interfaceHasNoPrivateKey, .peerHasNoPublicKey:
-                            errorMessage = error.alertText.title
-                        default:
-                            let text = error.alertText
-                            errorMessage = text.message.isEmpty ? text.title : text.message
-                        }
-                    } catch {
-                        errorMessage = tr("alertSystemErrorMessageTunnelConfigurationInvalid")
-                    }
-                }.keyboardShortcut(.defaultAction)
-            }
-        }.padding(20)
+        EditorSheet(title: tr("editorConfigurationSource"), cancel: cancelButton, confirm: applyButton) {
+            VStack(alignment: .leading, spacing: 12) {
+                Label(tr("editorPrivateKeyHint"), systemImage: "lock.fill").font(.subheadline).foregroundStyle(.secondary)
+                TextEditor(text: $source).font(.body.monospaced()).privacySensitive().disableAutocorrection(true)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .accessibilityLabel(tr("editorConfigurationSource")).accessibilityIdentifier("configuration-source")
+                if let errorMessage {
+                    Text(errorMessage).foregroundStyle(.red).accessibilityIdentifier("configuration-source-error")
+                }
+            }.padding(16)
+        }
         #if os(macOS)
         .frame(minWidth: 355, idealWidth: 530, minHeight: 300, idealHeight: 440)
         #endif
+    }
+
+    private var cancelButton: some View {
+        Button(tr("actionCancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("editor-source-cancel")
+    }
+
+    private var applyButton: some View {
+        Button(tr("editorApply")) {
+            do {
+                try apply(TunnelConfiguration(fromWgQuickConfig: source, called: name))
+            } catch let error as TunnelConfiguration.ParseError {
+                // Invalid source lines can contain a private or preshared key.
+                switch error {
+                case .invalidLine, .peerHasInvalidTransferBytes, .peerHasInvalidLastHandshakeTime:
+                    errorMessage = tr("editorInvalidLine")
+                case .multipleEntriesForKey:
+                    errorMessage = tr("editorDuplicateSetting")
+                case .interfaceHasNoPrivateKey, .peerHasNoPublicKey:
+                    errorMessage = error.alertText.title
+                default:
+                    let text = error.alertText
+                    errorMessage = text.message.isEmpty ? text.title : text.message
+                }
+            } catch {
+                errorMessage = tr("alertSystemErrorMessageTunnelConfigurationInvalid")
+            }
+        }.keyboardShortcut("s", modifiers: .command).accessibilityIdentifier("editor-source-apply")
     }
 }

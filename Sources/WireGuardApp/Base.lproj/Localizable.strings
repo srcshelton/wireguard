@@ -335,6 +335,8 @@
 "macMenuToggleStatus" = "Toggle Status";
 "macMenuEditTunnel" = "Edit…";
 "macMenuDeleteSelected" = "Delete Selected";
+"macMenuRemoveProfiles" = "Remove Profiles…";
+"menuNewConfiguration" = "New Configuration…";
 
 "macMenuWindow" = "Window";
 "macMenuMinimize" = "Minimize";
@@ -553,9 +555,9 @@
 
 // Configuration editor
 "editorImportFile" = "Import configuration…";
-"editorExportFile" = "Export this configuration…";
+"editorExportFile" = "Export configuration…";
 "editorAdvanced" = "Keys and advanced options";
-"editorEditSource" = "Edit configuration source…";
+"editorEditSource" = "Edit source…";
 "editorPeerNumber" = "Peer %d";
 "editorImportFailed" = "Choose a valid WireGuard configuration in a .conf, .txt, or .b64 file.";
 "editorExportFailed" = "The configuration could not be written.";
@@ -597,3 +599,11 @@
 "editorArchiveNoValidProfiles" = "The archive contains no valid configuration to import.";
 
 "macSettingsOnDemandForProfile" = "On-demand activation for %@";
+
+"editorDisclosureExpanded" = "Expanded";
+"editorDisclosureCollapsed" = "Collapsed";
+"editorRoutingNeedsPeer" = "Available when one peer routes all IPv4 traffic or already excludes these ranges.";
+"editorRoutingExplanation" = "Exclude these IPv4 ranges from this peer’s default route:";
+"editorRoutingDNS" = "Enabling this option keeps existing IPv6 routes and adds a host route through the tunnel for each configured DNS server, including servers in the excluded ranges.";
+
+"editorTitleForProfile" = "Edit %@";

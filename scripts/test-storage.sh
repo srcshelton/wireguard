@@ -22,5 +22,5 @@ xcrun swiftc -parse-as-library -module-cache-path "$work/modules" \
     "$kit"/{DNSServer,Endpoint,IPAddress+AddrInfo,IPAddressRange,InterfaceConfiguration,PeerConfiguration,PrivateKey,TunnelConfiguration}.swift \
     Sources/Shared/{NotificationToken,FileManager+Extension,Model/{String+ArrayConversion,TunnelConfiguration+WgQuickConfig,NETunnelProviderProtocol+Extension}}.swift \
     "$app"/{LocalizationHelper,WireGuardAppError,Tunnel/{ActivateOnDemandOption,TunnelConfiguration+UapiConfig,TunnelErrors,TunnelStatus,TunnelsManager}}.swift \
-    "$app"/ZipArchive/ZipArchive.swift Tests/ProfileStorage/StorageTests.swift "$work"/*.o -o "$bundle/MacOS/StorageTests"
+    "$app"/UI/ActivateOnDemandViewModel.swift "$app"/ZipArchive/ZipArchive.swift Tests/ProfileStorage/StorageTests.swift "$work"/*.o -o "$bundle/MacOS/StorageTests"
 "$bundle/MacOS/StorageTests"

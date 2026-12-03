@@ -50,8 +50,12 @@ class ActivateOnDemandViewModel {
 
 extension ActivateOnDemandViewModel {
     convenience init(tunnel: TunnelContainer) {
+        self.init(option: tunnel.onDemandOption)
+    }
+
+    convenience init(option: ActivateOnDemandOption) {
         self.init()
-        switch tunnel.onDemandOption {
+        switch option {
         case .off:
             break
         case .wiFiInterfaceOnly(let onDemandSSIDOption):
@@ -175,10 +179,10 @@ private extension ActivateOnDemandViewModel {
             return .anySSID
         case .onlySpecificSSIDs:
             let ssids = uniquifiedNonEmptySelectedSSIDs()
-            return ssids.isEmpty ? .anySSID : .onlySpecificSSIDs(selectedSSIDs)
+            return ssids.isEmpty ? .anySSID : .onlySpecificSSIDs(ssids)
         case .exceptSpecificSSIDs:
             let ssids = uniquifiedNonEmptySelectedSSIDs()
-            return ssids.isEmpty ? .anySSID : .exceptSpecificSSIDs(selectedSSIDs)
+            return ssids.isEmpty ? .anySSID : .exceptSpecificSSIDs(ssids)
         }
     }
 

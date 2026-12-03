@@ -36,7 +36,35 @@ private final class MixedImport: TunnelsManager {
 
 @main
 private enum CheckStorage {
+    static func verifyWiFiRules() {
+        // Exercise the same selection model and ordered system rules the editor saves.
+        let names = ["Studio, 5 GHz", " Office ", "自宅"]
+        for except in [false, true] {
+            for ethernet in [false, true] {
+                let model = ActivateOnDemandViewModel()
+                model.isWiFiInterfaceEnabled = true
+                model.isNonWiFiInterfaceEnabled = ethernet
+                model.ssidOption = except ? .exceptSpecificSSIDs : .onlySpecificSSIDs
+                model.selectedSSIDs = [names[0], ""] + names
+                let option = model.toOnDemandOption()
+                let rulesManager = NETunnelProviderManager()
+                option.apply(on: rulesManager)
+                let rules = rulesManager.onDemandRules!
+                precondition(rules.count == 3 && rules[0].ssidMatch == names)
+                precondition(rules[0].interfaceTypeMatch == .wiFi && rules[0].action == (except ? .disconnect : .connect))
+                precondition(rules[1].interfaceTypeMatch == .wiFi && rules[1].ssidMatch == nil && rules[1].action == (except ? .connect : .disconnect))
+                precondition(rules[2].interfaceTypeMatch == .ethernet && rules[2].action == (ethernet ? .connect : .disconnect))
+                precondition(ActivateOnDemandOption(from: rulesManager) == option)
+            }
+        }
+
+        let provider = TestManager()
+        ActivateOnDemandOption.off.apply(on: provider)
+        precondition(provider.onDemandRules == nil && !provider.isOnDemandEnabled)
+    }
+
     static func main() throws {
+        verifyWiFiRules()
         let initial = TunnelConfiguration(name: "test", interface: InterfaceConfiguration(privateKey: PrivateKey()), peers: [])
         let replacement = TunnelConfiguration(name: "renamed", interface: InterfaceConfiguration(privateKey: PrivateKey()), peers: [])
         let provider = TestManager()

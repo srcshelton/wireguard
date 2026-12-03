@@ -3,6 +3,7 @@
 import argparse
 import datetime
 import fcntl
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -63,6 +64,20 @@ def executable(bundle):
     info = plistlib.loads((contents / "Info.plist").read_bytes())
     binary = contents / "MacOS" if contents != bundle else bundle
     return contents, info, binary / info["CFBundleExecutable"]
+
+
+def sha256(path):
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for block in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def product_identity(bundle):
+    _, info, binary = executable(bundle)
+    return dict(version=info["CFBundleShortVersionString"], build=info["CFBundleVersion"],
+                executableSHA256=sha256(binary))
 
 
 def signed_entitlements(bundle, arch):
@@ -249,6 +264,7 @@ def build_locked(profile, mode, release):
                 if component != bundle and leaf_certificate(component) != leaf_certificate(bundle):
                     raise ValueError("embedded code has a different signing certificate")
         run("codesign", "--verify", "--deep", "--strict", bundle)
+        record["productIdentity"] = product_identity(bundle)
         final = output / product.name
         if final.exists():
             shutil.rmtree(final)

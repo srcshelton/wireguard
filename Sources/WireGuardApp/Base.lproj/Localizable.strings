@@ -311,7 +311,7 @@
 "macMenuTitle" = "WireGuard";
 "macTunnelsMenuTitle" = "Tunnels";
 "macMenuManageTunnels" = "Manage Tunnels";
-"macMenuImportTunnels" = "Import Tunnel(s) from File…";
+"macMenuImportTunnels" = "Import Tunnels…";
 "macMenuAddEmptyTunnel" = "Add Empty Tunnel…";
 "macMenuViewLog" = "View Log";
 "macMenuExportTunnels" = "Export Tunnels to Zip…";

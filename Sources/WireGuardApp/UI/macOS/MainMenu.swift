@@ -60,11 +60,11 @@ class MainMenu: NSMenu {
         let importItem = menu.addItem(withTitle: tr("macMenuImportTunnels"),
                                       action: #selector(AppDelegate.importProfiles), keyEquivalent: "o")
         importItem.target = NSApp.delegate
-        importItem.image = NSImage(systemSymbolName: "square.and.arrow.down", accessibilityDescription: nil)
+        importItem.setCommandSymbol("square.and.arrow.down")
         let exportItem = menu.addItem(withTitle: tr("menuExportTunnels"),
                                       action: #selector(AppDelegate.exportProfiles), keyEquivalent: "")
         exportItem.target = NSApp.delegate
-        exportItem.image = NSImage(systemSymbolName: "square.and.arrow.up", accessibilityDescription: nil)
+        exportItem.setCommandSymbol("square.and.arrow.up")
 
         menu.addItem(NSMenuItem.separator())
 
@@ -96,19 +96,19 @@ class MainMenu: NSMenu {
         let menu = NSMenu(title: tr("macMenuTunnel"))
 
         let newItem = menu.addItem(withTitle: tr("menuAddProfile"), action: #selector(TunnelBrowserHostingController.handleAddEmptyTunnelAction), keyEquivalent: "n")
-        newItem.image = NSImage(systemSymbolName: "plus", accessibilityDescription: nil)
+        newItem.setCommandSymbol("plus")
 
         let editItem = menu.addItem(withTitle: tr("macMenuEditTunnel"),
                                     action: #selector(TunnelBrowserHostingController.handleEditTunnelAction), keyEquivalent: "e")
-        editItem.image = NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)
+        editItem.setCommandSymbol("pencil")
         let removeItem = menu.addItem(withTitle: tr("macSettingsRemoveButton"),
                                       action: #selector(TunnelBrowserHostingController.handleRemoveTunnelAction), keyEquivalent: "")
-        removeItem.image = NSImage(systemSymbolName: "trash", accessibilityDescription: nil)
+        removeItem.setCommandSymbol("trash")
 
         menu.addItem(NSMenuItem.separator())
         let toggleItem = menu.addItem(withTitle: tr("macToggleStatusButtonActivate"),
                                       action: #selector(TunnelBrowserHostingController.handleToggleActiveStatusAction), keyEquivalent: "t")
-        toggleItem.image = NSImage(systemSymbolName: "power", accessibilityDescription: nil)
+        toggleItem.setCommandSymbol("power")
 
         return menu
     }
@@ -128,6 +128,13 @@ class MainMenu: NSMenu {
         fullScreenMenuItem.keyEquivalentModifierMask = [.command, .control]
 
         return menu
+    }
+}
+
+extension NSMenuItem {
+    func setCommandSymbol(_ name: String) {
+        image = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        if #available(macOS 27, *) { preferredImageVisibility = .visible }
     }
 }
 

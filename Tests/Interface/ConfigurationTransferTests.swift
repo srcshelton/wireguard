@@ -162,6 +162,7 @@ final class ConfigurationTransferTests: XCTestCase {
         app.launch()
         let add = app.buttons["Add a tunnel"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 15))
+        app.activate()
         add.click()
         let name = app.textFields["configuration-name"].firstMatch
         XCTAssertTrue(name.waitForExistence(timeout: 10))
@@ -263,6 +264,9 @@ final class ConfigurationTransferTests: XCTestCase {
         app.typeKey("e", modifierFlags: .command)
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         let advanced = sheet.buttons["editor-advanced"].firstMatch
+        for _ in 0..<5 where !scroll.frame.contains(CGPoint(x: advanced.frame.midX, y: advanced.frame.midY)) {
+            scroll.scroll(byDeltaX: 0, deltaY: advanced.frame.midY > scroll.frame.maxY ? -240 : 240)
+        }
         advanced.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
         XCTAssertTrue(sheet.secureTextFields["configuration-key"].waitForExistence(timeout: 5))
         advanced.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).click()
@@ -411,6 +415,24 @@ final class MobileConfigurationEditorTests: XCTestCase {
             if towardBottom { scroller.swipeUp() } else { scroller.swipeDown() }
         }
         XCTAssertTrue(isVisible())
+    }
+
+    func testNumericPortKeyboardCanBeDismissed() {
+        let app = mobileApp()
+        app.buttons["Add a tunnel"].firstMatch.tap()
+        let form = app.scrollViews.firstMatch
+        let advanced = app.buttons["editor-advanced"]
+        reveal(advanced, in: form)
+        advanced.tap()
+        let port = app.textFields["configuration-port"].firstMatch
+        reveal(port, in: form)
+        port.tap()
+        port.typeText("51820")
+        XCTAssertEqual(port.value as? String, "51820")
+        let done = app.buttons["editor-keyboard-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 5))
     }
 
     func testProfileInspectorAndEditorSecondaryViews() {

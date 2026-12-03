@@ -257,7 +257,10 @@ final class TunnelBrowserTests: XCTestCase {
         #endif
         XCTAssertEqual(name.value as? String, "Qualification")
         app.buttons["editor-save"].pressControl()
-        XCTAssertTrue(name.waitForNonExistence(timeout: 10), "Saving should dismiss the editor")
+        if !name.waitForNonExistence(timeout: 10) {
+            let validation = app.staticTexts["configuration-error"].firstMatch
+            XCTFail(validation.exists ? validation.label : "Saving should dismiss the editor")
+        }
         #if os(iOS)
         XCUIDevice.shared.orientation = .portrait
         #endif

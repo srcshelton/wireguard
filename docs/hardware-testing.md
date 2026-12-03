@@ -50,7 +50,7 @@ Apple illustrates six physical poses. Rotating the closed device adds a second o
 | Seated | Use the partially folded inner display in portrait. Open the editor and keyboard. |
 | Standing like a tent | Use the outer display in landscape with the device partially folded. Record whether the OS presents the app or a system experience such as StandBy. |
 
-Also test Split View on the open inner display. Drag the app by its home indicator to the left drop area alongside another app, then to the right. Check that controls remain accessible at both safe-area edges. [Apple’s Split View walkthrough](https://developer.apple.com/videos/play/tech-talks/111461/)
+For system Split View, open the Duo in landscape. Touch and hold the WireGuard icon on the Home Screen, choose **Open in Split View**, then select a second app. To change sides, swipe up from the bottom of WireGuard, pause in the centre and continue dragging across the divider before lifting. Check the controls on both sides. [Apple’s Split View instructions](https://support.apple.com/en-ie/guide/iphone/iphrj13y9uxz/ios)
 
 Repeat the sequence with an unsaved test name and configuration draft. Verify
 selection and edits survive folding, rotation and multitasking. Reach Save
@@ -85,6 +85,30 @@ switch. The profile lifecycle passed rotation and simulated activation.
 The Files round trip exported five example profiles in a ZIP and imported
 Home alone into a draft with its original address. The mobile log viewer,
 unavailable-camera recovery and return from Files also passed.
+
+On 3 December 2026, the unified browser and editor passed the following task
+checks on the iOS 27.2 Duo simulator. Selecting a profile dismissed an
+overlaid sidebar. Creating a profile, rotating, saving, toggling Active in
+both directions and deleting returned to the profile list. Cancelling bulk
+removal preserved the profiles. Dismissing the unavailable-camera alert left
+zero activity indicators, and the Files picker remained reachable.
+
+On the 669 × 951-point inner display, the new-profile draft retained its
+name with the software keyboard visible and both Save and Cancel reachable.
+To show the keyboard, focus an editable field. If necessary, use Device Hub’s
+**Toggle Software Keyboard** command. In this portrait layout, left and right automated drags from the
+home indicator produced app-switcher cards for Files and WireGuard. Neither
+attempt established two live side-by-side windows. True Split View and the
+partially open outer display in tent orientation remain outstanding.
+
+On an iPad Pro 13-inch simulator running iOS 27.2, the source editor accepted
+input with the software keyboard visible. Apply and Cancel remained inside
+the sheet, Apply rejected an unknown setting, and cancelling returned to the
+same profile. All connection changes in these UI checks were simulated.
+
+A fresh Duo simulator ran the canonical suite with the outer display active.
+All six mobile tasks passed. The iPad-only source editor test skipped on Duo
+and passed in the separate iPad run.
 
 ## Storage compatibility
 

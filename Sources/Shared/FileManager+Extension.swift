@@ -34,7 +34,8 @@ extension FileManager {
     static var logFileURL: URL? {
         #if WG_PREVIEW || targetEnvironment(simulator)
         guard let identifier = Bundle.main.bundleIdentifier else { return nil }
-        return FileManager.default.temporaryDirectory.appendingPathComponent(identifier + "-preview-log.bin")
+        let suffix = ProcessInfo.processInfo.environment["WIREGUARD_ISOLATED_UI_TEST_LOG"] == "1" ? "-ui-test-log.bin" : "-preview-log.bin"
+        return FileManager.default.temporaryDirectory.appendingPathComponent(identifier + suffix)
         #else
         return sharedFolderURL?.appendingPathComponent("tunnel-log.bin")
         #endif

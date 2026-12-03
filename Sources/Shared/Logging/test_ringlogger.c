@@ -8,10 +8,10 @@
 
 static void forkwrite(void)
 {
-	struct log *log = open_log("/tmp/test_log");
 	char c[512];
 	int i, base;
 	bool in_fork = !fork();
+	struct log *log = open_log("/tmp/test_log");
 
 	base = 10000 * in_fork;
 	for (i = 0; i < 1024; ++i) {

@@ -620,3 +620,14 @@
 "mobileActions" = "Tunnel actions";
 "mobileScanCode" = "Scan QR Code";
 "mobileSelectTunnels" = "Select Tunnels…";
+
+"activityLogClear" = "Clear logs…";
+"activityLogClearTitle" = "Clear logs?";
+"activityLogClearMessage" = "This permanently removes the saved activity log from this device. New activity will continue to appear.";
+"activityLogClearConfirm" = "Clear logs";
+"activityLogClearFailed" = "The activity log could not be cleared.";
+"activityLogEmpty" = "No log entries";
+"activityLogWaiting" = "New activity will appear here.";
+"activityLogUnavailable" = "The activity log is unavailable.";
+"activityLogCopyEntry" = "Copy entry";
+"activityLogShare" = "Share log";

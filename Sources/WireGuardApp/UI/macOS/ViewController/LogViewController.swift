@@ -24,8 +24,11 @@ class LogViewController: NSViewController {
     let scrollView: NSScrollView = {
         let scrollView = NSScrollView()
         scrollView.hasVerticalScroller = true
-        scrollView.autohidesScrollers = false
-        scrollView.borderType = .bezelBorder
+        scrollView.autohidesScrollers = true
+        scrollView.borderType = .noBorder
+        scrollView.wantsLayer = true
+        scrollView.layer?.cornerRadius = 8
+        scrollView.layer?.masksToBounds = true
         return scrollView
     }()
 
@@ -41,8 +44,9 @@ class LogViewController: NSViewController {
         messageColumn.minWidth = 360
         messageColumn.resizingMask = .autoresizingMask
         tableView.addTableColumn(messageColumn)
-        tableView.rowSizeStyle = .custom
-        tableView.rowHeight = 16
+        tableView.columnAutoresizingStyle = .lastColumnOnlyAutoresizingStyle
+        tableView.rowSizeStyle = .medium
+        tableView.intercellSpacing = NSSize(width: 8, height: 4)
         tableView.usesAlternatingRowBackgroundColors = true
         tableView.usesAutomaticRowHeights = true
         tableView.allowsColumnReordering = false
@@ -75,6 +79,10 @@ class LogViewController: NSViewController {
         button.bezelStyle = .rounded
         return button
     }()
+
+    private lazy var clearButton = NSButton(title: tr("activityLogClear"), target: self, action: #selector(clearClicked))
+    private let emptyState = NSTextField(wrappingLabelWithString: "")
+    private var clearing = false
 
     let logViewHelper: LogViewHelper?
     var logEntries = [LogViewHelper.LogEntry]()
@@ -122,17 +130,26 @@ class LogViewController: NSViewController {
             }
         }
 
-        let margin: CGFloat = 20
-        let internalSpacing: CGFloat = 10
+        let margin: CGFloat = 16
+        let internalSpacing: CGFloat = 8
+        clearButton.isEnabled = false
+        clearButton.setAccessibilityIdentifier("log-clear")
+        saveButton.setAccessibilityIdentifier("log-share")
+        emptyState.alignment = .center
+        emptyState.textColor = .secondaryLabelColor
+        emptyState.stringValue = logViewHelper == nil ? tr("activityLogUnavailable") : tr("activityLogEmpty") + "\n" + tr("activityLogWaiting")
+        emptyState.setAccessibilityIdentifier("log-empty")
+        emptyState.isHidden = logViewHelper != nil
 
         let buttonRowStackView = NSStackView()
         buttonRowStackView.addView(closeButton, in: .leading)
+        buttonRowStackView.addView(clearButton, in: .trailing)
         buttonRowStackView.addView(saveButton, in: .trailing)
         buttonRowStackView.orientation = .horizontal
         buttonRowStackView.spacing = internalSpacing
 
         let containerView = NSView()
-        [scrollView, progressIndicator, buttonRowStackView].forEach { view in
+        [scrollView, progressIndicator, emptyState, buttonRowStackView].forEach { view in
             containerView.addSubview(view)
             view.translatesAutoresizingMaskIntoConstraints = false
         }
@@ -140,10 +157,13 @@ class LogViewController: NSViewController {
             scrollView.topAnchor.constraint(equalTo: containerView.topAnchor, constant: margin),
             scrollView.leftAnchor.constraint(equalTo: containerView.leftAnchor, constant: margin),
             containerView.rightAnchor.constraint(equalTo: scrollView.rightAnchor, constant: margin),
-            buttonRowStackView.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: internalSpacing),
+            buttonRowStackView.topAnchor.constraint(equalTo: scrollView.bottomAnchor, constant: margin),
             buttonRowStackView.leftAnchor.constraint(equalTo: containerView.leftAnchor, constant: margin),
             containerView.rightAnchor.constraint(equalTo: buttonRowStackView.rightAnchor, constant: margin),
             containerView.bottomAnchor.constraint(equalTo: buttonRowStackView.bottomAnchor, constant: margin),
+            emptyState.leadingAnchor.constraint(equalTo: scrollView.leadingAnchor, constant: margin),
+            emptyState.trailingAnchor.constraint(equalTo: scrollView.trailingAnchor, constant: -margin),
+            emptyState.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
             progressIndicator.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
             progressIndicator.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor)
         ])
@@ -158,26 +178,28 @@ class LogViewController: NSViewController {
 
         view = containerView
 
-        progressIndicator.startAnimation(self)
-        startUpdatingLogEntries()
+        if logViewHelper != nil { progressIndicator.startAnimation(self) }
     }
 
     func updateLogEntries() {
-        guard !isFetchingLogEntries else { return }
+        guard let logViewHelper, !isFetchingLogEntries else { return }
         isFetchingLogEntries = true
-        logViewHelper?.fetchLogEntriesSinceLastFetch { [weak self] fetchedLogEntries in
-            guard let self = self else { return }
-            defer {
-                self.isFetchingLogEntries = false
-            }
-            if !self.progressIndicator.isHidden {
-                self.progressIndicator.stopAnimation(self)
-                self.saveButton.isEnabled = true
-            }
-            guard !fetchedLogEntries.isEmpty else { return }
-            let oldCount = self.logEntries.count
-            self.logEntries.append(contentsOf: fetchedLogEntries)
-            self.tableView.insertRows(at: IndexSet(integersIn: oldCount ..< oldCount + fetchedLogEntries.count), withAnimation: .slideDown)
+        logViewHelper.fetch { [weak self] snapshot in
+            guard let self else { return }
+            isFetchingLogEntries = false
+            progressIndicator.stopAnimation(self)
+            guard let snapshot else { return }
+            let selected = Set(tableView.selectedRowIndexes.compactMap { row in
+                self.logEntries.indices.contains(row) ? ObjectIdentifier(self.logEntries[row]) : nil
+            })
+            let follow = isInScrolledToEndMode
+            logEntries = snapshot
+            tableView.reloadData()
+            tableView.selectRowIndexes(IndexSet(snapshot.indices.filter { selected.contains(ObjectIdentifier(snapshot[$0])) }), byExtendingSelection: false)
+            if follow, !snapshot.isEmpty { tableView.scrollRowToVisible(snapshot.count - 1) }
+            emptyState.isHidden = !snapshot.isEmpty
+            clearButton.isEnabled = !clearing && !snapshot.isEmpty
+            saveButton.isEnabled = !snapshot.isEmpty
         }
     }
 
@@ -197,12 +219,40 @@ class LogViewController: NSViewController {
     }
 
     override func viewWillAppear() {
+        super.viewWillAppear()
+        if logViewHelper != nil { startUpdatingLogEntries() }
         view.window?.setFrameAutosaveName(NSWindow.FrameAutosaveName("LogWindow"))
     }
 
     override func viewWillDisappear() {
         super.viewWillDisappear()
         stopUpdatingLogEntries()
+    }
+
+    @objc private func clearClicked() {
+        guard let window = view.window, let logViewHelper, !clearing else { return }
+        let alert = NSAlert()
+        alert.messageText = tr("activityLogClearTitle")
+        alert.informativeText = tr("activityLogClearMessage")
+        alert.addButton(withTitle: tr("actionCancel"))
+        let confirm = alert.addButton(withTitle: tr("activityLogClearConfirm"))
+        confirm.hasDestructiveAction = true
+        alert.beginSheetModal(for: window) { [weak self] response in
+            guard let self, response == .alertSecondButtonReturn else { return }
+            clearing = true
+            clearButton.isEnabled = false
+            saveButton.isEnabled = false
+            logViewHelper.clear { [weak self] success in
+                guard let self else { return }
+                clearing = false
+                if !success {
+                    ErrorPresenter.showErrorAlert(title: tr("activityLogClearFailed"), message: "", from: self)
+                    clearButton.isEnabled = !logEntries.isEmpty
+                    saveButton.isEnabled = !logEntries.isEmpty
+                }
+                updateLogEntries()
+            }
+        }
     }
 
     @objc func saveClicked() {

@@ -61,6 +61,7 @@ final class TunnelBrowserTests: XCTestCase {
         continueAfterFailure = false
         let app = try application()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchEnvironment["WIREGUARD_ISOLATED_UI_TEST_LOG"] = "1"
         app.launch()
         addTeardownBlock { app.terminate() }
         let log = app.buttons["view-log"].firstMatch
@@ -69,6 +70,15 @@ final class TunnelBrowserTests: XCTestCase {
         log.click()
         let logSheet = app.sheets.firstMatch
         XCTAssertTrue(logSheet.buttons["Save…"].firstMatch.wait(for: \.isEnabled, toEqual: true, timeout: 5))
+        let clear = logSheet.buttons["log-clear"].firstMatch
+        XCTAssertTrue(clear.isEnabled)
+        clear.click()
+        app.buttons["Cancel"].firstMatch.click()
+        XCTAssertTrue(logSheet.buttons["log-share"].isEnabled)
+        clear.click()
+        app.buttons["Clear logs"].firstMatch.click()
+        XCTAssertTrue(logSheet.staticTexts["log-empty"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(logSheet.buttons["log-share"].isEnabled)
         logSheet.buttons["Close"].click()
         func profile(_ name: String) -> XCUIElement {
             app.descendants(matching: .any).matching(identifier: "profile-" + name).firstMatch

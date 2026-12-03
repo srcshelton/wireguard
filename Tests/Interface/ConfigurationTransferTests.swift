@@ -390,11 +390,12 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
     }
 
-    private func mobileApp() -> XCUIApplication {
+    private func mobileApp(isolatedLog: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         XCUIDevice.shared.orientation = .portrait
+        if isolatedLog { app.launchEnvironment["WIREGUARD_ISOLATED_UI_TEST_LOG"] = "1" }
         app.launch()
         addTeardownBlock { app.terminate() }
         return app
@@ -511,20 +512,28 @@ final class MobileConfigurationEditorTests: XCTestCase {
     }
 
     func testBrowserLogCameraAndImportPicker() {
-        let app = mobileApp()
+        let app = mobileApp(isolatedLog: true)
         let actions = app.buttons["browser-actions"].firstMatch
         XCTAssertTrue(actions.waitForExistence(timeout: 10))
         actions.tap()
         let log = app.buttons["view-log"].firstMatch
         XCTAssertTrue(log.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         log.tap()
-        let text = app.textViews.firstMatch
-        XCTAssertTrue(text.waitForExistence(timeout: 5))
-        let fixture = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            (text.value as? String)?.contains("Preview session started with simulated VPN connections.") == true
-        }, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [fixture], timeout: 10), .completed)
-        XCTAssertFalse(app.buttons["Save"].firstMatch.frame.intersects(text.frame))
+        let rows = app.tables["activity-log-list"]
+        XCTAssertTrue(rows.waitForExistence(timeout: 5))
+        let fixture = rows.cells.matching(NSPredicate(format: "label CONTAINS %@", "Preview session started with simulated VPN connections.")).firstMatch
+        XCTAssertTrue(fixture.waitForExistence(timeout: 10))
+        let share = app.buttons["log-share"].firstMatch
+        XCTAssertTrue(share.isEnabled)
+        XCTAssertFalse(share.frame.intersects(fixture.frame))
+        let clear = app.buttons["log-clear"].firstMatch
+        clear.tap()
+        app.alerts.buttons["Cancel"].tap()
+        XCTAssertTrue(fixture.exists)
+        clear.tap()
+        app.alerts.buttons["Clear logs"].tap()
+        XCTAssertTrue(app.staticTexts["log-empty"].waitForExistence(timeout: 5))
+        XCTAssertFalse(share.isEnabled)
         app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 5))
         actions.tap()

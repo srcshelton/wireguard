@@ -3,54 +3,71 @@
 
 import Foundation
 
-public class LogViewHelper {
-    private let reader = DispatchQueue(label: "WireGuard.LogReader")
-    var log: OpaquePointer
-    var cursor: UInt32 = UINT32_MAX
-    static let formatOptions: ISO8601DateFormatter.Options = [
-        .withYear, .withMonth, .withDay, .withTime,
-        .withDashSeparatorInDate, .withColonSeparatorInTime, .withSpaceBetweenDateAndTime,
-        .withFractionalSeconds
-    ]
-
-    struct LogEntry {
+final class LogViewHelper {
+    final class LogEntry {
         let timestamp: String
         let message: String
 
-        func text() -> String {
-            return timestamp + " " + message
+        init(timestamp: String, message: String) {
+            self.timestamp = timestamp
+            self.message = message
         }
+
+        func text() -> String { timestamp + " " + message }
     }
 
-    class LogEntries {
-        var entries: [LogEntry] = []
+    private final class Batch {
+        var entries = [LogEntry]()
+        let formatter: ISO8601DateFormatter
+
+        init(formatter: ISO8601DateFormatter) { self.formatter = formatter }
     }
+
+    private let reader = DispatchQueue(label: "WireGuard.LogReader")
+    private let log: OpaquePointer
+    private var cursor = log_cursor()
+    private var entries = [LogEntry]()
+    private let formatter: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.timeZone = .current
+        formatter.formatOptions = [.withFullDate, .withTime, .withColonSeparatorInTime, .withSpaceBetweenDateAndTime, .withFractionalSeconds]
+        return formatter
+    }()
 
     init?(logFilePath: String?) {
-        guard let logFilePath = logFilePath else { return nil }
-        guard let log = open_log(logFilePath) else { return nil }
+        guard let logFilePath, let log = open_log(logFilePath) else { return nil }
         self.log = log
     }
 
-    deinit {
-        close_log(self.log)
+    deinit { close_log(log) }
+
+    // A nil snapshot means nothing changed. Each view retains at most the ring's capacity.
+    func fetch(completion: @escaping ([LogEntry]?) -> Void) {
+        reader.async {
+            let batch = Batch(formatter: self.formatter)
+            let result = read_log_updates(self.log, &self.cursor, Unmanaged.passUnretained(batch).toOpaque()) { text, time, context in
+                guard let text, let context else { return }
+                let batch = Unmanaged<Batch>.fromOpaque(context).takeUnretainedValue()
+                let date = Date(timeIntervalSince1970: Double(time) / 1_000_000_000)
+                batch.entries.append(LogEntry(timestamp: batch.formatter.string(from: date), message: String(cString: text)))
+            }
+            var snapshot: [LogEntry]?
+            if result > 0 {
+                self.entries = batch.entries
+                snapshot = self.entries
+            } else if result == 0 && !batch.entries.isEmpty {
+                self.entries.append(contentsOf: batch.entries)
+                if self.entries.count > Int(LOG_CAPACITY) { self.entries.removeFirst(self.entries.count - Int(LOG_CAPACITY)) }
+                snapshot = self.entries
+            }
+            DispatchQueue.main.async { [snapshot] in completion(snapshot) }
+        }
     }
 
-    func fetchLogEntriesSinceLastFetch(completion: @escaping ([LogViewHelper.LogEntry]) -> Void) {
-        reader.async { [weak self] in
-            guard let self = self else { return }
-            let logEntries = LogEntries()
-            self.cursor = view_lines_from_cursor(self.log, self.cursor, Unmanaged.passUnretained(logEntries).toOpaque()) { cStr, timestamp, ctx in
-                let message = cStr != nil ? String(cString: cStr!) : ""
-                let date = Date(timeIntervalSince1970: Double(timestamp) / 1000000000)
-                let dateString = ISO8601DateFormatter.string(from: date, timeZone: TimeZone.current, formatOptions: LogViewHelper.formatOptions)
-                if let ctx {
-                    Unmanaged<LogEntries>.fromOpaque(ctx).takeUnretainedValue().entries.append(LogEntry(timestamp: dateString, message: message))
-                }
-            }
-            DispatchQueue.main.async {
-                completion(logEntries.entries)
-            }
+    func clear(completion: @escaping (Bool) -> Void) {
+        reader.async {
+            let cleared = clear_log(self.log) == 0
+            DispatchQueue.main.async { completion(cleared) }
         }
     }
 }

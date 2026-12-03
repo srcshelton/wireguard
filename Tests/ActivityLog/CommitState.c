@@ -7,11 +7,11 @@ int main(int argc, char **argv)
 	assert(argc == 2);
 	struct log *log = open_log(argv[1]);
 	assert(log);
-	atomic_store(&log->next_index, 1); /* First reservation, before publication. */
+	atomic_store(&log->file->next_index, 1); /* First reservation, before publication. */
 	assert(!probe_log_entries(argv[1], true));
-	atomic_store(&log->lines[0].time_ns, 1);
+	atomic_store(&log->file->lines[0].time_ns, 1);
 	assert(probe_log_entries(argv[1], false));
-	atomic_store(&log->next_index, 0); /* Wrapped with incomplete newest slots. */
+	atomic_store(&log->file->next_index, 0); /* Wrapped with incomplete newest slots. */
 	assert(probe_log_entries(argv[1], true));
 	close_log(log);
 	return 0;

@@ -420,16 +420,19 @@ final class MobileConfigurationEditorTests: XCTestCase {
         return app
     }
 
-    private func reveal(_ element: XCUIElement, in scroller: XCUIElement, towardBottom: Bool = true) {
-        func isVisible() -> Bool {
-            guard element.exists else { return false }
-            let frame = element.frame
-            return !frame.isEmpty && frame.intersects(scroller.frame) && element.isHittable
+    private func reveal(_ element: XCUIElement, in scroller: XCUIElement) {
+        for _ in 0..<12 {
+            let viewport = scroller.frame
+            let target = element.exists ? element.frame : .zero
+            if !target.isEmpty && viewport.intersects(target) && element.isHittable { return }
+            // Focusing a field can scroll past the next control, especially on the outer display.
+            let towardBottom = target.isEmpty || target.midY > viewport.midY
+            let top = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+            let bottom = scroller.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.70))
+            let start = towardBottom ? bottom : top
+            start.press(forDuration: 0.1, thenDragTo: towardBottom ? top : bottom, withVelocity: .slow, thenHoldForDuration: 0.1)
         }
-        for _ in 0..<6 where !isVisible() {
-            if towardBottom { scroller.swipeUp() } else { scroller.swipeDown() }
-        }
-        XCTAssertTrue(isVisible())
+        XCTFail("Could not reveal \(element.identifier) at \(element.frame) in \(scroller.frame)")
     }
 
     func testNumericPortKeyboardCanBeDismissed() {
@@ -493,8 +496,13 @@ final class MobileConfigurationEditorTests: XCTestCase {
         let addDomain = app.buttons["configuration-match-domains-add"].firstMatch
         reveal(addDomain, in: form)
         addDomain.tap()
-        matchDomain.typeText("private.example\n\n")
+        matchDomain.typeText("private.example\n")
         XCTAssertEqual(matchDomain.value as? String, "private.example")
+        let nextDomain = app.textFields.matching(identifier: "configuration-match-domains").element(boundBy: 1)
+        XCTAssertTrue(nextDomain.waitForExistence(timeout: 5))
+        nextDomain.tap()
+        nextDomain.typeText("\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         let advanced = app.buttons["editor-advanced"]
         reveal(advanced, in: form)
         advanced.tap()

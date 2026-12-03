@@ -243,10 +243,14 @@ final class TunnelBrowserTests: XCTestCase {
             let row = app.descendants(matching: .any).matching(identifier: "profile-" + profile).firstMatch
             #if os(iOS)
             if !row.wait(for: \.isHittable, toEqual: true, timeout: 2) {
-                let navigation = app.buttons.matching(NSPredicate(format: "label IN[c] %@",
-                    ["Tunnels", "Back", "Show Sidebar", "Toggle Sidebar"])).firstMatch
-                XCTAssertTrue(navigation.wait(for: \.isHittable, toEqual: true, timeout: 5))
-                navigation.tap()
+                let navigation = app.buttons.matching(NSPredicate(
+                    format: "identifier == %@ OR label IN[c] %@", "BackButton", ["Tunnels", "Back", "Show Sidebar", "Toggle Sidebar"]
+                )).allElementsBoundByIndex.first(where: \.isHittable)
+                if let navigation { navigation.tap() } else {
+                    let window = app.windows.firstMatch
+                    let edge = window.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.48))
+                    edge.press(forDuration: 0.12, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.48)))
+                }
             }
             #endif
             XCTAssertTrue(row.wait(for: \.isHittable, toEqual: true, timeout: 5))

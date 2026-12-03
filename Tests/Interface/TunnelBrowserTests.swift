@@ -73,10 +73,10 @@ final class TunnelBrowserTests: XCTestCase {
         let clear = logSheet.buttons["log-clear"].firstMatch
         XCTAssertTrue(clear.isEnabled)
         clear.click()
-        app.buttons["Cancel"].firstMatch.click()
+        app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(logSheet.buttons["log-share"].isEnabled)
         clear.click()
-        app.buttons["Clear logs"].firstMatch.click()
+        app.windows.buttons["Clear logs"].firstMatch.click()
         XCTAssertTrue(logSheet.staticTexts["log-empty"].firstMatch.waitForExistence(timeout: 5))
         XCTAssertFalse(logSheet.buttons["log-share"].isEnabled)
         logSheet.buttons["Close"].click()
@@ -94,7 +94,7 @@ final class TunnelBrowserTests: XCTestCase {
 
         app.typeKey("n", modifierFlags: .command)
         XCTAssertTrue(app.textFields["configuration-name"].waitForExistence(timeout: 5))
-        app.buttons["Cancel"].click()
+        app.windows.buttons["editor-cancel"].firstMatch.click()
         home.click()
         XCUIElement.perform(withKeyModifiers: .shift) { profile("Studio").click() }
         XCTAssertTrue(app.staticTexts["3 profiles selected"].waitForExistence(timeout: 5))

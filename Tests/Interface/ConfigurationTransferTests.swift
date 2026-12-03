@@ -32,11 +32,10 @@ final class ConfigurationTransferTests: XCTestCase {
 
         let importFile = {
             app.buttons["editor-import"].click()
-            self.goTo(file, in: app)
-            app.typeKey(.return, modifierFlags: [])
+            self.open(file, in: app)
         }
         importFile()
-        let replace = app.buttons["Replace draft"].firstMatch
+        let replace = app.windows.buttons["Replace draft"].firstMatch
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
         app.typeKey(.escape, modifierFlags: [])
         XCTAssertTrue(replace.waitForNonExistence(timeout: 5))
@@ -123,7 +122,7 @@ final class ConfigurationTransferTests: XCTestCase {
         XCTAssertFalse(exported.contains("192.0.2.1/32"))
         let permissions = try FileManager.default.attributesOfItem(atPath: output.path)[.posixPermissions] as? Int
         XCTAssertEqual(permissions, 0o600)
-        app.buttons["Cancel"].firstMatch.click()
+        app.windows.buttons["editor-cancel"].firstMatch.click()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["tunnel-hero-name"].firstMatch.value as? String, "Imported")
     }
@@ -168,11 +167,10 @@ final class ConfigurationTransferTests: XCTestCase {
         name.enterDraftName("Original draft", in: app)
         let choose = {
             app.buttons["editor-import"].click()
-            self.goTo(archive, in: app)
-            app.typeKey(.return, modifierFlags: [])
+            self.open(archive, in: app)
         }
         choose()
-        let second = app.buttons["archive-profile-1"].firstMatch
+        let second = app.windows.descendants(matching: .any).matching(identifier: "archive-profile-1").firstMatch
         XCTAssertTrue(second.waitForExistence(timeout: 8))
         XCTAssertTrue(app.staticTexts["archive-skipped"].exists)
         app.typeKey(.escape, modifierFlags: [])
@@ -181,13 +179,13 @@ final class ConfigurationTransferTests: XCTestCase {
         choose()
         XCTAssertTrue(second.waitForExistence(timeout: 8))
         second.click()
-        let replace = app.buttons["Replace draft"].firstMatch
+        let replace = app.windows.buttons["Replace draft"].firstMatch
         XCTAssertTrue(replace.waitForExistence(timeout: 5))
         replace.click()
         let imported = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Second"), object: name)
         XCTAssertEqual(XCTWaiter.wait(for: [imported], timeout: 5), .completed)
         XCTAssertTrue(app.staticTexts["editor-import-notice"].exists)
-        app.buttons["Cancel"].firstMatch.click()
+        app.windows.buttons["editor-cancel"].firstMatch.click()
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
         XCTAssertFalse(app.buttons["profile-Second"].exists)
     }
@@ -307,6 +305,18 @@ final class ConfigurationTransferTests: XCTestCase {
         XCTAssertEqual(state(exclude), "1")
         try attachConcealedEditor(app, title: "Profile connection options")
         sheet.buttons["editor-cancel"].click()
+    }
+
+    private func open(_ url: URL, in app: XCUIApplication) {
+        let open = app.windows.buttons["Open"].firstMatch
+        XCTAssertTrue(open.waitForExistence(timeout: 10))
+        goTo(url, in: app)
+        // Some AppKit releases open a file directly from the Go to Folder sheet.
+        if open.exists {
+            XCTAssertTrue(open.wait(for: \.isEnabled, toEqual: true, timeout: 10))
+            open.click()
+            XCTAssertTrue(open.waitForNonExistence(timeout: 10))
+        }
     }
 
     private func goTo(_ url: URL, in app: XCUIApplication) {

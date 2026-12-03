@@ -6,6 +6,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <stdlib.h>
 #include <stdatomic.h>
 #include <stdbool.h>
@@ -165,6 +166,41 @@ struct log *open_log(const char *file_name)
 err:
 	close(fd);
 	return NULL;
+}
+
+// Opening read-only also permits observing a file created or replaced by another process.
+// Read timestamps only. pread safely handles a file shortened during a probe.
+bool probe_log_entries(const char *file_name, bool scan_wrapped_cursor)
+{
+	bool found = false;
+	struct stat st;
+	uint32_t magic;
+	uint_fast32_t next;
+	int fd = open(file_name, O_RDONLY | O_NONBLOCK | O_CLOEXEC);
+	if (fd < 0)
+		return false;
+	if (fstat(fd, &st) || !S_ISREG(st.st_mode) || st.st_size != sizeof(struct log) ||
+	    pread(fd, &magic, sizeof(magic), offsetof(struct log, magic)) != sizeof(magic) || magic != MAGIC ||
+	    pread(fd, &next, sizeof(next), offsetof(struct log, next_index)) != sizeof(next))
+		goto done;
+
+	// A zero cursor normally means no writes. It can also be a wrapped cursor with
+	// incomplete newest slots; the observer periodically rechecks every timestamp.
+	uint32_t count = !next && !scan_wrapped_cursor ? 2 : MAX_LINES;
+	for (uint32_t offset = 1; offset <= count; ++offset) {
+		uint32_t slot = (next - offset) % MAX_LINES;
+		off_t pos = offsetof(struct log, lines) + slot * sizeof(struct log_line) + offsetof(struct log_line, time_ns);
+		uint_fast64_t timestamp;
+		if (pread(fd, &timestamp, sizeof(timestamp), pos) != sizeof(timestamp))
+			break;
+		if (timestamp) {
+			found = true;
+			break;
+		}
+	}
+done:
+	close(fd);
+	return found;
 }
 
 void close_log(struct log *log)

@@ -15,6 +15,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var aboutWindow: NSWindow?
     private var toolsWindow: NSWindow?
     private let settingsSelection = SettingsSelection()
+    private let activityLog = ActivityLogAvailability()
     var manageTunnelsWindowObject: NSWindow?
     var onAppDeactivation: (() -> Void)?
 
@@ -220,10 +221,11 @@ extension AppDelegate: StatusMenuWindowDelegate {
         if toolsWindow == nil {
             let settings = MacSettings(manager: manager, importProfiles: { [weak self] in self?.importProfiles() },
                                        exportProfiles: { [weak self] in self?.exportProfiles() },
-                                       viewLog: { [weak self] in self?.viewLog() }, selection: settingsSelection)
+                                       viewLog: { [weak self] in self?.viewLog() }, activityLog: activityLog, selection: settingsSelection)
             let window = NSWindow(contentViewController: NSHostingController(rootView: settings))
             window.title = tr("settingsViewTitle")
             window.identifier = NSUserInterfaceItemIdentifier("tunnel-settings")
+            window.delegate = self
             window.setContentSize(NSSize(width: 560, height: 568))
             window.contentMinSize = NSSize(width: 440, height: 360)
             window.isReleasedWhenClosed = false
@@ -260,16 +262,13 @@ extension AppDelegate: StatusMenuWindowDelegate {
 
     @objc func viewLog() {
         withToolPresenter { presenter, _ in
-            if TunnelsManager.isPreview {
-                ErrorPresenter.showErrorAlert(title: tr("macSettingsPreviewLogTitle"), message: tr("macSettingsPreviewLogDetail"), from: presenter)
-            } else {
-                let log = LogViewController()
-                guard log.logViewHelper != nil else {
-                    ErrorPresenter.showErrorAlert(title: tr("macSettingsLogUnavailable"), message: tr("macSettingsLogUnavailableHint"), from: presenter)
-                    return
-                }
-                presenter.presentAsSheet(log)
+            guard activityLog.refresh() else { return }
+            let log = LogViewController()
+            guard log.logViewHelper != nil else {
+                ErrorPresenter.showErrorAlert(title: tr("macSettingsLogUnavailable"), message: tr("macSettingsLogUnavailableHint"), from: presenter)
+                return
             }
+            presenter.presentAsSheet(log)
         }
     }
 
@@ -314,6 +313,18 @@ extension AppDelegate: StatusMenuWindowDelegate {
             manageTunnelsWindowObject?.makeKeyAndOrderFront(self)
             completion?(manageTunnelsWindowObject)
         }
+    }
+}
+
+extension AppDelegate: NSWindowDelegate {
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === toolsWindow else { return }
+        if window.occlusionState.contains(.visible) { activityLog.start(url: FileManager.logFileURL) }
+        else { activityLog.stop() }
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === toolsWindow { activityLog.stop() }
     }
 }
 

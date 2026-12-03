@@ -10,6 +10,7 @@ struct MacSettings: View {
     let importProfiles: () -> Void
     let exportProfiles: () -> Void
     let viewLog: () -> Void
+    @ObservedObject var activityLog: ActivityLogAvailability
 
     @ObservedObject var selection: SettingsSelection
     private struct EditSelection: Identifiable {
@@ -27,32 +28,26 @@ struct MacSettings: View {
     var body: some View {
         SettingsForm {
             SettingsSection("macSettingsConfigurations") {
-                row("square.and.arrow.down", "macSettingsImport", "macSettingsImportHint",
+                row("square.and.arrow.down", "macSettingsImport", tr("macSettingsImportHint"),
                     "macSettingsImportButton", "import-configurations", action: importProfiles)
-                row("square.and.arrow.up", "macSettingsExport", "macSettingsExportHint",
+                row("square.and.arrow.up", "macSettingsExport", tr("macSettingsExportHint"),
                     "macSettingsExportButton", "export-configurations", action: exportProfiles)
                     .disabled(available.isEmpty)
-                row("rectangle.stack", "macSettingsManage", "macSettingsManageHint",
+                row("rectangle.stack", "macSettingsManage", tr("macSettingsManageHint"),
                     "macSettingsManageButton", "manage-profiles") { managing = true }
                     .disabled(available.isEmpty)
             }
             SettingsSection("macSettingsConnection") {
-                HStack {
-                    Image(systemName: "network").accessibilityHidden(true).frame(width: 22)
-                    Picker(tr("macSettingsProfile"), selection: Binding(get: { selectedProfile }, set: { selection.tunnel = $0 })) {
-                        if available.isEmpty { Text(tr("macSettingsNoProfiles")).tag(nil as TunnelContainer?) }
-                        ForEach(available, id: \.self) { Text($0.name).tag(Optional($0)) }
-                    }
-                    .disabled(available.isEmpty)
-                    .accessibilityIdentifier("connection-profile")
-                }
-                row("arrow.triangle.2.circlepath", "macSettingsOptions", "macSettingsOptionsHint",
-                    "macSettingsConfigure", "connection-options") { editing = selectedProfile.map(EditSelection.init) }
-                    .disabled(selectedProfile == nil)
+                row("arrow.triangle.2.circlepath", "macSettingsOptions",
+                    selectedProfile.map { tr(format: "macSettingsOptionsForProfile", $0.name) } ?? tr("macSettingsNoProfiles"),
+                    "macSettingsConfigure", "connection-options", detailID: "connection-options-summary") {
+                    editing = selectedProfile.map(EditSelection.init)
+                }.disabled(selectedProfile == nil)
             }
             SettingsSection("macSettingsDiagnostics") {
-                row("list.bullet.rectangle", "macSettingsActivityLog", "macSettingsLogHint",
-                    "macSettingsLogButton", "view-log", action: viewLog)
+                row("list.bullet.rectangle", "macSettingsActivityLog",
+                    activityLog.hasEntries ? tr("macSettingsLogHint") : tr(TunnelsManager.isPreview ? "macSettingsPreviewLogEmpty" : "macSettingsLogEmpty"),
+                    "macSettingsLogButton", "view-log", enabled: activityLog.hasEntries, action: viewLog)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -64,21 +59,21 @@ struct MacSettings: View {
             }
         }
         .sheet(item: $editing) { selection in
-            ConnectionOptions(manager: manager, tunnel: selection.tunnel)
+            ConnectionOptions(manager: manager, tunnel: selection.tunnel) { self.selection.tunnel = $0 }
         }
         .sheet(isPresented: $managing) { ProfileRemoval(manager: manager) }
     }
 
     private func row(_ symbol: String, _ title: String, _ detail: String,
-                     _ actionTitle: String, _ identifier: String, action: @escaping () -> Void) -> some View {
+                     _ actionTitle: String, _ identifier: String, enabled: Bool = true, detailID: String? = nil, action: @escaping () -> Void) -> some View {
         HStack(spacing: 10) {
             Image(systemName: symbol).foregroundStyle(.secondary).frame(width: 22).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(tr(title))
-                Text(tr(detail)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(detail).accessibilityIdentifier(detailID ?? identifier + "-detail").font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
-            actionButton(tr(actionTitle), action: action)
+            actionButton(tr(actionTitle), action: action).disabled(!enabled)
                 .accessibilityIdentifier(identifier)
         }
     }

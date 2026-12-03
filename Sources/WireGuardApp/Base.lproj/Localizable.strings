@@ -515,16 +515,12 @@
 "macSettingsProfile" = "Profile";
 "macSettingsNoProfiles" = "No available profiles";
 "macSettingsOptions" = "Connection options";
-"macSettingsOptionsHint" = "Set on-demand networks and routing for this profile.";
 "macSettingsConfigure" = "Configure…";
-"macSettingsNetworksHint" = "Wi-Fi network names, one per line";
 "macSettingsRouting" = "Routing";
 "macSettingsDiagnostics" = "Diagnostics";
 "macSettingsActivityLog" = "Activity log";
 "macSettingsLogHint" = "Inspect and save WireGuard’s diagnostic messages.";
 "macSettingsLogButton" = "View log…";
-"macSettingsPreviewLogTitle" = "No tunnel activity in preview";
-"macSettingsPreviewLogDetail" = "Preview connections are simulated. The VPN activity log is available in the provisioned app.";
 "macSettingsLogUnavailable" = "Activity log unavailable";
 "macSettingsLogUnavailableHint" = "WireGuard could not open its shared log file.";
 
@@ -539,3 +535,17 @@
 "macAboutDone" = "Done";
 "macAboutRevision" = "Source revision";
 "macAboutModifiedRevision" = "%@ · modified";
+"macSettingsOptionsForProfile" = "On-demand networks and routing for %@.";
+"macSettingsWiFiNetworks" = "Wi-Fi networks";
+"macSettingsWiFiAny" = "Any Wi-Fi network";
+"macSettingsWiFiOnly" = "Only these networks";
+"macSettingsWiFiExcept" = "All except these networks";
+"macSettingsNetworkName" = "Network name (SSID)";
+"macSettingsAddNetwork" = "Add network";
+"macSettingsNeedsNetwork" = "Enter at least one Wi-Fi network name.";
+"macSettingsRemoveNetwork" = "Remove network name";
+"macSettingsSwitchPrompt" = "Discard unsaved connection options?";
+"macSettingsSwitchDetail" = "Switching from %@ to %@ will discard these edits.";
+"macSettingsDiscardSwitch" = "Discard and switch";
+"macSettingsLogEmpty" = "No activity has been logged yet.";
+"macSettingsPreviewLogEmpty" = "Simulated connections do not write to the activity log.";

@@ -4,7 +4,26 @@ import SwiftUI
 
 struct ConnectionOptions: View {
     @ObservedObject var manager: TunnelsManager
+    @State var tunnel: TunnelContainer
+    let selected: (TunnelContainer) -> Void
+
+    var body: some View {
+        ConnectionOptionsForm(manager: manager, tunnel: tunnel) { next in
+            tunnel = next
+            selected(next)
+        }.id(ObjectIdentifier(tunnel))
+    }
+}
+
+private struct NetworkName: Identifiable {
+    let id = UUID()
+    var name: String
+}
+
+private struct ConnectionOptionsForm: View {
+    @ObservedObject var manager: TunnelsManager
     let tunnel: TunnelContainer
+    let switchProfile: (TunnelContainer) -> Void
     // These snapshots must survive SwiftUI rebuilding the view while the sheet is open.
     @State private var original: TunnelConfiguration?
     @State private var originalOption: ActivateOnDemandOption
@@ -14,12 +33,15 @@ struct ConnectionOptions: View {
     @State private var ethernet: Bool
     @State private var wifi: Bool
     @State private var ssidRule: ActivateOnDemandViewModel.OnDemandSSIDOption
-    @State private var networks: String
+    @State private var networks: [NetworkName]
+    @FocusState private var focusedNetwork: UUID?
+    @State private var switchTarget: TunnelContainer?
     @State private var excludePrivate: Bool
     @State private var saving = false
     @State private var error: String?
 
-    init(manager: TunnelsManager, tunnel: TunnelContainer) {
+    init(manager: TunnelsManager, tunnel: TunnelContainer, switchProfile: @escaping (TunnelContainer) -> Void) {
+        self.switchProfile = switchProfile
         self.manager = manager
         self.tunnel = tunnel
         _originalOption = State(initialValue: tunnel.onDemandOption)
@@ -29,40 +51,78 @@ struct ConnectionOptions: View {
         _ethernet = State(initialValue: model.isNonWiFiInterfaceEnabled)
         _wifi = State(initialValue: model.isWiFiInterfaceEnabled)
         _ssidRule = State(initialValue: model.ssidOption)
-        _networks = State(initialValue: model.selectedSSIDs.joined(separator: "\n"))
+        _networks = State(initialValue: (model.selectedSSIDs.isEmpty ? [""] : model.selectedSSIDs).map { NetworkName(name: $0) })
         let allowed = Set(config?.peers.first?.allowedIPs.map(\.stringRepresentation) ?? [])
         let (available, enabled) = TunnelViewModel.PeerData.excludePrivateIPsFieldStates(isSinglePeer: config?.peers.count == 1, allowedIPs: allowed)
         _routeState = State(initialValue: (available, enabled))
         _excludePrivate = State(initialValue: enabled)
     }
 
-    // One SSID per line preserves commas and spaces in network names.
-    private var ssids: [String] { networks.components(separatedBy: .newlines).filter { !$0.isEmpty } }
+    private var ssids: [String] { networks.map(\.name).filter { !$0.isEmpty } }
     private var needsSSID: Bool { wifi && ssidRule != .anySSID && ssids.isEmpty }
+
+    private var option: ActivateOnDemandOption {
+        let model = ActivateOnDemandViewModel()
+        model.isNonWiFiInterfaceEnabled = ethernet
+        model.isWiFiInterfaceEnabled = wifi
+        model.ssidOption = ssidRule
+        model.selectedSSIDs = ssids
+        return model.toOnDemandOption()
+    }
+
+    private func chooseProfile(_ next: TunnelContainer) {
+        guard next !== tunnel else { return }
+        let originalModel = ActivateOnDemandViewModel(option: originalOption)
+        if ethernet != originalModel.isNonWiFiInterfaceEnabled || wifi != originalModel.isWiFiInterfaceEnabled ||
+            ssidRule != originalModel.ssidOption || ssids != originalModel.selectedSSIDs || excludePrivate != routeState.enabled {
+            switchTarget = next
+        } else {
+            switchProfile(next)
+        }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(tr("macSettingsOptions")).font(.title2.bold())
-                Text(tunnel.name).foregroundStyle(.secondary)
-            }.padding([.top, .horizontal], 20)
+            Text(tr("macSettingsOptions")).font(.title2.bold()).padding([.top, .horizontal], 20)
             SettingsForm {
+                SettingsSection("macSettingsProfile") {
+                    Picker(tr("macSettingsProfile"), selection: Binding(get: { tunnel }, set: chooseProfile)) {
+                        ForEach(manager.tunnels.filter(\.isTunnelAvailableToUser), id: \.self) { Text($0.name).tag($0) }
+                    }.accessibilityIdentifier("connection-profile")
+                }
                 SettingsSection("tunnelSectionTitleOnDemand") {
                     Toggle(tr("tunnelOnDemandEthernet"), isOn: $ethernet).accessibilityIdentifier("on-demand-ethernet")
                     Toggle(tr("tunnelOnDemandWiFi"), isOn: $wifi).accessibilityIdentifier("on-demand-wifi")
-                    if wifi {
-                        Picker(tr("tunnelOnDemandSSIDsKey"), selection: $ssidRule) {
-                            ForEach([ActivateOnDemandViewModel.OnDemandSSIDOption.anySSID, .onlySpecificSSIDs, .exceptSpecificSSIDs], id: \.self) { rule in
-                                Text(rule.localizedUIString).tag(rule)
-                            }
-                        }
+                }
+                if wifi {
+                    SettingsSection("macSettingsWiFiNetworks") {
+                        Picker(tr("macSettingsWiFiNetworks"), selection: $ssidRule) {
+                            Text(tr("macSettingsWiFiAny")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.anySSID)
+                            Text(tr("macSettingsWiFiOnly")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.onlySpecificSSIDs)
+                            Text(tr("macSettingsWiFiExcept")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.exceptSpecificSSIDs)
+                        }.pickerStyle(.radioGroup).labelsHidden().accessibilityIdentifier("on-demand-network-rule")
                         if ssidRule != .anySSID {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(tr("macSettingsNetworksHint")).font(.caption).foregroundStyle(.secondary)
-                                TextEditor(text: $networks)
-                                    .frame(minHeight: 46)
-                                    .accessibilityLabel(tr("macSettingsNetworksHint"))
-                                    .accessibilityIdentifier("on-demand-networks")
+                            ForEach($networks) { $network in
+                                let id = network.id
+                                HStack {
+                                    TextField(tr("macSettingsNetworkName"), text: $network.name)
+                                        .accessibilityIdentifier("on-demand-network-name")
+                                        .focused($focusedNetwork, equals: id)
+                                    Button {
+                                        networks.removeAll { $0.id == id }
+                                    } label: { Image(systemName: "minus.circle") }
+                                        .buttonStyle(.borderless).accessibilityLabel(tr("macSettingsRemoveNetwork"))
+                                }
+                            }
+                            Button {
+                                let network = NetworkName(name: "")
+                                networks.append(network)
+                                focusedNetwork = network.id
+                            } label: {
+                                Label(tr("macSettingsAddNetwork"), systemImage: "plus")
+                            }.accessibilityIdentifier("add-on-demand-network")
+                            if needsSSID {
+                                Text(tr("macSettingsNeedsNetwork")).font(.caption).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -78,11 +138,15 @@ struct ConnectionOptions: View {
                 Spacer()
                 Button(tr("actionCancel")) { dismiss() }.keyboardShortcut(.cancelAction)
                 Button(tr("actionSave"), action: save).keyboardShortcut(.defaultAction)
-                    .disabled(needsSSID || original == nil)
+                    .disabled(needsSSID || original == nil || !manager.tunnels.contains(tunnel))
             }.padding(16).background(.bar)
         }
         .disabled(saving).interactiveDismissDisabled(saving)
-        .frame(minWidth: 420, idealWidth: 480, minHeight: 385, idealHeight: 425)
+        .frame(minWidth: 440, idealWidth: 490, minHeight: 465, idealHeight: 515)
+        .alert(tr("macSettingsSwitchPrompt"), isPresented: Binding(get: { switchTarget != nil }, set: { if !$0 { switchTarget = nil } }), presenting: switchTarget) { next in
+            Button(tr("actionCancel"), role: .cancel) {}
+            Button(tr("macSettingsDiscardSwitch"), role: .destructive) { switchProfile(next) }
+        } message: { next in Text(tr(format: "macSettingsSwitchDetail", tunnel.name, next.name)) }
         .onAppear { if original == nil { error = tr("configurationUnavailable") } }
     }
 
@@ -93,12 +157,6 @@ struct ConnectionOptions: View {
             error = NEVPNError(.configurationStale).localizedUIString
             return
         }
-        let model = ActivateOnDemandViewModel()
-        model.isNonWiFiInterfaceEnabled = ethernet
-        model.isWiFiInterfaceEnabled = wifi
-        model.ssidOption = ssidRule
-        model.selectedSSIDs = ssids
-
         var config = original
         if routeState.available && excludePrivate != routeState.enabled {
             var peers = original.peers
@@ -107,7 +165,6 @@ struct ConnectionOptions: View {
             peers[0].allowedIPs = updated.compactMap(IPAddressRange.init(from:))
             config = TunnelConfiguration(name: original.name, interface: original.interface, peers: peers)
         }
-        let option = model.toOnDemandOption()
         if option == originalOption && config == original { dismiss(); return }
         saving = true
         manager.modify(tunnel: tunnel, tunnelConfiguration: config, onDemandOption: option) { problem in

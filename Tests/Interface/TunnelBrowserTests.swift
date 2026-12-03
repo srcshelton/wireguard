@@ -44,6 +44,28 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertEqual(name.value as? String, "Home")
     }
 
+    private func checkListHeading(_ identifier: String, title: String, in app: XCUIApplication) throws {
+        // A macOS sheet can expose headings below an AX wrapper that XCTest omits
+        // from its StaticText query. Read the complete, role-independent snapshot.
+        func find(_ id: String, in node: XCUIElementSnapshot) -> XCUIElementSnapshot? {
+            if node.identifier == id { return node }
+            for child in node.children {
+                if let match = find(id, in: child) { return match }
+            }
+            return nil
+        }
+        let tree = try app.snapshot()
+        let heading = try XCTUnwrap(find(identifier + "-heading", in: tree), "Missing heading for " + title)
+        let button = try XCTUnwrap(find(identifier, in: tree), "Missing Add button for " + title)
+        XCTAssertEqual(heading.label, title)
+        XCTAssertEqual(button.elementType, .button)
+        XCTAssertGreaterThan(heading.frame.width, 0)
+        XCTAssertGreaterThan(button.frame.width, 0)
+        XCTAssertEqual(button.frame.midY, heading.frame.midY, accuracy: 6)
+        XCTAssertGreaterThanOrEqual(button.frame.minX, heading.frame.maxX - 1)
+        XCTAssertLessThan(button.frame.minX - heading.frame.maxX, 12)
+    }
+
     func testListButtonsStayBesideTheirHeadingsAndBlankPeersAreOptional() throws {
         continueAfterFailure = false
         let app = try application()
@@ -57,20 +79,10 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         let profile = "North Campus Engineering and Research Network"
         let editor = app.sheets.firstMatch
-        func checkHeading(_ identifier: String) {
-            let heading = editor.staticTexts[identifier + "-heading"].firstMatch
-            let button = editor.buttons[identifier].firstMatch
-            XCTAssertTrue(heading.waitForExistence(timeout: 3))
-            XCTAssertTrue(button.isHittable)
-            XCTAssertGreaterThan(heading.frame.width, 0)
-            XCTAssertEqual(button.frame.midY, heading.frame.midY, accuracy: 6)
-            XCTAssertGreaterThanOrEqual(button.frame.minX, heading.frame.maxX - 1)
-            XCTAssertLessThan(button.frame.minX - heading.frame.maxX, 12)
-        }
-        checkHeading("configuration-addresses-add")
+        try checkListHeading("configuration-addresses-add", title: "Addresses", in: app)
         let scroll = editor.scrollViews.firstMatch
         scroll.scroll(byDeltaX: 0, deltaY: -600)
-        checkHeading("editor-add-peer")
+        try checkListHeading("editor-add-peer", title: "Peers", in: app)
         let addPeer = editor.buttons["editor-add-peer"].firstMatch
         addPeer.click()
         addPeer.click()
@@ -90,7 +102,7 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         settings.buttons["connection-options"].click()
         let options = settings.sheets.firstMatch
-        let title = options.staticTexts["connection-options-title"].firstMatch
+        let title = options.descendants(matching: .any).matching(identifier: "connection-options-title").firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertEqual(title.label, "Connection options for " + profile)
         XCTAssertTrue(options.staticTexts["On-demand activation for " + profile].exists)
@@ -182,11 +194,8 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(removeNetwork.waitForNonExistence(timeout: 5))
         networkName.typeText("Lab, East")
         let optionsSheet = settings.sheets.firstMatch
-        XCTAssertEqual(optionsSheet.staticTexts["connection-options-title"].label, "Connection options for Office")
-        let wifiHeading = optionsSheet.staticTexts["add-on-demand-network-heading"].firstMatch
-        XCTAssertTrue(wifiHeading.exists)
-        XCTAssertEqual(addNetwork.frame.midY, wifiHeading.frame.midY, accuracy: 6)
-        XCTAssertLessThan(abs(addNetwork.frame.minX - wifiHeading.frame.maxX), 12)
+        XCTAssertEqual(optionsSheet.descendants(matching: .any).matching(identifier: "connection-options-title").firstMatch.label, "Connection options for Office")
+        try checkListHeading("add-on-demand-network", title: "Wi-Fi networks", in: app)
         let optionsPanel = XCTAttachment(screenshot: optionsSheet.screenshot())
         optionsPanel.name = "Connection options for Office"
         optionsPanel.lifetime = .keepAlways

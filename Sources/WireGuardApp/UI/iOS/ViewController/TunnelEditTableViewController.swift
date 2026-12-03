@@ -312,7 +312,8 @@ extension TunnelEditTableViewController {
 
     private func interfaceFieldKeyValueCell(for tableView: UITableView, at indexPath: IndexPath, with field: TunnelViewModel.InterfaceField) -> UITableViewCell {
         let cell: TunnelEditEditableKeyValueCell = tableView.dequeueReusableCell(for: indexPath)
-        cell.valueTextField.accessibilityIdentifier = nil
+        cell.valueTextField.isSecureTextEntry = field == .privateKey
+        cell.valueTextField.accessibilityIdentifier = field == .privateKey ? "tool-private-key" : nil
         cell.key = field.localizedUIString
 
         switch field {
@@ -389,7 +390,13 @@ extension TunnelEditTableViewController {
 
     private func peerFieldKeyValueCell(for tableView: UITableView, at indexPath: IndexPath, peerData: TunnelViewModel.PeerData, field: TunnelViewModel.PeerField) -> UITableViewCell {
         let cell: TunnelEditEditableKeyValueCell = tableView.dequeueReusableCell(for: indexPath)
-        cell.valueTextField.accessibilityIdentifier = field == .publicKey ? "tool-peer-public-key-\(indexPath.section - interfaceFieldsBySection.count)" : nil
+        let number = indexPath.section - interfaceFieldsBySection.count
+        cell.valueTextField.isSecureTextEntry = field == .preSharedKey
+        switch field {
+        case .publicKey: cell.valueTextField.accessibilityIdentifier = "tool-peer-public-key-\(number)"
+        case .preSharedKey: cell.valueTextField.accessibilityIdentifier = "tool-peer-preshared-key-\(number)"
+        default: cell.valueTextField.accessibilityIdentifier = nil
+        }
         cell.key = field.localizedUIString
 
         switch field {

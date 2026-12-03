@@ -32,6 +32,11 @@ extension FileManager {
     }
 
     static var logFileURL: URL? {
+        #if os(iOS) && targetEnvironment(simulator)
+        if ProcessInfo.processInfo.arguments.contains("-WireGuardUITestActivityLog") {
+            return FileManager.default.temporaryDirectory.appendingPathComponent("wireguard-simulator-ui-test-log.bin")
+        }
+        #endif
         return sharedFolderURL?.appendingPathComponent("tunnel-log.bin")
     }
 

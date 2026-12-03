@@ -19,6 +19,7 @@ class SSIDOptionDetailTableViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.accessibilityIdentifier = "tools-ssid-detail"
 
         tableView.estimatedRowHeight = 44
         tableView.rowHeight = UITableView.automaticDimension

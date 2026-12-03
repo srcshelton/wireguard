@@ -85,6 +85,7 @@ class TunnelsListTableViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.accessibilityIdentifier = "tools-profile-list"
 
         tableState = .normal
         restorationIdentifier = "TunnelsListVC"
@@ -94,6 +95,7 @@ class TunnelsListTableViewController: UIViewController {
         switch tableState {
         case .normal:
             navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .add, target: self, action: #selector(addButtonTapped(sender:)))
+            navigationItem.rightBarButtonItem?.accessibilityIdentifier = "tools-add-profile"
             navigationItem.leftBarButtonItem = UIBarButtonItem(title: tr("tunnelsListSettingsButtonTitle"), style: .plain, target: self, action: #selector(settingsButtonTapped(sender:)))
         case .rowSwiped:
             navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(doneButtonTapped))

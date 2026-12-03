@@ -71,8 +71,10 @@ class TunnelDetailTableViewController: UITableViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        tableView.accessibilityIdentifier = "tools-profile-detail"
         title = tunnelViewModel.interfaceData[.name]
         navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .edit, target: self, action: #selector(editTapped))
+        navigationItem.rightBarButtonItem?.accessibilityIdentifier = "tools-edit-profile"
 
         tableView.estimatedRowHeight = 44
         tableView.rowHeight = UITableView.automaticDimension

@@ -7,7 +7,16 @@ import UIKit
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, willFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        Logger.configureGlobal(tagged: "APP", withFilePath: FileManager.logFileURL?.path)
+        let logURL = FileManager.logFileURL
+        #if targetEnvironment(simulator)
+        if let logURL, FileManager.default.fileExists(atPath: logURL.path) {
+            _ = FileManager.deleteFile(at: logURL)
+        }
+        #endif
+        Logger.configureGlobal(tagged: "APP", withFilePath: logURL?.path)
+        #if targetEnvironment(simulator)
+        if logURL != nil { wg_log(.info, message: "Simulator activity log fixture") }
+        #endif
         return true
     }
 }

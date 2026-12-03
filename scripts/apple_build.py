@@ -180,6 +180,7 @@ def build_locked(profile, mode, release):
     record.update(revision=read("git", "rev-parse", "HEAD"), dirty=bool(read("git", "status", "--porcelain")),
                   go=go_version, xcode=XCODE.splitlines(), sdk=read("xcrun", "--sdk", sdk, "--show-sdk-version"),
                   architectures=archs, minimum=deployment)
+    record["engine"] = read(sys.executable, str(ROOT / "scripts/go-bridge/build.py"), "engine-id")
     if release and record["dirty"]:
         raise ValueError("a release archive requires a clean checkout")
     name = cfg["WG_APP_ID"] if apple else "org.example.wireguard." + ("preview" if profile in PREVIEW_PROFILES else "local")

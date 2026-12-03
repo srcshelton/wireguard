@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 #if os(macOS)
 import AppKit
+import CryptoKit
 import XCTest
 
 final class WindowLifecycleTests: XCTestCase {
@@ -82,8 +83,11 @@ final class WindowLifecycleTests: XCTestCase {
         let engineLine = try XCTUnwrap(module.split(separator: "\n").first {
             $0.trimmingCharacters(in: .whitespaces).hasPrefix("golang.zx2c4.com/wireguard v")
         })
-        let engineRevision = try XCTUnwrap(engineLine.split(separator: "-").last).prefix(8)
-        for (id, expected) in [("about-version", version), ("about-build", build), ("about-engine", String(engineRevision)),
+        let engineRevision = try XCTUnwrap(engineLine.split(separator: "-").last)
+        let patch = root.appendingPathComponent("scripts/go-bridge/wireguard-\(engineRevision).diff")
+        let patchDigest = SHA256.hash(data: try Data(contentsOf: patch)).prefix(6).map { String(format: "%02x", $0) }.joined()
+        let engineVersion = engineRevision.prefix(8) + "+" + patchDigest
+        for (id, expected) in [("about-version", version), ("about-build", build), ("about-engine", String(engineVersion)),
                                ("about-source-revision", revisionText)] {
             let field = about.staticTexts[id].firstMatch
             XCTAssertEqual(field.value as? String, expected, "Incorrect About field " + id)

@@ -1,0 +1,84 @@
+diff --git a/conn/bind_std.go b/conn/bind_std.go
+index f5c88160e18ae8534d096070d56e98495dd18b32..6125184cd26ec571e65f04adee32affc6f051819 100644
+--- a/conn/bind_std.go
++++ b/conn/bind_std.go
+@@ -97,6 +97,20 @@ func (*StdNetBind) ParseEndpoint(s string) (Endpoint, error) {
+ 	}, nil
+ }
+ 
++// copyDestinationTo reuses the 16-byte backing array, including when a
++// previous IPv4 send left the slice with a length of only four bytes.
++func (e *StdNetEndpoint) copyDestinationTo(ua *net.UDPAddr) {
++	if e.Addr().Is6() {
++		ip := e.Addr().As16()
++		ua.IP = append(ua.IP[:0], ip[:]...)
++	} else {
++		ip := e.Addr().As4()
++		ua.IP = append(ua.IP[:0], ip[:]...)
++	}
++	ua.Port = int(e.Port())
++	ua.Zone = e.Addr().Zone()
++}
++
+ func (e *StdNetEndpoint) ClearSrc() {
+ 	if e.src != nil {
+ 		// Truncate src, no need to reallocate.
+@@ -365,16 +379,7 @@ func (s *StdNetBind) Send(bufs [][]byte, endpoint Endpoint) error {
+ 	defer s.putMessages(msgs)
+ 	ua := s.udpAddrPool.Get().(*net.UDPAddr)
+ 	defer s.udpAddrPool.Put(ua)
+-	if is6 {
+-		as16 := endpoint.DstIP().As16()
+-		copy(ua.IP, as16[:])
+-		ua.IP = ua.IP[:16]
+-	} else {
+-		as4 := endpoint.DstIP().As4()
+-		copy(ua.IP, as4[:])
+-		ua.IP = ua.IP[:4]
+-	}
+-	ua.Port = int(endpoint.(*StdNetEndpoint).Port())
++	endpoint.(*StdNetEndpoint).copyDestinationTo(ua)
+ 	var (
+ 		retried bool
+ 		err     error
+diff --git a/conn/pooled_address_test.go b/conn/pooled_address_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..65419ec2411254a40fe19f2953ea3b6dfc18ce11
+--- /dev/null
++++ b/conn/pooled_address_test.go
+@@ -0,0 +1,22 @@
++/* SPDX-License-Identifier: MIT */
++
++package conn
++
++import (
++	"bytes"
++	"net"
++	"net/netip"
++	"testing"
++)
++
++func TestIPv6DestinationAfterIPv4PoolReuse(t *testing.T) {
++	pooled := &net.UDPAddr{IP: make(net.IP, net.IPv4len, net.IPv6len)}
++	for _, address := range []string{"[3fff:123:4567:89ab:cdef::1234]:51820", "[fe80::5%en0]:51821", "192.0.2.5:51900"} {
++		want := netip.MustParseAddrPort(address)
++		endpoint := StdNetEndpoint{AddrPort: want}
++		endpoint.copyDestinationTo(pooled)
++		if !bytes.Equal(pooled.IP, want.Addr().AsSlice()) || pooled.Port != int(want.Port()) || pooled.Zone != want.Addr().Zone() {
++			t.Fatalf("prepared %v, want %v", pooled, want)
++		}
++	}
++}
+diff --git a/device/pools_test.go b/device/pools_test.go
+index 8381d5a6f17d123332077bb32e4cb5b265379c1a..3755e7b13f9ccb3a685f08558631369ff75b2c44 100644
+--- a/device/pools_test.go
++++ b/device/pools_test.go
+@@ -64,7 +64,7 @@ func TestWaitPool(t *testing.T) {
+ 	}
+ 	wg.Wait()
+ 	if max.Load() != p.max {
+-		t.Errorf("Actual maximum count (%d) != ideal maximum count (%d)", max, p.max)
++		t.Errorf("Actual maximum count (%d) != ideal maximum count (%d)", max.Load(), p.max)
+ 	}
+ }
+ 

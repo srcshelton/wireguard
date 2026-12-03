@@ -30,14 +30,7 @@ jobs:
           go-version: '1.27.4'
           cache: false
       - run: make test-portable
-      - working-directory: Sources/WireGuardKitGo
-        env:
-          GOTOOLCHAIN: local
-        run: |
-          go mod download
-          go mod verify
-          go vet -mod=readonly golang.zx2c4.com/wireguard/device golang.zx2c4.com/wireguard/conn
-          go test -mod=readonly golang.zx2c4.com/wireguard/device golang.zx2c4.com/wireguard/conn
+      - run: make test-upstream
 
   build:
     runs-on: xcode-27

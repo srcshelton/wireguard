@@ -2,7 +2,7 @@
 PROFILE ?= modern
 SIGNING ?= auto
 export GOTOOLCHAIN := local
-.PHONY: preflight lint test-lint build build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator test test-portable test-network release
+.PHONY: preflight lint test-lint build build-modern build-legacy build-legacy-preview build-preview build-ios build-simulator test test-portable test-network test-upstream release
 preflight:
 	scripts/preflight.sh
 lint:
@@ -28,6 +28,8 @@ test: test-portable
 	scripts/test-log.sh
 	scripts/test-updates.sh
 	$(MAKE) -C Sources/WireGuardKitGo test WG_PROFILE=$(if $(filter legacy legacy-preview,$(PROFILE)),legacy,modern)
+test-upstream:
+	python3 scripts/go-bridge/build.py test-upstream
 test-network:
 	$(MAKE) -C Sources/WireGuardKitGo test-network
 release: lint test

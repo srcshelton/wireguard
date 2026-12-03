@@ -164,6 +164,38 @@ func TestLoopback(t *testing.T) {
 	}
 }
 
+func TestPeerEndpointChangesAddressFamily(t *testing.T) {
+	a, ta := startChannel(t)
+	b, tb := startChannel(t)
+	left := netip.MustParseAddr("192.0.2.1")
+	right := netip.MustParseAddr("192.0.2.2")
+	configure(t, a, b, right)
+	configure(t, b, a, left)
+	exchange := func(from, to *tuntest.ChannelTUN, packet []byte) {
+		t.Helper()
+		sendPacket(t, from, packet)
+		if !bytes.Equal(receivePacket(t, to), packet) {
+			t.Fatal("incorrect decrypted payload")
+		}
+	}
+	forward, back := testPacket(left, right), testPacket(right, left)
+	exchange(ta, tb, forward)
+	exchange(tb, ta, back)
+	handshake := configInt(t, a.handle, "last_handshake_time_sec")
+	received := configInt(t, a.handle, "rx_bytes")
+	// Change just the endpoint of the existing authenticated peer. Its remote
+	// side can learn the new path from the next authenticated packet.
+	settings := fmt.Sprintf("public_key=%x\nupdate_only=true\nendpoint=[::1]:%d\n", b.public, b.port)
+	if code := setConfig(a.handle, settings); code != 0 {
+		t.Fatalf("endpoint update failed: %d", code)
+	}
+	exchange(ta, tb, forward)
+	exchange(tb, ta, back)
+	if handshake == 0 || configInt(t, a.handle, "last_handshake_time_sec") != handshake || configInt(t, a.handle, "rx_bytes") <= received {
+		t.Fatal("endpoint update failed to preserve the active session")
+	}
+}
+
 // Each pair uses its own authenticated session in the same bridge process.
 // Stopping or rebinding one tunnel must leave the other usable.
 func TestIndependentTunnelLifetimes(t *testing.T) {

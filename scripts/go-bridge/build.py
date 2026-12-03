@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -60,6 +61,35 @@ def engine_revision():
     return match[1]
 
 
+def engine_patch():
+    return HERE / f"wireguard-{engine_revision()}.diff"
+
+
+def patch_id():
+    return hashlib.sha256(engine_patch().read_bytes()).hexdigest()
+
+
+def prepare_engine(go, version, stage):
+    module = "golang.zx2c4.com/wireguard"
+    metadata = json.loads(output(go, "mod", "download", "-json", module))
+    run(go, "mod", "verify")
+    revision = engine_revision()
+    if not metadata["Version"].endswith("-" + revision):
+        sys.exit("downloaded engine differs from the module pin")
+    patch = engine_patch()
+    engine = stage / "engine"
+    shutil.copytree(metadata["Dir"], engine, copy_function=shutil.copyfile)
+    # The module cache is read-only. Apply the reviewed delta to a private copy.
+    for directory in (engine / "conn", engine / "device"):
+        directory.chmod(0o755)
+    run("git", "--git-dir=/dev/null", "apply", "--no-index", "--check", str(patch), cwd=engine)
+    run("git", "--git-dir=/dev/null", "apply", "--no-index", str(patch), cwd=engine)
+    work = stage / "go.work"
+    work.write_text(f"go {version.removeprefix('go')}\nuse {json.dumps(str(MODULE))}\n"
+                    f"replace {module} {metadata['Version']} => ./engine\n")
+    env["GOWORK"] = str(work)
+
+
 def test_abi(legacy):
     arch = "x86_64" if legacy else os.uname().machine
     with tempfile.TemporaryDirectory() as stage:
@@ -71,12 +101,15 @@ def test_abi(legacy):
         run("xcrun", "--sdk", "macosx", "clang", "-arch", arch, "-Wall", "-Wextra", "-Werror",
             "-I", str(MODULE), str(HERE / "abi.c"), str(library), "-framework", "CoreFoundation",
             "-framework", "Security", "-lresolv", "-o", str(binary))
-        run(str(binary), engine_revision()[:7])
+        run(str(binary), engine_revision()[:7] + "+" + patch_id()[:12])
         target = f"{arch}-apple-macos{child_env['MACOSX_DEPLOYMENT_TARGET']}"
         run(str(ROOT / "scripts/test-adapter.sh"), str(library), target)
 
 
-def main(action):
+def main(action, stage):
+    if action == "engine-id":
+        print(engine_revision() + "+" + patch_id())
+        return
     dest = Path(env.get("DESTDIR", env.get("CONFIGURATION_BUILD_DIR", MODULE / "out"))).resolve()
     library = dest / "libwg-go.a"
     header = dest / "wireguard-go-version.h"
@@ -87,7 +120,7 @@ def main(action):
         return
     if action == "version-header":
         dest.mkdir(parents=True, exist_ok=True)
-        header.write_text('#define WIREGUARD_GO_VERSION "' + engine_revision()[:8] + '"\n')
+        header.write_text('#define WIREGUARD_GO_VERSION "' + engine_revision()[:8] + "+" + patch_id()[:12] + '"\n')
         return
     profile = env.get("WG_PROFILE", "modern")
     if profile not in ("modern", "legacy"):
@@ -101,12 +134,18 @@ def main(action):
         sys.exit(f"{profile} requires {version}, found {actual} from {compiler}")
     cache = Path(env.get("WG_GO_CACHE_ROOT", ROOT / ".build" / "wg-go")).resolve()
     base = cache / profile
+    env.update(GOPATH=str(cache / "gopath"), GOMODCACHE=env.get("GOMODCACHE", str(cache / "mod")))
+    prepare_engine(compiler, version, stage)
+    if action == "test-upstream":
+        packages = ["golang.zx2c4.com/wireguard/device", "golang.zx2c4.com/wireguard/conn"]
+        run(compiler, "vet", "-mod=readonly", *packages)
+        run(compiler, "test", "-mod=readonly", *packages)
+        return
     goroot = prepare(compiler, version, base)
     go = str(goroot / "bin" / "go")
-    env.update(GOROOT=str(goroot), GOPATH=str(cache / "gopath"), GOMODCACHE=env.get("GOMODCACHE", str(cache / "mod")))
+    env["GOROOT"] = str(goroot)
     if action in ("test", "test-network"):
         env["GOCACHE"] = str(base / "test-cache")
-        run(go, "mod", "verify")
         if action == "test":
             test_abi(legacy)
             run(go, "test", "-mod=readonly", ".", "golang.zx2c4.com/wireguard/device", "golang.zx2c4.com/wireguard/conn")
@@ -144,7 +183,7 @@ def main(action):
             env.update(CGO_CFLAGS=flags, CGO_LDFLAGS=flags)
             archive = str(Path(tmp) / (arch + ".a"))
             print(f"Building {version} {target} SDK {sdk_version}", flush=True)
-            run(go, "build", "-mod=readonly", "-buildvcs=false", "-trimpath", "-ldflags=-w", "-buildmode=c-archive", "-o", archive, ".")
+            run(go, "build", "-mod=readonly", "-buildvcs=false", "-trimpath", f"-ldflags=-w -X main.enginePatchID={patch_id()[:12]}", "-buildmode=c-archive", "-o", archive, ".")
             archives.append(archive)
         combined = Path(tmp) / "combined.a"
         run("xcrun", "lipo", "-create", *archives, "-output", str(combined))
@@ -152,4 +191,5 @@ def main(action):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    with tempfile.TemporaryDirectory(prefix="wireguard-engine-") as directory:
+        main(sys.argv[1], Path(directory))

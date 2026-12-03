@@ -266,6 +266,9 @@ func wgDisableSomeRoamingForBrokenMobileSemantics(id int32) {
 	}
 }
 
+// Set by the verified Apple build after applying the revision-specific engine patch.
+var enginePatchID string
+
 //export wgVersion
 func wgVersion() *C.char {
 	info, ok := debug.ReadBuildInfo()
@@ -276,7 +279,11 @@ func wgVersion() *C.char {
 		if dep.Path == "golang.zx2c4.com/wireguard" {
 			parts := strings.Split(dep.Version, "-")
 			if len(parts) == 3 && len(parts[2]) == 12 {
-				return C.CString(parts[2][:7])
+				revision := parts[2][:7]
+				if enginePatchID != "" {
+					revision += "+" + enginePatchID
+				}
+				return C.CString(revision)
 			}
 			return C.CString(dep.Version)
 		}

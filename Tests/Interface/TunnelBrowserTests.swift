@@ -57,22 +57,38 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(settings.waitForExistence(timeout: 5))
         XCTAssertTrue(settings.buttons["export-configurations"].isEnabled)
 
-        let picker = settings.descendants(matching: .any).matching(identifier: "connection-profile").firstMatch
-        XCTAssertEqual(picker.value as? String, "Office")
+        let summary = settings.staticTexts["connection-options-summary"]
+        XCTAssertTrue((summary.value as? String)?.contains("Office") == true)
+        XCTAssertFalse(settings.descendants(matching: .any).matching(identifier: "connection-profile").firstMatch.exists)
         let configure = settings.buttons["connection-options"]
         configure.click()
         let ethernet = app.descendants(matching: .any).matching(identifier: "on-demand-ethernet").firstMatch
         XCTAssertTrue(ethernet.waitForExistence(timeout: 5))
-        XCTAssertTrue(settings.sheets.staticTexts["Office"].firstMatch.exists)
+        let picker = settings.sheets.descendants(matching: .any).matching(identifier: "connection-profile").firstMatch
+        XCTAssertEqual(picker.value as? String, "Office")
         let previous = String(describing: try XCTUnwrap(ethernet.value))
         ethernet.click()
         let updated = String(describing: try XCTUnwrap(ethernet.value))
         XCTAssertNotEqual(previous, updated)
+        let wifi = app.descendants(matching: .any).matching(identifier: "on-demand-wifi").firstMatch
+        wifi.click()
+        app.radioButtons["Only these networks"].click()
+        let networkName = app.textFields["on-demand-network-name"].firstMatch
+        XCTAssertTrue(networkName.waitForExistence(timeout: 5))
+        networkName.click()
+        networkName.typeText("Lab, East")
         app.buttons["Save"].click()
         XCTAssertTrue(ethernet.waitForNonExistence(timeout: 5))
         configure.click()
         XCTAssertTrue(ethernet.waitForExistence(timeout: 5))
         XCTAssertEqual(String(describing: try XCTUnwrap(ethernet.value)), updated)
+        XCTAssertEqual(networkName.value as? String, "Lab, East")
+        app.radioButtons["All except these networks"].click()
+        app.buttons["Save"].click()
+        XCTAssertTrue(ethernet.waitForNonExistence(timeout: 5))
+        configure.click()
+        XCTAssertTrue(networkName.waitForExistence(timeout: 5))
+        XCTAssertEqual(networkName.value as? String, "Lab, East")
         app.buttons["Cancel"].click()
 
         settings.buttons["manage-profiles"].click()
@@ -90,9 +106,9 @@ final class TunnelBrowserTests: XCTestCase {
         let cancelPanel = app.sheets.buttons["Cancel"].firstMatch
         XCTAssertTrue(cancelPanel.waitForExistence(timeout: 5))
         cancelPanel.click()
-        settings.buttons["view-log"].click()
-        XCTAssertTrue(app.staticTexts["No tunnel activity in preview"].firstMatch.waitForExistence(timeout: 5))
-        app.buttons["OK"].firstMatch.click()
+        XCTAssertFalse(settings.buttons["view-log"].isEnabled)
+        XCTAssertTrue(settings.staticTexts["Simulated connections do not write to the activity log."].exists ||
+                      settings.staticTexts["view-log-detail"].exists)
         app.typeKey("w", modifierFlags: .command)
         XCTAssertTrue(settings.waitForNonExistence(timeout: 5))
     }

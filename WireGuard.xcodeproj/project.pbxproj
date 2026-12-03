@@ -123,11 +123,13 @@
 		6F8F0D7122258153000E8335 /* ActivateOnDemandViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8F0D7022258153000E8335 /* ActivateOnDemandViewModel.swift */; };
 		BB0000000000000000000001 /* TunnelBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000000 /* TunnelBrowser.swift */; };
 		BC0000000000000000000001 /* ConfigurationEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000000 /* ConfigurationEditor.swift */; };
+		BE0000000000000000000001 /* ConfigurationEditorDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000000 /* ConfigurationEditorDraft.swift */; };
 		BB0100000000000000000001 /* TunnelIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100000000000000000000 /* TunnelIntent.swift */; };
 		BB0000000000000000000003 /* MockTunnels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FB1017821C57DE600766195 /* MockTunnels.swift */; };
 		6F8F0D7222258153000E8335 /* ActivateOnDemandViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8F0D7022258153000E8335 /* ActivateOnDemandViewModel.swift */; };
 		BB0000000000000000000002 /* TunnelBrowser.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0000000000000000000000 /* TunnelBrowser.swift */; };
 		BC0000000000000000000002 /* ConfigurationEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0000000000000000000000 /* ConfigurationEditor.swift */; };
+		BE0000000000000000000002 /* ConfigurationEditorDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE0000000000000000000000 /* ConfigurationEditorDraft.swift */; };
 		BB0100000000000000000002 /* TunnelIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB0100000000000000000000 /* TunnelIntent.swift */; };
 		6F8F0D7422267AD2000E8335 /* ChevronCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8F0D7322267AD2000E8335 /* ChevronCell.swift */; };
 		6F8F0D7722267C57000E8335 /* SSIDOptionEditTableViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8F0D7622267C57000E8335 /* SSIDOptionEditTableViewController.swift */; };
@@ -380,6 +382,7 @@
 		6F8F0D7022258153000E8335 /* ActivateOnDemandViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivateOnDemandViewModel.swift; sourceTree = "<group>"; };
 		BB0000000000000000000000 /* TunnelBrowser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelBrowser.swift; sourceTree = "<group>"; };
 		BC0000000000000000000000 /* ConfigurationEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationEditor.swift; sourceTree = "<group>"; };
+		BE0000000000000000000000 /* ConfigurationEditorDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationEditorDraft.swift; sourceTree = "<group>"; };
 		BB0100000000000000000000 /* TunnelIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelIntent.swift; sourceTree = "<group>"; };
 		6F8F0D7322267AD2000E8335 /* ChevronCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChevronCell.swift; sourceTree = "<group>"; };
 		6F8F0D7622267C57000E8335 /* SSIDOptionEditTableViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SSIDOptionEditTableViewController.swift; sourceTree = "<group>"; };
@@ -637,6 +640,7 @@
 				6F8F0D7022258153000E8335 /* ActivateOnDemandViewModel.swift */,
 				BB0000000000000000000000 /* TunnelBrowser.swift */,
 				BC0000000000000000000000 /* ConfigurationEditor.swift */,
+				BE0000000000000000000000 /* ConfigurationEditorDraft.swift */,
 				6FBA103D21D6B6D70051C35F /* TunnelImporter.swift */,
 				6FBA103A21D6B4280051C35F /* ErrorPresenterProtocol.swift */,
 				6B62E45E220A6FA900EF34A6 /* PrivateDataConfirmation.swift */,
@@ -1305,6 +1309,7 @@
 				6F8F0D7222258153000E8335 /* ActivateOnDemandViewModel.swift in Sources */,
 				BB0000000000000000000002 /* TunnelBrowser.swift in Sources */,
 				BC0000000000000000000002 /* ConfigurationEditor.swift in Sources */,
+				BE0000000000000000000002 /* ConfigurationEditorDraft.swift in Sources */,
 				BB0000000000000000000003 /* MockTunnels.swift in Sources */,
 				BB0100000000000000000002 /* TunnelIntent.swift in Sources */,
 				6FB1BDCD21D50F5300A991BF /* ActivateOnDemandOption.swift in Sources */,
@@ -1429,6 +1434,7 @@
 				6F8F0D7122258153000E8335 /* ActivateOnDemandViewModel.swift in Sources */,
 				BB0000000000000000000001 /* TunnelBrowser.swift in Sources */,
 				BC0000000000000000000001 /* ConfigurationEditor.swift in Sources */,
+				BE0000000000000000000001 /* ConfigurationEditorDraft.swift in Sources */,
 				BC0100000000000000000001 /* ParseError+WireGuardAppError.swift in Sources */,
 				BB0100000000000000000001 /* TunnelIntent.swift in Sources */,
 				6F8F0D7722267C57000E8335 /* SSIDOptionEditTableViewController.swift in Sources */,

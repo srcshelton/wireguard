@@ -63,6 +63,35 @@ private enum CheckStorage {
         precondition(provider.onDemandRules == nil && !provider.isOnDemandEnabled)
     }
 
+    static func verifyEditorTransfer(in directory: URL) throws {
+        guard let key = PrivateKey.generate(), let other = PrivateKey.generate() else {
+            preconditionFailure("Key generation failed")
+        }
+        var peer = PeerConfiguration(publicKey: other.publicKey)
+        peer.endpoint = Endpoint(from: "office.example:51820")
+        peer.allowedIPs = [IPAddressRange(from: "2001:db8::/64")!]
+        peer.preSharedKey = PreSharedKey(rawValue: other.rawValue)
+        let original = TunnelConfiguration(name: "Imported", interface: InterfaceConfiguration(privateKey: key), peers: [peer])
+        let draft = ConfigurationEditorDraft(original)
+        draft.field(.addresses).wrappedValue = "192.0.2.20/32, 2001:db8::20/128"
+        draft.field(.dns).wrappedValue = "192.0.2.53"
+        draft.field(.dnsMatchDomains).wrappedValue = "office.example"
+        guard case .saved(let edited) = draft.validated() else { preconditionFailure("Valid editor changes rejected") }
+        let url = directory.appendingPathComponent("Imported.conf")
+        try ProfileConfigurationFile(edited).privateFile.write(to: url, options: .atomic, originalContentsURL: nil)
+        let mode = try FileManager.default.attributesOfItem(atPath: url.path)[.posixPermissions] as? Int
+        precondition(mode == 0o600)
+        let imported = try ProfileConfigurationFile.read(from: url)
+        precondition(imported == edited && imported.peers == [peer] && imported.interface.privateKey == key)
+        precondition(original.interface.addresses.isEmpty)
+        precondition(!ProfileConfigurationFile.suggestedName(for: "../Folder/Test").contains("/"))
+        try Data("invalid input".utf8).write(to: url)
+        do {
+            _ = try ProfileConfigurationFile.read(from: url)
+            preconditionFailure("Malformed configuration imported")
+        } catch is TunnelConfiguration.ParseError {}
+    }
+
     static func main() throws {
         verifyWiFiRules()
         let initial = TunnelConfiguration(name: "test", interface: InterfaceConfiguration(privateKey: PrivateKey()), peers: [])
@@ -173,8 +202,9 @@ private enum CheckStorage {
         while !finished && Date() < deadline { RunLoop.current.run(until: Date().addingTimeInterval(0.01)) }
         precondition(finished)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         defer { try? FileManager.default.removeItem(at: folder) }
+        try verifyEditorTransfer(in: folder)
         let archive = folder.appendingPathComponent("profiles.zip")
         let inputs = [(fileName: "first.conf", contents: Data("first".utf8)), (fileName: "second.conf", contents: Data("second".utf8))]
         try ZipArchive.archive(inputs: inputs, to: archive)

@@ -549,3 +549,17 @@
 "macSettingsDiscardSwitch" = "Discard and switch";
 "macSettingsLogEmpty" = "No activity has been logged yet.";
 "macSettingsPreviewLogEmpty" = "Simulated connections do not write to the activity log.";
+
+// Configuration editor
+"editorImportFile" = "Import configuration…";
+"editorExportFile" = "Export this configuration…";
+"editorAdvanced" = "Keys and advanced options";
+"editorEditSource" = "Edit configuration source…";
+"editorPeerNumber" = "Peer %d";
+"editorImportFailed" = "Choose a valid WireGuard .conf file.";
+"editorExportFailed" = "The configuration could not be written.";
+"editorReplaceDraft" = "Replace this draft?";
+"editorReplaceDetail" = "Importing replaces the name, interface and peers you have entered.";
+"editorReplaceButton" = "Replace draft";
+"editorReplaceKey" = "Replace the interface key pair?";
+"editorApply" = "Apply";

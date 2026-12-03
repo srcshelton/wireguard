@@ -55,9 +55,7 @@ struct TunnelBrowser: View {
     private struct Draft: Identifiable {
         let id = UUID()
         let tunnel: TunnelContainer?
-        let original: TunnelConfiguration?
-        let name: String
-        let text: String
+        let configuration: TunnelConfiguration
     }
 
     // Erase the availability-dependent navigation type at the boundary so
@@ -117,7 +115,7 @@ struct TunnelBrowser: View {
         .onAppear { if !compact { selectInitialTunnel() } }
         #endif
         .sheet(item: $draft) { draft in
-            ConfigurationEditor(manager: manager, tunnel: draft.tunnel, original: draft.original, name: draft.name, configuration: draft.text) { tunnel in
+            ConfigurationEditor(manager: manager, tunnel: draft.tunnel, initial: draft.configuration) { tunnel in
                 selection = tunnel
                 self.draft = nil
             }
@@ -185,17 +183,24 @@ struct TunnelBrowser: View {
 
     private func addTunnel() {
         guard let key = PrivateKey.generate() else { message = tr("randomSourceUnavailable"); return }
-        draft = Draft(tunnel: nil, original: nil, name: "", text: "[Interface]\nPrivateKey = \(key.base64Key)\n")
+        draft = Draft(tunnel: nil, configuration: TunnelConfiguration(name: "", interface: InterfaceConfiguration(privateKey: key), peers: []))
     }
 
     private func editTunnel(_ tunnel: TunnelContainer) {
         guard tunnel.isTunnelAvailableToUser else { return }
         let open = {
             guard let config = tunnel.tunnelConfiguration else { message = tr("configurationUnavailable"); return }
-            draft = Draft(tunnel: tunnel, original: config, name: tunnel.name, text: config.asWgQuickConfig())
+            let snapshot = TunnelConfiguration(name: config.name, interface: config.interface, peers: config.peers)
+            draft = Draft(tunnel: tunnel, configuration: snapshot)
         }
         if TunnelsManager.isPreview { open() }
-        else { PrivateDataConfirmation.confirmAccess(to: tr("macViewPrivateData"), open) }
+        else {
+            #if os(macOS)
+            PrivateDataConfirmation.confirmAccess(to: tr("macViewPrivateData"), open)
+            #else
+            PrivateDataConfirmation.confirmAccess(to: tr("iosViewPrivateData"), open)
+            #endif
+        }
     }
 
     private func inspector(_ tunnel: TunnelContainer) -> some View {

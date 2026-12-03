@@ -16,7 +16,7 @@
             projectRoot = "";
             targets = (100000000000000000000004);
         };
-        100000000000000000000002 = {isa = PBXGroup; children = (100000000000000000000005, 100000000000000000000013, 100000000000000000000003); sourceTree = "<group>";};
+        100000000000000000000002 = {isa = PBXGroup; children = (100000000000000000000005, 100000000000000000000013, 100000000000000000000015, 100000000000000000000003); sourceTree = "<group>";};
         100000000000000000000003 = {isa = PBXGroup; children = (100000000000000000000006); name = Products; sourceTree = "<group>";};
         100000000000000000000004 = {
             isa = PBXNativeTarget;
@@ -33,11 +33,13 @@
         100000000000000000000006 = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; path = Interface.xctest; sourceTree = BUILT_PRODUCTS_DIR;};
         100000000000000000000007 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000010); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
         100000000000000000000008 = {isa = XCConfigurationList; buildConfigurations = (100000000000000000000011); defaultConfigurationIsVisible = 0; defaultConfigurationName = Debug;};
-        100000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000012, 100000000000000000000014); runOnlyForDeploymentPostprocessing = 0;};
+        100000000000000000000009 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (100000000000000000000012, 100000000000000000000014, 100000000000000000000016); runOnlyForDeploymentPostprocessing = 0;};
         100000000000000000000010 = {isa = XCBuildConfiguration; buildSettings = {ALWAYS_SEARCH_USER_PATHS = NO; SDKROOT = iphoneos; IPHONEOS_DEPLOYMENT_TARGET = 16.0; SWIFT_VERSION = 5.0;}; name = Debug;};
         100000000000000000000011 = {isa = XCBuildConfiguration; buildSettings = {PRODUCT_NAME = Interface; PRODUCT_BUNDLE_IDENTIFIER = org.example.wireguard.tests.interface; GENERATE_INFOPLIST_FILE = YES; TARGETED_DEVICE_FAMILY = "1,2";}; name = Debug;};
         100000000000000000000013 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowLifecycleTests.swift; sourceTree = "<group>";};
         100000000000000000000014 = {isa = PBXBuildFile; fileRef = 100000000000000000000013;};
+        100000000000000000000015 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfigurationTransferTests.swift; sourceTree = "<group>";};
+        100000000000000000000016 = {isa = PBXBuildFile; fileRef = 100000000000000000000015;};
         100000000000000000000012 = {isa = PBXBuildFile; fileRef = 100000000000000000000005;};
     };
     rootObject = 100000000000000000000001;

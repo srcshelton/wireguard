@@ -161,4 +161,53 @@ final class WindowLifecycleTests: XCTestCase {
         XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
     }
 }
+#elseif os(iOS)
+import UIKit
+import XCTest
+
+final class TabletEditorTests: XCTestCase {
+    func testEditSourceWithKeyboardAndReturnToSelectedTunnel() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad, "Uses the full-width tablet sidebar")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
+        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        addTeardownBlock { app.terminate() }
+        let profile = app.descendants(matching: .any).matching(identifier: "profile-Studio").firstMatch
+        XCTAssertTrue(profile.waitForExistence(timeout: 10))
+        profile.tap()
+        let edit = app.buttons["Edit"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+        let name = app.textFields["configuration-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Studio")
+        XCTAssertGreaterThan(name.frame.minX, profile.frame.maxX)
+        app.buttons["editor-source"].firstMatch.tap()
+        let source = app.textViews["configuration-source"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        let cancel = app.buttons["editor-source-cancel"].firstMatch
+        let apply = app.buttons["editor-source-apply"].firstMatch
+        XCTAssertTrue(cancel.isHittable && apply.isHittable)
+        XCTAssertLessThan(cancel.frame.maxX, apply.frame.minX)
+        // Both the adaptive sheet header and its source field are inset.
+        // The compact sheet can appear inside a regular-width iPad window.
+        XCTAssertGreaterThanOrEqual(cancel.frame.minX, source.frame.minX - 4)
+        XCTAssertLessThanOrEqual(apply.frame.maxX, source.frame.maxX + 4)
+        source.coordinate(withNormalizedOffset: CGVector(dx: 0.16, dy: 0.04)).tap()
+        source.typeText("\nUnknownSetting = invalid\n")
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(cancel.isHittable && apply.isHittable)
+        apply.tap()
+        XCTAssertTrue(app.staticTexts["configuration-source-error"].firstMatch.waitForExistence(timeout: 5))
+        cancel.tap()
+        XCTAssertTrue(source.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(name.value as? String, "Studio")
+        app.buttons["editor-cancel"].firstMatch.tap()
+        let selected = app.staticTexts["tunnel-hero-name"].firstMatch
+        XCTAssertTrue(selected.waitForExistence(timeout: 5))
+        XCTAssertEqual(selected.label, "Studio")
+    }
+}
 #endif

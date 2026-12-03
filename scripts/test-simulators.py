@@ -3,13 +3,26 @@
 import argparse
 import json
 from pathlib import Path
+import platform
 import signal
 import subprocess
 import sys
+import tempfile
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 SIM = ["xcrun", "simctl"]
+
+
+def test_scan_name(udid):
+    sdk = subprocess.check_output(["xcrun", "--sdk", "iphonesimulator", "--show-sdk-path"], text=True).strip()
+    with tempfile.TemporaryDirectory(prefix="wireguard-qr-") as scratch:
+        probe = Path(scratch) / "scan-name"
+        subprocess.run(["xcrun", "--sdk", "iphonesimulator", "swiftc", "-target",
+                        f"{platform.machine()}-apple-ios15.0-simulator", "-sdk", sdk,
+                        ROOT / "Sources/WireGuardApp/UI/iOS/ViewController/QRScanViewController.swift",
+                        ROOT / "Tests/QRCode/ScanName.swift", "-o", probe], check=True)
+        subprocess.run(SIM + ["spawn", udid, probe], check=True, timeout=60)
 
 
 def test_family(family, runtimes):
@@ -37,7 +50,12 @@ def test_family(family, runtimes):
     print(f"Testing {name} on {runtime['name']} ({udid})", flush=True)
     try:
         subprocess.run(SIM + ["bootstatus", udid, "-b"], check=True, timeout=420)
+        if family == "iphone":
+            test_scan_name(udid)
+            subprocess.run([ROOT / "scripts/test-dns.sh", udid], check=True)
         subprocess.run(SIM + ["install", udid, ROOT / ".build/apple/simulator/WireGuard.app"], check=True)
+        if family == "iphone":
+            subprocess.run([ROOT / "scripts/test-dns.sh", udid], check=True)
         if family == "ipad":
             subprocess.run(SIM + ["ui", udid, "content_size", "accessibility-large"], check=True)
         subprocess.run([ROOT / "scripts/test-interface.sh", udid], check=True)

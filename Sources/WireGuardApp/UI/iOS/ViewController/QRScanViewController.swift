@@ -159,19 +159,25 @@ class QRScanViewController: UIViewController {
         }
 
         let alert = UIAlertController(title: tr("alertScanQRCodeNamePromptTitle"), message: nil, preferredStyle: .alert)
-        alert.addTextField(configurationHandler: nil)
         alert.addAction(UIAlertAction(title: tr("actionCancel"), style: .cancel) { [weak self] _ in
             self?.dismissScanner()
         })
-        alert.addAction(UIAlertAction(title: tr("actionSave"), style: .default) { [weak self] _ in
-            guard let title = alert.textFields?[0].text?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return }
+        let save = UIAlertAction(title: tr("actionSave"), style: .default) { [weak self, weak alert] _ in
+            guard let title = alert?.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return }
             tunnelConfiguration.name = title
             if let self = self {
                 self.delegate?.addScannedQRCode(tunnelConfiguration: tunnelConfiguration, qrScanViewController: self) {
                     self.dismissScanner()
                 }
             }
-        })
+        }
+        save.isEnabled = false
+        alert.addTextField { [weak save] field in
+            field.addAction(UIAction { [weak field, weak save] _ in
+                save?.isEnabled = !(field?.text ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            }, for: .editingChanged)
+        }
+        alert.addAction(save)
         present(alert, animated: true)
     }
 

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: MIT
-import Foundation
+import AppKit
 import NetworkExtension
 
 private struct CheckFailure: Error {
@@ -12,7 +12,7 @@ private func check(_ assertion: @autoclosure () throws -> Bool, line: UInt = #li
 
 @main
 private enum SettingsTests {
-    static func main() {
+    @MainActor static func main() {
         do {
             try verify()
         } catch {
@@ -21,7 +21,22 @@ private enum SettingsTests {
         }
     }
 
-    static func verify() throws {
+    @MainActor static func verify() throws {
+        let source = "# café 🚲\r\n[Interface]\r\nDNSMatchDomains = internal.example\r\nListenPort = nope\r\nBogus = 1\r\n"
+        let storage = NSTextStorage(string: source)
+        let sourceString = source as NSString
+        let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        ConfigurationSyntax.apply(to: storage, font: font)
+        try check(storage.string == source)
+        let invalid = sourceString.range(of: "nope")
+        try check(storage.attribute(.underlineStyle, at: invalid.location, effectiveRange: nil) as? Int == NSUnderlineStyle.single.rawValue)
+        try check(storage.attribute(.underlineStyle, at: sourceString.range(of: "Bogus").location, effectiveRange: nil) != nil)
+        try check(storage.attribute(.underlineStyle, at: sourceString.range(of: "internal.example").location, effectiveRange: nil) == nil)
+        try check(storage.attribute(.foregroundColor, at: sourceString.range(of: "[Interface]").location, effectiveRange: nil) as? NSColor == .systemTeal)
+        storage.replaceCharacters(in: invalid, with: "51820")
+        ConfigurationSyntax.apply(to: storage, font: font)
+        try check(storage.attribute(.underlineStyle, at: invalid.location, effectiveRange: nil) == nil)
+
         let key = Data(repeating: 0x37, count: 32).base64EncodedString() // Offline test fixture.
         func profile(_ fields: String) throws -> TunnelConfiguration {
             try TunnelConfiguration(fromWgQuickConfig: "[Interface]\nPrivateKey = \(key)\n" + fields, called: "Test")

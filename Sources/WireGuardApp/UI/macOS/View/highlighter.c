@@ -588,7 +588,7 @@ struct highlight_span *highlight_config(const char *config)
 	size_t len_at_last_space = 0, equals_location = 0;
 
 	for (size_t i = 0; i <= s.len; ++i) {
-		if (i == s.len || s.s[i] == '\n' || (state != OnComment && s.s[i] == '#')) {
+		if (i == s.len || s.s[i] == '\n' || s.s[i] == '\r' || (state != OnComment && s.s[i] == '#')) {
 			if (state == OnKey) {
 				current_span.len = len_at_last_space;
 				append_highlight_span(&ret, s.s, current_span, HighlightError);

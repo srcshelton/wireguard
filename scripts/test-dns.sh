@@ -24,6 +24,6 @@ xcrun --sdk macosx swiftc -parse-as-library -module-cache-path "$work/modules" \
     -import-objc-header "$work/test.h" -I "$c" -I "$highlighter" \
     "$kit"/{Array+ConcurrentMap,DNSResolver,DNSServer,Endpoint,IPAddress+AddrInfo,IPAddressRange,InterfaceConfiguration,PacketTunnelSettingsGenerator,PeerConfiguration,PrivateKey,TunnelConfiguration}.swift \
     Sources/Shared/Model/{String+ArrayConversion,TunnelConfiguration+WgQuickConfig}.swift \
-    Sources/WireGuardApp/{LocalizationHelper,Tunnel/TunnelConfiguration+UapiConfig,UI/TunnelViewModel}.swift \
+    Sources/WireGuardApp/{LocalizationHelper,Tunnel/TunnelConfiguration+UapiConfig,UI/TunnelViewModel,UI/SourceTextEditor}.swift \
     Tests/SplitDNS/SettingsTests.swift "$work"/*.o -o "$work/test-dns"
 "$work/test-dns"

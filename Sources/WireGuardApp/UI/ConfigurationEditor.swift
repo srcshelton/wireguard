@@ -6,6 +6,7 @@ struct ConfigurationEditor: View {
     let manager: TunnelsManager
     let tunnel: TunnelContainer?
     let initial: TunnelConfiguration
+    let onCancel: (() -> Void)?
     let saved: (TunnelContainer) -> Void
     @StateObject private var draft: ConfigurationEditorDraft
     @Environment(\.dismiss) private var dismiss
@@ -38,10 +39,11 @@ struct ConfigurationEditor: View {
         }
     }
 
-    init(manager: TunnelsManager, tunnel: TunnelContainer?, initial: TunnelConfiguration, saved: @escaping (TunnelContainer) -> Void) {
+    init(manager: TunnelsManager, tunnel: TunnelContainer?, initial: TunnelConfiguration, onCancel: (() -> Void)? = nil, saved: @escaping (TunnelContainer) -> Void) {
         self.manager = manager
         self.tunnel = tunnel
         self.initial = initial
+        self.onCancel = onCancel
         self.saved = saved
         _draft = StateObject(wrappedValue: ConfigurationEditorDraft(initial, onDemand: tunnel?.onDemandOption ?? .off))
     }
@@ -83,7 +85,7 @@ struct ConfigurationEditor: View {
     }
 
     private var presentation: some View {
-        EditorSheet(title: title, cancel: cancelButton, confirm: saveButton) { editor }
+        EditorSheet(title: title, cancel: cancelButton, confirm: saveButton, embedded: onCancel != nil) { editor }
             #if os(macOS)
             .frame(minWidth: 390, idealWidth: 575, minHeight: 390, idealHeight: 640)
             #endif
@@ -119,7 +121,9 @@ struct ConfigurationEditor: View {
     }
 
     private var cancelButton: some View {
-        Button { dismiss() } label: { EditorActionLabel(title: tr("actionCancel")) }.keyboardShortcut(.cancelAction)
+        Button {
+            if let onCancel { onCancel() } else { dismiss() }
+        } label: { EditorActionLabel(title: tr("actionCancel")) }.keyboardShortcut(.cancelAction)
             .disabled(busy).accessibilityIdentifier("editor-cancel")
     }
 
@@ -589,26 +593,47 @@ struct ListEntryRemovalButton: View {
 private struct EditorActionLabel: View {
     let title: String
 
-    #if os(iOS)
-    @Environment(\.horizontalSizeClass) private var widthClass
-    @ScaledMetric(relativeTo: .body) private var touchSize: CGFloat = 44
-    #endif
-
     var body: some View {
-        #if os(iOS)
-        if widthClass == .compact {
-            Text(verbatim: title).frame(minWidth: max(44, touchSize), minHeight: max(44, touchSize)).contentShape(Rectangle())
-        } else { Text(verbatim: title) }
-        #else
-        Text(verbatim: title)
-        #endif
+        Text(verbatim: title).lineLimit(1).fixedSize(horizontal: true, vertical: false)
+            #if os(macOS)
+            .padding(.horizontal, 4)
+            #endif
     }
 }
+
+#if os(iOS)
+private struct CompactEditorActionStyle: ButtonStyle {
+    let prominent: Bool
+    @Environment(\.isEnabled) private var enabled
+    @ScaledMetric(relativeTo: .body) private var touchSize: CGFloat = 44
+
+    func makeBody(configuration: Configuration) -> some View {
+        let label = configuration.label.font(.body.weight(.medium))
+            .padding(.horizontal, 14).padding(.vertical, 6)
+        Group {
+            if #available(iOS 26, *) {
+                if prominent {
+                    label.foregroundStyle(.white).glassEffect(.regular.tint(.accentColor).interactive(), in: .capsule)
+                } else {
+                    label.glassEffect(.regular.interactive(), in: .capsule)
+                }
+            } else {
+                label.foregroundStyle(prominent ? Color.white : Color.accentColor)
+                    .background(prominent ? Color.accentColor : Color.secondary.opacity(0.13), in: Capsule())
+            }
+        }
+        .opacity(!enabled ? 0.45 : configuration.isPressed ? 0.75 : 1)
+        .frame(minWidth: max(44, touchSize), minHeight: max(44, touchSize))
+        .contentShape(Rectangle())
+    }
+}
+#endif
 
 private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
     let title: String
     let cancel: Cancel
     let confirm: Confirm
+    var embedded = false
     @ViewBuilder let content: () -> Content
 
     #if os(iOS)
@@ -618,7 +643,9 @@ private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
     var body: some View {
         #if os(iOS)
         if widthClass == .regular {
-            if #available(iOS 16, *) {
+            if embedded {
+                regularEditor
+            } else if #available(iOS 16, *) {
                 NavigationStack { regularEditor }
             } else {
                 NavigationView { regularEditor }.navigationViewStyle(.stack)
@@ -633,21 +660,20 @@ private struct EditorSheet<Content: View, Cancel: View, Confirm: View>: View {
     private var regularEditor: some View {
         content().navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { cancel }
-                ToolbarItem(placement: .confirmationAction) { confirm }
+                ToolbarItem(placement: .cancellationAction) { cancel.controlSize(.regular).padding(.leading, 4) }
+                ToolbarItem(placement: .confirmationAction) { confirm.controlSize(.regular).padding(.trailing, 4) }
             }
     }
 
     private var compactEditor: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                cancel.buttonStyle(.bordered)
+                cancel.buttonStyle(CompactEditorActionStyle(prominent: false))
                 Text(verbatim: title).font(.headline).multilineTextAlignment(.center)
                     .lineLimit(2).frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
-                confirm.buttonStyle(.borderedProminent)
+                confirm.buttonStyle(CompactEditorActionStyle(prominent: true))
             }
-            .buttonBorderShape(.capsule)
-            .padding(.horizontal, 16).frame(minHeight: 52)
+            .padding(.horizontal, 16).padding(.vertical, 8)
             .background(.bar)
             Divider()
             content()
@@ -678,11 +704,7 @@ private struct ConfigurationSourceEditor: View {
         EditorSheet(title: tr("editorConfigurationSource"), cancel: cancelButton, confirm: applyButton) {
             VStack(alignment: .leading, spacing: 12) {
                 Label(tr("editorPrivateKeyHint"), systemImage: "lock.fill").font(.subheadline).foregroundStyle(.secondary)
-                TextEditor(text: $source).font(.body.monospaced()).privacySensitive().disableAutocorrection(true)
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    #endif
-                    .accessibilityLabel(tr("editorConfigurationSource")).accessibilityIdentifier("configuration-source")
+                SourceTextEditor(text: $source).privacySensitive()
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(.red).accessibilityIdentifier("configuration-source-error")
                 }

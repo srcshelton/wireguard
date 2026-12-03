@@ -417,19 +417,6 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(isVisible())
     }
 
-    func testImportFromOfficialWireGuardOpensFiles() {
-        let app = mobileApp()
-        let actions = app.buttons["browser-actions"].firstMatch
-        XCTAssertTrue(actions.waitForExistence(timeout: 8))
-        actions.tap()
-        app.buttons["Import from Official WireGuard…"].firstMatch.tap()
-        app.alerts.buttons["Choose Export…"].firstMatch.tap()
-        let close = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier == %@", ["Cancel", "Close"], "CloseButton")).firstMatch
-        XCTAssertTrue(close.wait(for: \.isHittable, toEqual: true, timeout: 90))
-        close.tap()
-        XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 8))
-    }
-
     func testNumericPortKeyboardCanBeDismissed() {
         let app = mobileApp()
         app.buttons["Add a tunnel"].firstMatch.tap()

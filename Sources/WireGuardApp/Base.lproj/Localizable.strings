@@ -312,11 +312,6 @@
 "macTunnelsMenuTitle" = "Tunnels";
 "macMenuManageTunnels" = "Manage Tunnels";
 "macMenuImportTunnels" = "Import Tunnels…";
-"officialImportMenu" = "Import from Official WireGuard…";
-"officialImportTitle" = "Import from Official WireGuard";
-"officialImportChoose" = "Choose Export…";
-"officialImportMac" = "In the official WireGuard app, choose File → Export Tunnels to Zip… and save the archive. Choose that ZIP here to import the tunnels. The archive contains private keys. On-demand activation rules must be set up again.";
-"officialImportMobile" = "In the official WireGuard app, open Settings, tap Export zip archive and save it to Files. Choose that ZIP here to import the tunnels. The archive contains private keys. On-demand activation rules must be set up again.";
 "macMenuAddEmptyTunnel" = "Add Empty Tunnel…";
 "macMenuViewLog" = "View Log";
 "macMenuExportTunnels" = "Export Tunnels to Zip…";

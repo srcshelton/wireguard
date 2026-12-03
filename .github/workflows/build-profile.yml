@@ -1,0 +1,103 @@
+name: Apple build profile
+on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        required: true
+      extended:
+        type: boolean
+        required: true
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    env:
+      PROFILE: ${{ inputs.profile }}
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with:
+          go-version: ${{ inputs.profile == 'legacy' && '1.26.11' || '1.27.4' }}
+          cache: false
+      - if: inputs.profile == 'modern'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.15.2'
+      - if: inputs.profile == 'modern'
+        run: make preflight lint test-lint test
+      - run: make build PROFILE="$PROFILE" SIGNING=auto
+      - name: Signing advisory
+        run: |
+          echo 'Apple-issued signing skipped on this credential-free worker. Structural local verification passed.' >> "$GITHUB_STEP_SUMMARY"
+          cat ".build/apple/$PROFILE/signing-status.json" >> "$GITHUB_STEP_SUMMARY"
+      - run: scripts/package-artifact.sh "$PROFILE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: local-${{ inputs.profile }}
+          path: |
+            .build/apple/${{ inputs.profile }}/WireGuard-*.zip
+            .build/apple/${{ inputs.profile }}/signing-status.json
+            .build/apple/${{ inputs.profile }}/SHA256SUMS
+            .build/apple/${{ inputs.profile }}/COPYING
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 5
+
+      - if: inputs.profile == 'legacy' && inputs.extended
+        run: |
+          make build-legacy-preview SIGNING=adhoc
+          scripts/package-artifact.sh legacy-preview
+      - if: inputs.profile == 'legacy' && inputs.extended
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: local-legacy-preview
+          path: |
+            .build/apple/legacy-preview/WireGuard-legacy-preview.zip
+            .build/apple/legacy-preview/signing-status.json
+            .build/apple/legacy-preview/SHA256SUMS
+            .build/apple/legacy-preview/COPYING
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 5
+
+  interface:
+    needs: build
+    if: inputs.extended && contains(fromJSON('["preview","legacy","simulator"]'), inputs.profile)
+    name: Interface (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(inputs.profile == 'simulator' && '["iphone","ipad","duo"]' || inputs.profile == 'legacy' && '["macos-legacy"]' || '["macos"]') }}
+    runs-on: ${{ matrix.target == 'macos-legacy' && 'macos-15-intel' || 'xcode-27' }}
+    timeout-minutes: 55
+    env:
+      DEVELOPER_DIR: ${{ matrix.target == 'macos-legacy' && '/Applications/Xcode_26.3.app/Contents/Developer' || '/Applications/Xcode_27.2.app/Contents/Developer' }}
+      PROFILE: ${{ inputs.profile == 'legacy' && 'legacy-preview' || inputs.profile }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: local-${{ env.PROFILE }}
+          path: .build/apple/${{ env.PROFILE }}
+      - name: Verify the packaged preview
+        run: |
+          cd ".build/apple/$PROFILE"
+          shasum -a 256 -c SHA256SUMS
+          ditto -xk "WireGuard-$PROFILE.zip" .
+          codesign --verify --deep --strict WireGuard.app
+      - if: matrix.target == 'macos-legacy'
+        run: test "$(uname -m)" = x86_64
+      - if: startsWith(matrix.target, 'macos')
+        run: scripts/test-interface.sh "$TARGET"
+      - if: inputs.profile == 'simulator'
+        run: python3 scripts/test-simulators.py "$TARGET"

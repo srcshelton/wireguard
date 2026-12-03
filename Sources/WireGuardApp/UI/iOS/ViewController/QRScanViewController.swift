@@ -12,6 +12,7 @@ class QRScanViewController: UIViewController {
     weak var delegate: QRScanViewControllerDelegate?
     var captureSession: AVCaptureSession? = AVCaptureSession()
     let metadataOutput = AVCaptureMetadataOutput()
+    private var finishing = false
     var previewLayer: AVCaptureVideoPreviewLayer?
 
     override func viewDidLoad() {
@@ -60,7 +61,7 @@ class QRScanViewController: UIViewController {
 
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
-        if captureSession == nil && presentedViewController == nil {
+        if captureSession == nil && !finishing && presentedViewController == nil {
             scanDidEncounterError(title: tr("alertScanQRCodeCameraUnsupportedTitle"), message: tr("alertScanQRCodeCameraUnsupportedMessage"))
         }
     }
@@ -119,14 +120,14 @@ class QRScanViewController: UIViewController {
         let alert = UIAlertController(title: tr("alertScanQRCodeNamePromptTitle"), message: nil, preferredStyle: .alert)
         alert.addTextField(configurationHandler: nil)
         alert.addAction(UIAlertAction(title: tr("actionCancel"), style: .cancel) { [weak self] _ in
-            self?.dismiss(animated: true, completion: nil)
+            self?.dismissScanner()
         })
         alert.addAction(UIAlertAction(title: tr("actionSave"), style: .default) { [weak self] _ in
             guard let title = alert.textFields?[0].text?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty else { return }
             tunnelConfiguration.name = title
             if let self = self {
                 self.delegate?.addScannedQRCode(tunnelConfiguration: tunnelConfiguration, qrScanViewController: self) {
-                    self.dismiss(animated: true, completion: nil)
+                    self.dismissScanner()
                 }
             }
         })
@@ -134,21 +135,29 @@ class QRScanViewController: UIViewController {
     }
 
     func scanDidEncounterError(title: String, message: String) {
+        guard !finishing else { return }
+        finishing = true
         let alertController = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alertController.addAction(UIAlertAction(title: tr("actionOK"), style: .default) { [weak self] _ in
-            self?.dismiss(animated: true, completion: nil)
+            self?.dismissScanner()
         })
         present(alertController, animated: true)
         captureSession = nil
     }
 
+    private func dismissScanner() {
+        finishing = true
+        (navigationController ?? self).presentingViewController?.dismiss(animated: true)
+    }
+
     @objc func cancelTapped() {
-        dismiss(animated: true, completion: nil)
+        dismissScanner()
     }
 }
 
 extension QRScanViewController: AVCaptureMetadataOutputObjectsDelegate {
     func metadataOutput(_ output: AVCaptureMetadataOutput, didOutput metadataObjects: [AVMetadataObject], from connection: AVCaptureConnection) {
+        guard !finishing, presentedViewController == nil else { return }
         captureSession?.stopRunning()
 
         guard let metadataObject = metadataObjects.first,

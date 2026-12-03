@@ -72,8 +72,18 @@ struct TunnelBrowser: View {
         nonmutating set { selectedProfiles = newValue.map { [$0] } ?? [] }
     }
     #else
-    let showTools: () -> Void
-    @State private var selection: TunnelContainer?
+    @ObservedObject var actions: MobileTunnelActions
+    @StateObject private var activityLog = ActivityLogAvailability()
+    @State private var importing = false
+    @State private var showingAbout = false
+    @State private var choosingProfiles = false
+    @State private var chosenProfiles = Set<TunnelContainer>()
+    @State private var compactShowsDetail = false
+
+    private var selection: TunnelContainer? {
+        get { actions.selection }
+        nonmutating set { actions.selection = newValue }
+    }
     #endif
 
     @State private var draft: Draft?
@@ -84,6 +94,13 @@ struct TunnelBrowser: View {
         let id = UUID()
         let tunnel: TunnelContainer?
         let configuration: TunnelConfiguration
+        let editor: ConfigurationEditorDraft
+
+        init(tunnel: TunnelContainer?, configuration: TunnelConfiguration) {
+            self.tunnel = tunnel
+            self.configuration = configuration
+            editor = ConfigurationEditorDraft(configuration, onDemand: tunnel?.onDemandOption ?? .off)
+        }
     }
 
     // Erase the availability-dependent navigation type at the boundary so
@@ -100,34 +117,72 @@ struct TunnelBrowser: View {
             detail
         })
         #else
-        if #available(iOS 16, macOS 13, *) {
-            return AnyView(NavigationSplitView {
-                List(selection: $selection) {
-                    if compact { ConnectionOverview(manager: manager).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
-                    ForEach(manager.tunnels, id: \.self) { tunnel in
-                        NavigationLink(value: tunnel) { TunnelSidebarRow(tunnel: tunnel) }
-                            .accessibilityIdentifier("profile-" + tunnel.name)
-                    }
-                }
-                .safeAreaInset(edge: .bottom, spacing: 0) { sidebarFooter }
-                .navigationTitle(title)
-                .toolbar { tools }
-            } detail: { detail })
+        if #available(iOS 17, *) {
+            let column = Binding<NavigationSplitViewColumn>(
+                get: { compactShowsDetail ? .detail : .sidebar },
+                set: { compactShowsDetail = $0 == .detail }
+            )
+            return AnyView(NavigationSplitView(preferredCompactColumn: column) { mobileList } detail: { detail }
+                .navigationSplitViewStyle(.balanced))
+        }
+        if #available(iOS 16, *) {
+            return AnyView(NavigationSplitView { mobileList } detail: { detail }.navigationSplitViewStyle(.balanced))
         }
         return AnyView(NavigationView {
-            List(manager.tunnels, id: \.self) { tunnel in
-                NavigationLink(tag: tunnel, selection: $selection) {
-                    inspector(tunnel)
-                } label: { TunnelSidebarRow(tunnel: tunnel) }
-                .accessibilityIdentifier("profile-" + tunnel.name)
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) { sidebarFooter }
-            .navigationTitle(title)
-            .toolbar { tools }
-            emptyDetail
+            List {
+                if compact { overview }
+                ForEach(manager.tunnels, id: \.self) { tunnel in
+                    if choosingProfiles { selectionRow(tunnel) } else {
+                        NavigationLink(tag: tunnel, selection: $actions.selection) { profileDetail(tunnel) } label: {
+                            TunnelSidebarRow(tunnel: tunnel)
+                        }.accessibilityIdentifier("profile-" + tunnel.name)
+                    }
+                }
+            }.disabled(draft?.tunnel != nil).modifier(MobileSidebarStyle(footer: sidebarFooter))
+                .navigationTitle(title).toolbar { tools }
+            detail
         })
         #endif
     }
+
+    #if os(iOS)
+    private var overview: some View {
+        ConnectionOverview(manager: manager).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+    }
+
+    @available(iOS 16, *)
+    private var mobileList: some View {
+        List(selection: choosingProfiles ? nil : $actions.selection) {
+            if compact { overview }
+            ForEach(manager.tunnels, id: \.self) { tunnel in
+                if choosingProfiles { selectionRow(tunnel) } else {
+                    NavigationLink(value: tunnel) { TunnelSidebarRow(tunnel: tunnel) }
+                        .accessibilityIdentifier("profile-" + tunnel.name)
+                }
+            }
+        }
+        .disabled(draft?.tunnel != nil)
+        .modifier(MobileSidebarStyle(footer: sidebarFooter))
+        .navigationTitle(title)
+        .toolbar { tools }
+    }
+
+    private func selectionRow(_ tunnel: TunnelContainer) -> some View {
+        Button {
+            if chosenProfiles.contains(tunnel) {
+                chosenProfiles.remove(tunnel)
+            } else {
+                chosenProfiles.insert(tunnel)
+            }
+        } label: {
+            HStack {
+                Image(systemName: chosenProfiles.contains(tunnel) ? "checkmark.circle.fill" : "circle")
+                TunnelSidebarRow(tunnel: tunnel)
+            }.contentShape(Rectangle())
+        }.accessibilityIdentifier("select-profile-" + tunnel.name)
+            .accessibilityAddTraits(chosenProfiles.contains(tunnel) ? .isSelected : [])
+    }
+    #endif
 
     #if os(macOS)
     private var profileList: some View {
@@ -163,10 +218,31 @@ struct TunnelBrowser: View {
             }
         }
         #else
-        .onAppear { if !compact { selectInitialTunnel() } }
+        .onAppear {
+            if !compact { selectInitialTunnel() }
+            if selection != nil { compactShowsDetail = true }
+            activityLog.start(url: FileManager.logFileURL)
+        }
+        .onDisappear { activityLog.stop() }
+        .onChange(of: actions.selection) { tunnel in
+            compactShowsDetail = tunnel != nil
+            if let editing = draft?.tunnel, editing !== tunnel { draft = nil }
+        }
+        .onChange(of: manager.tunnels) { profiles in
+            if let selection, !profiles.contains(selection) { self.selection = nil }
+            chosenProfiles.formIntersection(profiles)
+        }
+        .fileImporter(isPresented: $importing, allowedContentTypes: TunnelArchiveFormat.importTypes, allowsMultipleSelection: true) { result in
+            switch result {
+            case .success(let urls): actions.importFiles(urls)
+            case .failure(let error):
+                if (error as NSError).code != NSUserCancelledError { message = error.localizedDescription }
+            }
+        }
+        .sheet(isPresented: $showingAbout) { MobileAboutView() }
         #endif
-        .sheet(item: $draft) { draft in
-            ConfigurationEditor(manager: manager, tunnel: draft.tunnel, initial: draft.configuration) { tunnel in
+        .sheet(item: sheetDraft) { draft in
+            ConfigurationEditor(manager: manager, tunnel: draft.tunnel, initial: draft.configuration, draft: draft.editor) { tunnel in
                 selection = tunnel
                 self.draft = nil
             }
@@ -187,6 +263,8 @@ struct TunnelBrowser: View {
                     selectedProfiles.formIntersection(manager.tunnels)
                     #else
                     if let selection, !manager.tunnels.contains(selection) { self.selection = nil }
+                    chosenProfiles.formIntersection(manager.tunnels)
+                    if chosenProfiles.isEmpty { choosingProfiles = false }
                     #endif
                 }
                 if remaining.count == 1 {
@@ -197,6 +275,15 @@ struct TunnelBrowser: View {
             }.accessibilityIdentifier("confirm-remove-profile")
             Button(tr("actionCancel"), role: .cancel) {}
         } message: { profiles in Text(verbatim: profiles.map(\.name).joined(separator: ", ")) }
+    }
+
+    private var sheetDraft: Binding<Draft?> {
+        #if os(iOS)
+        Binding(get: { draft?.tunnel == nil ? draft : nil },
+                set: { value in if draft?.tunnel == nil { draft = value } })
+        #else
+        $draft
+        #endif
     }
 
     private func requestRemoval(_ profiles: [TunnelContainer]) {
@@ -253,19 +340,45 @@ struct TunnelBrowser: View {
 
     @ToolbarContentBuilder private var tools: some ToolbarContent {
         ToolbarItemGroup {
+            #if os(iOS)
+            if choosingProfiles {
+                Button(tr("actionCancel")) { choosingProfiles = false; chosenProfiles.removeAll() }
+                Button(tr("tunnelsListSelectAllButtonTitle")) { chosenProfiles = Set(manager.tunnels) }
+                Button(role: .destructive) { requestRemoval(manager.tunnels.filter(chosenProfiles.contains)) } label: {
+                    Label(tr(removalButtonTitle), systemImage: "trash")
+                }.disabled(chosenProfiles.isEmpty).accessibilityIdentifier("remove-selected")
+            } else {
+                Button(action: addTunnel) { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
+                    .keyboardShortcut("n")
+                Menu {
+                    Button { importing = true } label: { Label(tr("macMenuImportTunnels"), systemImage: "square.and.arrow.down") }
+                    Button(action: actions.scanCode) { Label(tr("mobileScanCode"), systemImage: "qrcode.viewfinder") }
+                    Menu {
+                        ForEach(TunnelArchiveFormat.allCases, id: \.self) { format in
+                            Button(format.displayName) { actions.exportArchive(format) }
+                        }
+                    } label: { Label(tr("menuExportTunnels"), systemImage: "square.and.arrow.up") }
+                        .disabled(manager.tunnels.isEmpty || actions.exporting)
+                    Button { choosingProfiles = true; chosenProfiles.removeAll() } label: {
+                        Label(tr("mobileSelectTunnels"), systemImage: "checkmark.circle")
+                    }.disabled(manager.tunnels.isEmpty)
+                    Divider()
+                    Button(action: actions.showLog) { Label(tr("macSettingsActivityLog"), systemImage: "list.bullet.rectangle") }
+                        .disabled(!activityLog.hasEntries).accessibilityIdentifier("view-log")
+                    Button { showingAbout = true } label: { Label(tr("macMenuAbout"), systemImage: "info.circle") }
+                } label: { Label(tr("mobileActions"), systemImage: "ellipsis.circle") }
+                    .accessibilityIdentifier("browser-actions")
+            }
+            #else
             Button(action: addTunnel) { Label(tr("tunnelsListCenteredAddTunnelButtonTitle"), systemImage: "plus") }
-            #if os(iOS)
-            .keyboardShortcut("n")
-            #endif
-            #if os(iOS)
-            Button(action: showTools) { Label(tr("tunnelTools"), systemImage: "slider.horizontal.3") }
             #endif
         }
     }
 
     @ViewBuilder private var detail: some View {
-        if let tunnel = selection, manager.tunnels.contains(tunnel) { inspector(tunnel) }
-        else {
+        if let tunnel = selection, manager.tunnels.contains(tunnel) {
+            profileDetail(tunnel)
+        } else {
             #if os(macOS)
             if selectedProfiles.count > 1 {
                 Text(tr(format: "browserSelectedProfiles", selectedProfiles.count))
@@ -304,6 +417,21 @@ struct TunnelBrowser: View {
             PrivateDataConfirmation.confirmAccess(to: tr("iosViewPrivateData"), open)
             #endif
         }
+    }
+
+    @ViewBuilder private func profileDetail(_ tunnel: TunnelContainer) -> some View {
+        #if os(iOS)
+        if let draft, draft.tunnel === tunnel {
+            ConfigurationEditor(manager: manager, tunnel: tunnel, initial: draft.configuration, draft: draft.editor, onCancel: { self.draft = nil }, saved: { saved in
+                self.draft = nil
+                selection = saved
+            })
+            .id(draft.id)
+            .navigationBarBackButtonHidden(true)
+        } else { inspector(tunnel) }
+        #else
+        inspector(tunnel)
+        #endif
     }
 
     private func inspector(_ tunnel: TunnelContainer) -> some View {
@@ -426,6 +554,7 @@ private struct TunnelInspector: View {
     @State private var status = TunnelStatus.inactive
     @State private var runtime: TunnelConfiguration?
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var windowScheme
     private var available: Bool { tunnel.isTunnelAvailableToUser }
     private var connected: Bool { status == .active }
@@ -469,7 +598,7 @@ private struct TunnelInspector: View {
 
     private func inspectorContent(width: CGFloat) -> some View {
         #if os(iOS)
-        let inset: CGFloat = width < 540 ? 16 : 20
+        let inset = min(20, max(16, width / 27))
         let sectionSpacing: CGFloat = 20
         #else
         let inset: CGFloat = 20
@@ -479,11 +608,7 @@ private struct TunnelInspector: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: sectionSpacing) {
                 #if os(iOS)
-                if availableWidth < 500 {
-                    compactHeader
-                } else {
-                    header(width: availableWidth)
-                }
+                mobileHeader(width: availableWidth)
                 #else
                 header(width: availableWidth)
                 #endif
@@ -505,9 +630,17 @@ private struct TunnelInspector: View {
                         }
                     }
                     if tunnel.hasOnDemandRules {
-                        Toggle(tr("tunnelSectionTitleOnDemand"), isOn: Binding(get: { onDemandEnabled }, set: { value in
-                            manager.setOnDemandEnabled(value, on: tunnel) { if let error = $0 { report(error) } }
-                        })).padding(16).modifier(InspectorSurface())
+                        VStack(alignment: .leading, spacing: 8) {
+                            Toggle(tr("tunnelSectionTitleOnDemand"), isOn: Binding(get: { onDemandEnabled }, set: { value in
+                                manager.setOnDemandEnabled(value, on: tunnel) { if let error = $0 { report(error) } }
+                            }))
+                            let rules = ActivateOnDemandViewModel(tunnel: tunnel)
+                            Text(rules.localizedInterfaceDescription).foregroundStyle(.secondary)
+                            if !rules.selectedSSIDs.isEmpty {
+                                Text(tr(rules.ssidOption == .onlySpecificSSIDs ? "macSettingsWiFiOnly" : "macSettingsWiFiExcept")).font(.caption)
+                                ForEach(rules.selectedSSIDs, id: \.self) { Text(verbatim: $0) }
+                            }
+                        }.padding(16).modifier(InspectorSurface())
                     }
                 } else { Text(tr("configurationUnavailable")).foregroundStyle(.secondary) }
             }
@@ -538,7 +671,7 @@ private struct TunnelInspector: View {
         #if os(iOS)
         VStack(alignment: .leading, spacing: 12) {
             if hasNetworkValues || iface.listenPort != nil || iface.mtu != nil { grid }
-            if !hasNetworkValues { MobilePublicKey(title: tr("tunnelInterfacePublicKey"), value: iface.privateKey.publicKey.base64Key) }
+            MobilePublicKey(title: tr("tunnelInterfacePublicKey"), value: iface.privateKey.publicKey.base64Key)
         }.padding(16).modifier(InspectorSurface())
         #else
         grid.padding(16).modifier(InspectorSurface())
@@ -546,20 +679,27 @@ private struct TunnelInspector: View {
     }
 
     #if os(iOS)
-    private var compactHeader: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(tunnel.name).font(.title.weight(.semibold))
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("tunnel-hero-name")
-            HStack(spacing: 12) {
-                connectionButton
-                Spacer(minLength: 0)
-                if !typeSize.isAccessibilitySize {
-                    DragonArtwork(onBrandColor: true).frame(width: 43, height: 52)
-                }
+    private func mobileHeader(width: CGFloat) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(tunnel.name).font(.title.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("tunnel-hero-name")
+                Toggle(tr("tunnelStatusActive"), isOn: Binding(
+                    get: { connected }, set: { value in if value != connected { tunnel.toggleConnection(using: manager) } }
+                )).toggleStyle(.switch)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .disabled(!available || (status != .inactive && !connected) || onDemandEnabled)
+                    .accessibilityIdentifier("connection-active")
+                if status != .active && status != .inactive { Text(status.localizedName).font(.caption) }
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            if !typeSize.isAccessibilitySize {
+                DragonArtwork(onBrandColor: true)
+                    .frame(width: min(118, max(42, width * 0.16)), height: min(142, max(52, width * 0.19)))
             }
         }
         .padding(18).frame(maxWidth: .infinity, alignment: .leading)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.22), value: width)
         .foregroundStyle(.white)
         .background(LinearGradient(colors: [heroGround, Color(red: 136 / 255, green: 23 / 255, blue: 26 / 255)],
                                    startPoint: .bottomLeading, endPoint: .topTrailing),
@@ -655,6 +795,8 @@ private struct PeerSummary: View {
                 value(tr("tunnelPeerPublicKey"), peer.publicKey.base64Key)
                 #endif
                 if !peer.allowedIPs.isEmpty { value(tr("tunnelPeerAllowedIPs"), peer.allowedIPs.map(\.stringRepresentation).joined(separator: ", ")) }
+                if peer.preSharedKey != nil { value(tr("tunnelPeerPreSharedKey"), tr("tunnelPeerPresharedKeyEnabled")) }
+                if let keepAlive = peer.persistentKeepAlive { value(tr("tunnelPeerPersistentKeepalive"), tr(format: "tunnelPeerPersistentKeepaliveValue (%@)", String(keepAlive))) }
                 if let handshake = runtime?.lastHandshakeTime { value(tr("tunnelPeerLastHandshakeTime"), handshake.formatted()) }
                 if let rx = runtime?.rxBytes { value(tr("tunnelPeerRxBytes"), ByteCountFormatter.string(fromByteCount: Int64(clamping: rx), countStyle: .binary)) }
                 if let tx = runtime?.txBytes { value(tr("tunnelPeerTxBytes"), ByteCountFormatter.string(fromByteCount: Int64(clamping: tx), countStyle: .binary)) }
@@ -738,6 +880,47 @@ private struct MobilePublicKey: View {
         func sizeThatFits(_ proposal: ProposedViewSize, uiView: Label, context: Context) -> CGSize? {
             guard let width = proposal.width else { return nil }
             return CGSize(width: width, height: uiView.sizeThatFits(CGSize(width: width, height: .greatestFiniteMagnitude)).height)
+        }
+    }
+}
+#endif
+
+#if os(iOS)
+private struct MobileSidebarStyle<Footer: View>: ViewModifier {
+    let footer: Footer
+
+    func body(content: Content) -> some View {
+        content.listStyle(.sidebar).safeAreaInset(edge: .bottom, spacing: 0) { footer }
+    }
+}
+
+private struct MobileAboutView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationView {
+            List {
+                Section {
+                    Image("WireGuardDragon").resizable().scaledToFit().frame(height: 60)
+                        .frame(maxWidth: .infinity).accessibilityHidden(true)
+                    versionRow(tr("settingsVersionKeyWireGuardForIOS"),
+                               ["CFBundleShortVersionString", "CFBundleVersion"].compactMap { Bundle.main.object(forInfoDictionaryKey: $0) as? String }.joined(separator: " · "))
+                    versionRow(tr("settingsVersionKeyWireGuardGoBackend"), WIREGUARD_GO_VERSION)
+                }
+                Section {
+                    Text(verbatim: Bundle.main.object(forInfoDictionaryKey: "NSHumanReadableCopyright") as? String ?? "")
+                    Text(tr(format: "macAboutTrademarks", "Jason A. Donenfeld"))
+                }.font(.footnote).foregroundStyle(.secondary)
+            }
+            .navigationTitle(tr("macMenuAbout")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("macAboutDone")) { dismiss() }.accessibilityIdentifier("about-done") } }
+        }.navigationViewStyle(.stack)
+    }
+
+    private func versionRow(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label).font(.subheadline).foregroundStyle(.secondary)
+            Text(verbatim: value).textSelection(.enabled)
         }
     }
 }

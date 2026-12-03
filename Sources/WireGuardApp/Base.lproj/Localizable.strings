@@ -609,3 +609,7 @@
 "editorRoutingDNS" = "Enabling this option keeps existing IPv6 routes and adds a host route through the tunnel for each configured DNS server, including servers in the excluded ranges.";
 
 "editorTitleForProfile" = "Edit %@";
+
+"mobileActions" = "Tunnel actions";
+"mobileScanCode" = "Scan QR Code";
+"mobileSelectTunnels" = "Select Tunnels…";

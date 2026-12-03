@@ -23,68 +23,58 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
 class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    private let tools = MainViewController()
+    private var actions: MobileTunnelActions?
     private var privacyCover: UIView?
-    private var pendingToolActions: [() -> Void] = []
-    private var manager: TunnelsManager? { tools.tunnelsManager }
+    private var pendingActions: [(MobileTunnelActions) -> Void] = []
 
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         self.window = window
-        tools.onTunnelsManagerReady = { [weak self] manager in
-            guard let self else { return }
-            // The in-memory manager can become ready while UIKit is still
-            // attaching its initial controller to this scene.
-            DispatchQueue.main.async { [weak self] in
-                self?.showBrowser(manager: manager, window: window, options: options, session: session)
+        let loading = UIViewController()
+        loading.view.backgroundColor = .systemBackground
+        window.rootViewController = loading
+        window.makeKeyAndVisible()
+
+        if !options.urlContexts.isEmpty {
+            let urls = options.urlContexts.map(\.url)
+            pendingActions.append { $0.importFiles(urls, cleanupInbox: true) }
+        } else if let shortcut = options.shortcutItem {
+            _ = perform(shortcut)
+        } else if let name = session.stateRestorationActivity?.userInfo?["tunnel"] as? String {
+            pendingActions.append { $0.selection = $0.manager.tunnel(named: name) }
+        }
+        TunnelsManager.create { [weak self, weak window] result in
+            guard let self, let window else { return }
+            switch result {
+            case .failure(let error):
+                ErrorPresenter.showErrorAlert(error: error, from: window.rootViewController)
+            case .success(let manager):
+                let actions = MobileTunnelActions(manager: manager)
+                self.actions = actions
+                let host = UIHostingController(rootView: TunnelBrowser(manager: manager, actions: actions))
+                actions.host = host
+                window.rootViewController = host
+                let pending = self.pendingActions
+                self.pendingActions.removeAll()
+                for action in pending { action(actions) }
             }
         }
-        window.rootViewController = tools
-        window.makeKeyAndVisible()
     }
 
-    private func showBrowser(manager: TunnelsManager, window: UIWindow, options: UIScene.ConnectionOptions, session: UISceneSession) {
-        let browser = TunnelBrowser(manager: manager) { [weak self] in self?.presentTools() }
-        let host = UIHostingController(rootView: browser)
-        window.rootViewController = host
-        self.tools.browserPresenter = host
-        defer {
-            let pending = pendingToolActions
-            pendingToolActions.removeAll()
-            for action in pending { presentTools(action) }
-        }
-        if let url = options.urlContexts.first?.url {
-            self.presentTools { self.tools.importFromDisposableFile(url: url) }
-        } else if let shortcut = options.shortcutItem {
-            self.perform(shortcut)
-        } else if let name = session.stateRestorationActivity?.userInfo?["tunnel"] as? String {
-            self.presentTools { self.tools.showTunnelDetailForTunnel(named: name, animated: false, shouldToggleStatus: false) }
-        }
-    }
-
-    private func presentTools(_ completion: (() -> Void)? = nil) {
-        if tools.browserPresenter == nil, let completion {
-            pendingToolActions.append(completion)
-            return
-        }
-        guard let root = window?.rootViewController, root !== tools, tools.presentingViewController == nil else {
-            completion?()
-            return
-        }
-        tools.modalPresentationStyle = .pageSheet
-        root.present(tools, animated: true, completion: completion)
+    private func whenReady(_ action: @escaping (MobileTunnelActions) -> Void) {
+        if let actions { action(actions) } else { pendingActions.append(action) }
     }
 
     func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
-        guard let url = contexts.first?.url else { return }
-        presentTools { self.tools.importFromDisposableFile(url: url) }
+        let urls = contexts.map(\.url)
+        whenReady { $0.importFiles(urls, cleanupInbox: true) }
     }
 
     func sceneDidBecomeActive(_ scene: UIScene) {
         privacyCover?.removeFromSuperview()
         privacyCover = nil
-        manager?.refreshStatuses()
+        actions?.manager.refreshStatuses()
     }
 
     func sceneWillResignActive(_ scene: UIScene) {
@@ -95,16 +85,15 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
             window.addSubview(cover)
             privacyCover = cover
         }
-        guard let names = tools.allTunnelNames() else { return }
-        UIApplication.shared.shortcutItems = QuickActionItem.createItems(allTunnelNames: names)
+        if let actions {
+            UIApplication.shared.shortcutItems = QuickActionItem.createItems(allTunnelNames: actions.manager.tunnels.map(\.name))
+        }
     }
 
     func stateRestorationActivity(for scene: UIScene) -> NSUserActivity? {
-        guard let navigation = tools.viewControllers.last as? UINavigationController,
-              let detail = navigation.topViewController as? TunnelDetailTableViewController,
-              tools.viewIfLoaded?.window != nil else { return nil }
+        guard let name = actions?.selection?.name else { return nil }
         let activity = NSUserActivity(activityType: "RestoreTunnelSelection")
-        activity.userInfo = ["tunnel": detail.tunnel.name]
+        activity.userInfo = ["tunnel": name]
         return activity
     }
 
@@ -115,8 +104,14 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     @discardableResult
     private func perform(_ shortcut: UIApplicationShortcutItem) -> Bool {
         guard shortcut.type == QuickActionItem.type else { return false }
-        presentTools {
-            self.tools.showTunnelDetailForTunnel(named: shortcut.localizedTitle, animated: false, shouldToggleStatus: true)
+        whenReady { actions in
+            guard let tunnel = actions.manager.tunnel(named: shortcut.localizedTitle) else { return }
+            actions.selection = tunnel
+            switch tunnel.status {
+            case .inactive: actions.manager.startActivation(of: tunnel)
+            case .active: actions.manager.startDeactivation(of: tunnel)
+            default: break
+            }
         }
         return true
     }

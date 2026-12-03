@@ -8,7 +8,7 @@ struct ConfigurationEditor: View {
     let initial: TunnelConfiguration
     let onCancel: (() -> Void)?
     let saved: (TunnelContainer) -> Void
-    @StateObject private var draft: ConfigurationEditorDraft
+    @ObservedObject var draft: ConfigurationEditorDraft
     @Environment(\.dismiss) private var dismiss
     @FocusState private var nameFocused: Bool
     @AccessibilityFocusState private var validationFocused: Bool
@@ -39,13 +39,13 @@ struct ConfigurationEditor: View {
         }
     }
 
-    init(manager: TunnelsManager, tunnel: TunnelContainer?, initial: TunnelConfiguration, onCancel: (() -> Void)? = nil, saved: @escaping (TunnelContainer) -> Void) {
+    init(manager: TunnelsManager, tunnel: TunnelContainer?, initial: TunnelConfiguration, draft: ConfigurationEditorDraft, onCancel: (() -> Void)? = nil, saved: @escaping (TunnelContainer) -> Void) {
         self.manager = manager
         self.tunnel = tunnel
         self.initial = initial
         self.onCancel = onCancel
         self.saved = saved
-        _draft = StateObject(wrappedValue: ConfigurationEditorDraft(initial, onDemand: tunnel?.onDemandOption ?? .off))
+        self.draft = draft
     }
 
     private var creating: Bool { tunnel == nil }

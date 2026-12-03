@@ -1,9 +1,26 @@
 // SPDX-License-Identifier: MIT
 import SwiftUI
+#if os(iOS)
+import NetworkExtension
+#endif
 
 struct ProfileOnDemandFields: View {
     @Binding var draft: ProfileOnDemandDraft
     @FocusState private var focusedNetwork: UUID?
+
+    #if os(iOS)
+    @State private var connectedNetwork: String?
+
+    private func readConnectedNetwork() {
+        #if targetEnvironment(simulator)
+        connectedNetwork = "Simulator Wi-Fi"
+        #elseif !WG_PREVIEW
+        NEHotspotNetwork.fetchCurrent { network in
+            DispatchQueue.main.async { connectedNetwork = network?.ssid }
+        }
+        #endif
+    }
+    #endif
 
     var body: some View {
         #if os(iOS)
@@ -26,6 +43,8 @@ struct ProfileOnDemandFields: View {
                 Text(tr("macSettingsWiFiOnly")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.onlySpecificSSIDs)
                 Text(tr("macSettingsWiFiExcept")).tag(ActivateOnDemandViewModel.OnDemandSSIDOption.exceptSpecificSSIDs)
             }.pickerStyle(.menu).accessibilityIdentifier("on-demand-network-rule")
+                .onAppear { if draft.rule != .anySSID { readConnectedNetwork() } }
+                .onChange(of: draft.rule) { if $0 != .anySSID { readConnectedNetwork() } }
             #else
             WiFiNetworkRulePicker(selection: $draft.rule).fixedSize(horizontal: true, vertical: true)
             #endif
@@ -50,6 +69,14 @@ struct ProfileOnDemandFields: View {
                         }
                     }
                 }
+                #if os(iOS)
+                if let connectedNetwork, !connectedNetwork.isEmpty, !draft.networks.contains(where: { $0.name == connectedNetwork }) {
+                    Button(tr(format: "tunnelOnDemandAddMessageAddConnectedSSID (%@)", connectedNetwork)) {
+                        let row = draft.addNetwork()
+                        draft.updateNetwork(row, to: connectedNetwork)
+                    }.accessibilityIdentifier("on-demand-add-connected-network")
+                }
+                #endif
                 if draft.needsNetwork {
                     Text(tr("macSettingsNeedsNetwork")).font(.callout).foregroundStyle(.secondary)
                 }

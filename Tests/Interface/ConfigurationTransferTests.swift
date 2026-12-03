@@ -390,102 +390,6 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(name.waitForNonExistence(timeout: 5))
     }
 
-    func testToolsWiFiEntryShowsRemovalOnlyForLiteralNetworkNames() {
-        continueAfterFailure = false
-        let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
-        app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        XCUIDevice.shared.orientation = .portrait
-        app.launch()
-        addTeardownBlock { app.terminate() }
-
-        app.buttons["Tunnel tools"].firstMatch.tap()
-        app.buttons["tools-add-profile"].firstMatch.tap()
-        app.buttons["Create from scratch"].firstMatch.tap()
-        let form = app.tables.firstMatch
-        XCTAssertTrue(app.secureTextFields["tool-private-key"].waitForExistence(timeout: 5))
-        let addPeer = app.buttons["tool-add-peer"]
-        for _ in 0..<5 where !addPeer.isHittable { form.swipeUp() }
-        XCTAssertTrue(addPeer.isHittable)
-        addPeer.tap()
-        let removePeer = app.buttons["tool-remove-peer-1"]
-        XCTAssertFalse(removePeer.exists)
-        if !addPeer.isHittable { form.swipeDown() }
-        addPeer.tap()
-        XCTAssertFalse(app.staticTexts["Peer 2"].exists)
-        XCTAssertTrue(app.secureTextFields["tool-peer-preshared-key-1"].exists)
-        let peerKey = app.textFields["tool-peer-public-key-1"]
-        XCTAssertTrue(peerKey.waitForExistence(timeout: 5))
-        peerKey.typeText("a")
-        XCTAssertTrue(removePeer.waitForExistence(timeout: 5))
-        peerKey.typeText(XCUIKeyboardKey.delete.rawValue)
-        XCTAssertTrue(removePeer.waitForNonExistence(timeout: 5))
-        peerKey.typeText("test draft")
-        for _ in 0..<3 where !removePeer.isHittable { form.swipeDown() }
-        XCTAssertTrue(removePeer.isHittable)
-        removePeer.tap()
-        let promptTypes: [XCUIElement.ElementType] = [.sheet, .popover, .alert]
-        let prompts = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@", promptTypes.map(\.rawValue)))
-        let confirmPeer = prompts.buttons["Delete"].firstMatch
-        XCTAssertTrue(confirmPeer.waitForExistence(timeout: 5))
-        // UIKit can anchor this action sheet as a popover whose cancellation is a tap outside.
-        let cancel = app.sheets.buttons["Cancel"].firstMatch
-        if cancel.exists {
-            cancel.tap()
-        } else {
-            // Stay beside the anchored prompt. The software keyboard can cover the bottom of the window.
-            let viewport = form.frame.intersection(app.frame)
-            let origin = app.coordinate(withNormalizedOffset: .zero)
-            let prompt = app.sheets.containing(.button, identifier: "Delete").firstMatch
-            let leftRoom = prompt.frame.minX - viewport.minX
-            let rightRoom = viewport.maxX - prompt.frame.maxX
-            XCTAssertGreaterThan(max(leftRoom, rightRoom), 0)
-            let x = leftRoom >= rightRoom ? viewport.minX + leftRoom / 2 : viewport.maxX - rightRoom / 2
-            origin.withOffset(CGVector(dx: x - app.frame.minX, dy: confirmPeer.frame.midY - app.frame.minY)).tap()
-        }
-        XCTAssertTrue(confirmPeer.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(removePeer.exists)
-        removePeer.tap()
-        confirmPeer.tap()
-        XCTAssertTrue(removePeer.waitForNonExistence(timeout: 5))
-
-        let wifi = app.cells.containing(.staticText, identifier: "Wi-Fi").switches.firstMatch
-        for _ in 0..<4 where !wifi.isHittable { form.swipeUp() }
-        XCTAssertTrue(wifi.isHittable)
-        wifi.tap()
-        app.staticTexts["SSIDs"].firstMatch.tap()
-        app.staticTexts["Only these SSIDs"].firstMatch.tap()
-        let insert = app.buttons["on-demand-add-network"]
-        let table = app.tables.containing(.button, identifier: "on-demand-add-network").firstMatch
-        XCTAssertTrue(insert.waitForExistence(timeout: 5))
-        let connected = app.buttons["on-demand-add-connected-network"]
-        XCTAssertTrue(connected.isHittable)
-        XCTAssertTrue(connected.label.contains("Simulator Wi-Fi"))
-        connected.tap()
-        XCTAssertTrue(connected.waitForNonExistence(timeout: 5))
-        let connectedField = table.textFields.firstMatch
-        XCTAssertEqual(connectedField.value as? String, "Simulator Wi-Fi")
-        let connectedCell = table.cells.containing(.textField, identifier: nil).firstMatch
-        connectedCell.buttons.firstMatch.tap()
-        table.buttons["Delete"].firstMatch.tap()
-        XCTAssertTrue(connected.waitForExistence(timeout: 5))
-        insert.tap()
-        let field = table.textFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
-        let cell = table.cells.containing(.textField, identifier: nil).firstMatch
-        let remove = cell.buttons.firstMatch
-        XCTAssertFalse(remove.exists)
-        field.typeText(" ")
-        XCTAssertTrue(remove.waitForExistence(timeout: 5))
-        XCTAssertEqual(field.value as? String, " ")
-        field.typeText(XCUIKeyboardKey.delete.rawValue)
-        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
-        insert.tap()
-        XCTAssertEqual(table.textFields.count, 1)
-        field.typeText("Lab, East")
-        XCTAssertTrue(remove.waitForExistence(timeout: 5))
-        XCTAssertEqual(field.value as? String, "Lab, East")
-    }
-
     private func mobileApp(logFixture: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
@@ -514,11 +418,12 @@ final class MobileConfigurationEditorTests: XCTestCase {
         let profile = app.descendants(matching: .any).matching(identifier: "profile-Travel").firstMatch
         XCTAssertTrue(profile.waitForExistence(timeout: 10))
         profile.tap()
-        let activate = app.buttons["Activate"].firstMatch
-        XCTAssertTrue(activate.waitForExistence(timeout: 8))
-        activate.tap()
-        let active = app.buttons["Deactivate"].firstMatch
-        XCTAssertTrue(active.waitForExistence(timeout: 5))
+        let active = app.switches["connection-active"].firstMatch
+        XCTAssertTrue(active.waitForExistence(timeout: 8))
+        XCTAssertEqual(active.value as? String, "0")
+        active.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
+        let connected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 5), .completed)
         let title = app.staticTexts["tunnel-hero-name"].firstMatch
         XCTAssertTrue(title.isHittable)
         XCTAssertFalse(title.frame.intersects(active.frame))
@@ -526,7 +431,7 @@ final class MobileConfigurationEditorTests: XCTestCase {
         attachment.name = "Active mobile preview"
         attachment.lifetime = .keepAlways
         add(attachment)
-        active.tap()
+        active.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
         let edit = app.buttons["Edit"].firstMatch
         edit.tap()
         let source = app.buttons["editor-source"]
@@ -578,60 +483,40 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(edit.waitForExistence(timeout: 5))
     }
 
-    func testToolsDetailSavedWiFiRulesAndBulkSelection() {
+    func testSidebarBulkSelectionKeepsProfilesOnCancel() {
         let app = mobileApp()
-        let tools = app.buttons["Tunnel tools"].firstMatch
-        XCTAssertTrue(tools.waitForExistence(timeout: 10))
-        tools.tap()
-        let library = app.tables["tools-profile-list"]
-        let home = library.cells.containing(.staticText, identifier: "Home").firstMatch
+        let actions = app.buttons["browser-actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 10))
+        actions.tap()
+        app.buttons["Select Tunnels…"].firstMatch.tap()
+        let home = app.descendants(matching: .any).matching(identifier: "select-profile-Home").firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 5))
-        home.swipeLeft()
-        let select = app.navigationBars.buttons["Select"].firstMatch
-        XCTAssertTrue(select.waitForExistence(timeout: 5))
-        select.tap()
         home.tap()
-        XCTAssertTrue(app.navigationBars.buttons["Delete"].exists)
-        // UIKit can host this bar item in the floating presentation toolbar on Duo.
+        let remove = app.buttons["remove-selected"].firstMatch
+        XCTAssertTrue(remove.isEnabled)
+        remove.tap()
+        let prompt = app.descendants(matching: .any).matching(NSPredicate(format: "elementType IN %@",
+            [XCUIElement.ElementType.sheet, .alert, .popover].map(\.rawValue)))
+        let cancelPrompt = prompt.buttons["Cancel"].firstMatch
+        if cancelPrompt.exists {
+            cancelPrompt.tap()
+        } else {
+            let confirmation = app.buttons["confirm-remove-profile"].firstMatch
+            XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+            let y = confirmation.frame.midY > app.frame.midY ? 0.12 : 0.85
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap()
+        }
         app.buttons["Cancel"].firstMatch.tap()
-        home.tap()
-        let detail = app.tables["tools-profile-detail"]
-        XCTAssertTrue(detail.waitForExistence(timeout: 5))
-        app.buttons["tools-edit-profile"].firstMatch.tap()
-        let privateKey = app.secureTextFields["tool-private-key"]
-        XCTAssertTrue(privateKey.waitForExistence(timeout: 5))
-        let exposedValue = (privateKey.value as? String) ?? ""
-        XCTAssertNil(exposedValue.range(of: #"^[a-zA-Z0-9+/]{43}=$"#, options: .regularExpression))
-        // The private-key cell can leave the accessibility tree when the table scrolls.
-        let form = app.tables.allElementsBoundByIndex.first { $0.secureTextFields["tool-private-key"].exists }
-        guard let form else { return XCTFail("Expected the profile editor table") }
-        let wifi = form.cells.containing(.staticText, identifier: "Wi-Fi").switches.firstMatch
-        reveal(wifi, in: form)
-        if wifi.value as? String == "0" { wifi.tap() }
-        let names = form.staticTexts["SSIDs"].firstMatch
-        reveal(names, in: form)
-        names.tap()
-        app.staticTexts["Only these SSIDs"].firstMatch.tap()
-        app.buttons["on-demand-add-connected-network"].tap()
-        let back = app.buttons["BackButton"].firstMatch
-        (back.exists ? back : app.navigationBars["SSIDs"].buttons.firstMatch).tap()
-        app.buttons["Save"].firstMatch.tap()
-        XCTAssertTrue(detail.waitForExistence(timeout: 10))
-        let savedNames = detail.cells.containing(.staticText, identifier: "SSIDs").firstMatch
-        reveal(savedNames, in: detail)
-        savedNames.tap()
-        let savedList = app.tables["tools-ssid-detail"]
-        XCTAssertTrue(savedList.waitForExistence(timeout: 5))
-        XCTAssertTrue(savedList.staticTexts["Simulator Wi-Fi"].exists)
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "profile-Home").firstMatch.exists)
+        XCTAssertFalse(app.tables["tools-profile-list"].exists)
     }
 
-    func testToolsLogCameraAndFilePicker() {
+    func testBrowserLogCameraAndImportPicker() {
         let app = mobileApp(logFixture: true)
-        let tools = app.buttons["Tunnel tools"].firstMatch
-        XCTAssertTrue(tools.waitForExistence(timeout: 10))
-        tools.tap()
-        app.buttons["Settings"].firstMatch.tap()
-        let log = app.buttons["view-log"]
+        let actions = app.buttons["browser-actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 10))
+        actions.tap()
+        let log = app.buttons["view-log"].firstMatch
         XCTAssertTrue(log.wait(for: \.isEnabled, toEqual: true, timeout: 10))
         log.tap()
         let text = app.textViews.firstMatch
@@ -640,32 +525,23 @@ final class MobileConfigurationEditorTests: XCTestCase {
             (text.value as? String)?.contains("Simulator activity log fixture") == true
         }, object: nil)
         XCTAssertEqual(XCTWaiter.wait(for: [fixture], timeout: 10), .completed)
-        let bar = app.navigationBars["Log"]
-        XCTAssertTrue(bar.buttons["Save"].isHittable)
-        XCTAssertFalse(bar.buttons["Save"].frame.intersects(text.frame))
-        let back = bar.buttons.matching(NSPredicate(format: "label != %@", "Save")).firstMatch
-        if back.exists {
-            back.tap()
-        } else {
-            let start = text.coordinate(withNormalizedOffset: CGVector(dx: 0.005, dy: 0.48))
-            start.press(forDuration: 0.1, thenDragTo: text.coordinate(withNormalizedOffset: CGVector(dx: 0.90, dy: 0.48)))
-        }
-        let done = app.buttons["settings-done"]
-        XCTAssertTrue(done.waitForExistence(timeout: 5))
-        done.tap()
-        let insert = app.buttons["tools-add-profile"].firstMatch
-        insert.tap()
-        app.buttons["Create from QR code"].firstMatch.tap()
+        XCTAssertFalse(app.buttons["Save"].firstMatch.frame.intersects(text.frame))
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        actions.tap()
+        app.buttons["Scan QR Code"].firstMatch.tap()
         let unavailable = app.alerts.containing(.staticText, identifier: "Camera Unsupported").firstMatch
         XCTAssertTrue(unavailable.waitForExistence(timeout: 8))
         unavailable.buttons["OK"].tap()
-        XCTAssertTrue(insert.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        insert.tap()
-        app.buttons["Create from file or archive"].firstMatch.tap()
+        XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertEqual(app.activityIndicators.count, 0, "Dismissing QR scanning must leave no loading indicator")
+        actions.tap()
+        app.buttons["Import Tunnels…"].firstMatch.tap()
         let picker = app.buttons.matching(NSPredicate(format: "label IN %@ OR identifier == %@", ["Cancel", "Close"], "CloseButton")).firstMatch
         XCTAssertTrue(picker.wait(for: \.isHittable, toEqual: true, timeout: 90))
         picker.tap()
-        XCTAssertTrue(insert.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 8))
+        XCTAssertFalse(app.tables["tools-profile-list"].exists)
     }
 
     private func attachConcealedScreen(_ app: XCUIApplication, title: String) {

@@ -172,43 +172,33 @@ final class TunnelBrowserTests: XCTestCase {
     #endif
 
     #if os(iOS)
-    func testSettingsRowsClearTheNavigationControls() throws {
+    func testBrowserAboutAndArchiveExport() throws {
         continueAfterFailure = false
         let app = try application()
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         XCUIDevice.shared.orientation = .portrait
         app.launch()
         addTeardownBlock { app.terminate() }
-        let tools = app.buttons["Tunnel tools"].firstMatch
-        XCTAssertTrue(tools.waitForExistence(timeout: 10))
-        tools.tap()
-        let settings = app.buttons["Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 5))
-        settings.tap()
-        let table = app.tables["settings-sections"]
-        XCTAssertTrue(table.waitForExistence(timeout: 5))
-        let done = app.buttons["settings-done"].firstMatch
-        XCTAssertTrue(done.isHittable)
-        XCTAssertEqual(table.cells.count, 4)
-        for row in table.cells.allElementsBoundByIndex {
-            XCTAssertFalse(row.frame.intersects(done.frame), "Settings row overlaps Done")
+        let actions = app.buttons["browser-actions"].firstMatch
+        XCTAssertTrue(actions.waitForExistence(timeout: 10))
+        actions.tap()
+        app.buttons["About WireGuard"].firstMatch.tap()
+        let done = app.buttons["about-done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        for title in ["WireGuard for iOS", "WireGuard Go Backend"] {
+            let row = app.staticTexts[title].firstMatch
+            XCTAssertTrue(row.exists)
+            XCTAssertFalse(row.frame.intersects(done.frame))
         }
-        let export = table.buttons["export-tunnels"].firstMatch
-        XCTAssertTrue(export.isHittable)
-        let log = table.buttons["view-log"].firstMatch
-        XCTAssertTrue(log.exists)
-        XCTAssertFalse(log.isEnabled)
-        let attachment = XCTAttachment(screenshot: app.screenshot())
-        attachment.name = "Settings safe area"
-        attachment.lifetime = .keepAlways
-        add(attachment)
-        export.tap()
-        for format in ["ZIP archive", "Tar archive", "Tar archive (gzip)", "Tar archive (bzip2)", "Tar archive (XZ)", "Tar archive (Zstandard)"] {
-            XCTAssertTrue(app.buttons[format].firstMatch.waitForExistence(timeout: 3), format)
-        }
+        let about = XCTAttachment(screenshot: app.screenshot())
+        about.name = "Mobile About"
+        about.lifetime = .keepAlways
+        add(about)
+        done.tap()
+        XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        actions.tap()
+        app.buttons["Export Tunnels…"].firstMatch.tap()
         app.buttons["Tar archive (gzip)"].firstMatch.tap()
-        // A fresh guest starts the Files service and its providers on demand.
-        // Verify its actual export and dismissal controls before returning to Settings.
         let save = app.buttons["Save"].firstMatch
         let dismiss = app.buttons.matching(NSPredicate(format: "label IN %@", ["Cancel", "Close"])).firstMatch
         let pickerReady = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
@@ -220,9 +210,7 @@ final class TunnelBrowserTests: XCTestCase {
             return
         }
         XCTContext.runActivity(named: "Dismiss Files using its \(dismiss.label) button") { _ in dismiss.tap() }
-        XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
-        done.tap()
-        XCTAssertTrue(table.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(actions.wait(for: \.isHittable, toEqual: true, timeout: 8))
     }
     #endif
 
@@ -259,7 +247,6 @@ final class TunnelBrowserTests: XCTestCase {
         #if os(iOS)
         XCUIDevice.shared.orientation = .portrait
         #endif
-        let activate = app.buttons["Activate"]
         let savedProfile = app.staticTexts.matching(NSPredicate(
             format: "identifier == %@ AND (label == %@ OR value == %@)",
             "tunnel-hero-name", "Qualification", "Qualification"
@@ -268,6 +255,22 @@ final class TunnelBrowserTests: XCTestCase {
             app.descendants(matching: .any).matching(identifier: "profile-Qualification").firstMatch.pressControl()
         }
         XCTAssertTrue(savedProfile.waitForExistence(timeout: 5))
+        #if os(iOS)
+        let active = app.switches["connection-active"].firstMatch
+        XCTAssertTrue(active.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertEqual(active.value as? String, "0")
+        active.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
+        let connected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "1"), object: active)
+        XCTAssertEqual(XCTWaiter.wait(for: [connected], timeout: 5), .completed)
+        let publicKey = app.descendants(matching: .any).matching(identifier: "public-key-value").firstMatch
+        XCTAssertTrue(publicKey.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.frame.contains(publicKey.frame))
+        XCTAssertEqual(publicKey.label.count, 44)
+        XCTAssertTrue(app.buttons["copy-public-key"].exists)
+        active.coordinate(withNormalizedOffset: CGVector(dx: 0.86, dy: 0.5)).tap()
+        XCTAssertEqual(active.value as? String, "0")
+        #else
+        let activate = app.buttons["Activate"]
         XCTAssertTrue(activate.wait(for: \.isHittable, toEqual: true, timeout: 5))
         activate.pressControl()
         let deactivate = app.buttons["Deactivate"]
@@ -275,16 +278,10 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertEqual(deactivate.value as? String, "Active")
         XCTAssertFalse(activate.exists)
         XCTAssertTrue(app.staticTexts["Preview · Simulated VPN"].firstMatch.exists)
-        #if os(iOS)
-        let publicKey = app.descendants(matching: .any).matching(identifier: "public-key-value").firstMatch
-        XCTAssertTrue(publicKey.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.frame.contains(publicKey.frame))
-        XCTAssertEqual(publicKey.label.count, 44)
-        XCTAssertTrue(app.buttons["copy-public-key"].exists)
-        #endif
         deactivate.pressControl()
         XCTAssertTrue(activate.waitForExistence(timeout: 5))
         XCTAssertEqual(activate.value as? String, "Inactive")
+        #endif
         let remove = app.buttons["remove-profile"].firstMatch
         XCTAssertTrue(remove.waitForExistence(timeout: 5))
         remove.pressControl()

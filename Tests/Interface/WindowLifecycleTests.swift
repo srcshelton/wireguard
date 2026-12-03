@@ -178,11 +178,18 @@ import XCTest
 final class MobileSourceEditorTests: XCTestCase {
     func testSourceEditingAndPersistence() throws {
         continueAfterFailure = false
-        XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
+        XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication(bundleIdentifier: "org.example.wireguard.preview")
         app.launchArguments = ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         addTeardownBlock { app.terminate() }
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCUIDevice.shared.orientation = .landscapeLeft
+            let landscape = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                app.frame.width > app.frame.height
+            }, object: app)
+            XCTAssertEqual(XCTWaiter.wait(for: [landscape], timeout: 10), .completed)
+        }
         try exerciseSourceEditor(in: app)
     }
 }
@@ -204,10 +211,18 @@ private func exerciseSourceEditor(in app: XCUIApplication) throws {
         element.tap()
         #endif
     }
+    #if os(iOS)
+    if UIDevice.current.userInterfaceIdiom == .pad {
+        profile.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
+    } else { press(profile) }
+    #else
     press(profile)
+    #endif
     let studio = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND (label == %@ OR value == %@)",
                                                       "tunnel-hero-name", "Studio", "Studio")).firstMatch
-    XCTAssertTrue(studio.waitForExistence(timeout: 5))
+    let visibleNames = app.staticTexts.matching(identifier: "tunnel-hero-name")
+    XCTAssertTrue(studio.waitForExistence(timeout: 5),
+                  "Studio row at \(profile.frame) in \(app.frame), inspectors \(visibleNames.allElementsBoundByIndex.map(\.label))")
     func edit() {
         #if os(macOS)
         app.typeKey("e", modifierFlags: .command)

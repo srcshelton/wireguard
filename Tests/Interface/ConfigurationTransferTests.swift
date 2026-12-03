@@ -448,10 +448,14 @@ final class MobileConfigurationEditorTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
-        // The accessory belongs to the keyboard window, including when the editor is a floating sheet.
-        let origin = keyboard.coordinate(withNormalizedOffset: .zero)
-        let offset = CGVector(dx: done.frame.midX - keyboard.frame.minX, dy: done.frame.midY - keyboard.frame.minY)
-        origin.withOffset(offset).tap()
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
+            done.tap()
+        } else {
+            let origin = keyboard.coordinate(withNormalizedOffset: .zero)
+            let offset = CGVector(dx: done.frame.midX - keyboard.frame.minX, dy: done.frame.midY - keyboard.frame.minY)
+            origin.withOffset(offset).tap()
+        }
         XCTAssertTrue(done.waitForNonExistence(timeout: 5))
         XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
     }

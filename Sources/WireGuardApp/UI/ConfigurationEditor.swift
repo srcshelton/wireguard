@@ -122,7 +122,7 @@ struct ConfigurationEditor: View {
         #if os(iOS)
         .toolbar {
             ToolbarItemGroup(placement: .keyboard) {
-                if focusedNumber != nil {
+                if focusedNumber != nil && UIDevice.current.userInterfaceIdiom != .pad {
                     Spacer()
                     Button(tr("editorKeyboardDone")) { focusedNumber = nil }
                         .accessibilityIdentifier("editor-keyboard-done")
@@ -266,8 +266,23 @@ struct ConfigurationEditor: View {
                 TextField(label, text: text).focused($nameFocused)
                     .modifier(EditorInput(label: label, id: id))
             } else if input == .number {
-                TextField(placeholder ?? label, text: text).focused($focusedNumber, equals: id)
+                let number = TextField(placeholder ?? label, text: text).focused($focusedNumber, equals: id)
                     .modifier(EditorInput(label: label, id: id, kind: input))
+                #if os(iOS)
+                if UIDevice.current.userInterfaceIdiom == .pad {
+                    HStack {
+                        number.submitLabel(.done).onSubmit { focusedNumber = nil }
+                        // Keep the action inside the sheet's touchable bounds.
+                        if focusedNumber == id {
+                            Button(tr("editorKeyboardDone")) { focusedNumber = nil }
+                                .buttonStyle(.bordered).fixedSize()
+                                .accessibilityIdentifier("editor-keyboard-done")
+                        }
+                    }
+                } else { number }
+                #else
+                number
+                #endif
             } else {
                 TextField(placeholder ?? label, text: text)
                     .modifier(EditorInput(label: label, id: id, kind: input))

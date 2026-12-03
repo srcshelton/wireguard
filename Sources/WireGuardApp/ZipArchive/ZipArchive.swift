@@ -62,10 +62,14 @@ enum TunnelArchiveFormat: String, CaseIterable {
 
 enum TunnelArchive {
     typealias Input = (fileName: String, contents: Data)
-    typealias Entry = (fileBaseName: String, contents: Data)
+    struct Entry {
+        let fileBaseName: String
+        let fileExtension: String
+        let contents: Data
+    }
 
     private static let maxEntries = 1024
-    private static let maxFile = 1024 * 1024
+    private static let maxFile = ProfileConfigurationReader.byteLimit
     private static let maxPayload = 16 * 1024 * 1024
     private static let maxArchive = 32 * 1024 * 1024
 
@@ -108,9 +112,12 @@ enum TunnelArchive {
         guard rename(staged.path, destination.path) == 0 else { throw ZipArchiveError.cantOpenOutputZipFileForWriting }
     }
 
-    static func unarchive(url: URL, requiredFileExtensions: [String]) throws -> [Entry] {
-        guard let format = TunnelArchiveFormat.matching(url),
-              let handle = try? FileHandle(forReadingFrom: url) else { throw ZipArchiveError.cantOpenInputZipFile }
+    static func unarchive<Value>(url: URL, requiredFileExtensions: [String],
+                                 transformMember: (Entry) throws -> Value?) throws -> [Value] {
+        guard let format = TunnelArchiveFormat.matching(url) else { throw ZipArchiveError.badArchive }
+        let fd = open(url.path, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw ZipArchiveError.cantOpenInputZipFile }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
         defer { try? handle.close() }
         var info = stat()
         guard fstat(handle.fileDescriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
@@ -128,17 +135,21 @@ enum TunnelArchive {
             let tar = try transform(input, codec: format.codec, compress: false)
             try readTar(tar, into: &collector)
         }
-        return collector.entries
+        var names = Set<String>()
+        return try collector.entries.compactMap { member in
+            guard let value = try transformMember(member) else { return nil }
+            guard names.insert(member.fileBaseName.lowercased()).inserted else { throw ZipArchiveError.badArchive }
+            return value
+        }
     }
 
     private struct Collector {
         let extensions: Set<String>
         var entries = [Entry]()
-        var names = Set<String>()
         var count = 0
         var total = 0
 
-        mutating func accept(path: String, size: Int, directory: Bool) throws -> String? {
+        mutating func accept(path: String, size: Int, directory: Bool) throws -> (String, String)? {
             count += 1
             let components = path.split(separator: "/")
             guard count <= maxEntries, size >= 0, size <= maxPayload - total, (!directory || size == 0),
@@ -149,12 +160,13 @@ enum TunnelArchive {
             guard !directory, let leaf = components.last, !leaf.isEmpty, leaf != ".",
                   !components.contains("__MACOSX"), !leaf.hasPrefix("._") else { return nil }
             let fileName = String(leaf) as NSString
-            guard extensions.contains(fileName.pathExtension.lowercased()) else { return nil }
-            let base = fileName.deletingPathExtension
-            guard size <= maxFile, !base.isEmpty, names.insert(base.lowercased()).inserted else {
-                throw ZipArchiveError.badArchive
-            }
-            return base
+            let ext = fileName.pathExtension.lowercased()
+            guard extensions.contains(ext) else { return nil }
+            // Large unrelated text documents are not profile candidates. Their bytes still count toward maxPayload.
+            if ext == "txt" && size > maxFile { return nil }
+            let base = fileName.deletingPathExtension.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard size <= maxFile, !base.isEmpty else { throw ZipArchiveError.badArchive }
+            return (base, ext)
         }
     }
 
@@ -231,7 +243,7 @@ enum TunnelArchive {
                     var data = Data(count: size)
                     let read = data.withUnsafeMutableBytes { archive_read_data(archive, $0.baseAddress, $0.count) }
                     guard read == size else { throw ZipArchiveError.badArchive }
-                    collector.entries.append((base, data))
+                    collector.entries.append(Entry(fileBaseName: base.0, fileExtension: base.1, contents: data))
                 }
             }
         }
@@ -297,7 +309,7 @@ enum TunnelArchive {
                 if base != nil { data.append(buffer, count: Int(n)) }
             }
             guard unzCloseCurrentFile(archive) == UNZ_OK, consumed == size else { throw ZipArchiveError.badArchive }
-            if let base { collector.entries.append((base, data)) }
+            if let base { collector.entries.append(Entry(fileBaseName: base.0, fileExtension: base.1, contents: data)) }
             status = unzGoToNextFile(archive)
         }
         guard status == UNZ_END_OF_LIST_OF_FILE, collector.count == global.number_entry else { throw ZipArchiveError.badArchive }

@@ -46,7 +46,18 @@ extension TunnelConfiguration {
         var parserState = ParserState.notInASection
         var attributes = [String: String]()
 
-        for (lineIndex, line) in lines.enumerated() {
+        func finishSection() throws {
+            if parserState == .inInterfaceSection {
+                let interface = try TunnelConfiguration.collate(interfaceAttributes: attributes)
+                guard interfaceConfiguration == nil else { throw ParseError.multipleInterfaces }
+                interfaceConfiguration = interface
+            } else if parserState == .inPeerSection {
+                let peer = try TunnelConfiguration.collate(peerAttributes: attributes)
+                peerConfigurations.append(peer)
+            }
+        }
+
+        for line in lines {
             var trimmedLine: String
             if let commentRange = line.range(of: "#") {
                 trimmedLine = String(line[..<commentRange.lowerBound])
@@ -59,7 +70,7 @@ extension TunnelConfiguration {
 
             if !trimmedLine.isEmpty {
                 if let equalsIndex = trimmedLine.firstIndex(of: "=") {
-                    // Line contains an attribute
+                    guard parserState != .notInASection else { throw ParseError.invalidLine(line) }
                     let keyWithCase = trimmedLine[..<equalsIndex].trimmingCharacters(in: .whitespacesAndNewlines)
                     let key = keyWithCase.lowercased()
                     let value = trimmedLine[trimmedLine.index(equalsIndex, offsetBy: 1)...].trimmingCharacters(in: .whitespacesAndNewlines)
@@ -89,20 +100,9 @@ extension TunnelConfiguration {
                 }
             }
 
-            let isLastLine = lineIndex == lines.count - 1
-
-            if isLastLine || lowercasedLine == "[interface]" || lowercasedLine == "[peer]" {
-                // Previous section has ended; process the attributes collected so far
-                if parserState == .inInterfaceSection {
-                    let interface = try TunnelConfiguration.collate(interfaceAttributes: attributes)
-                    guard interfaceConfiguration == nil else { throw ParseError.multipleInterfaces }
-                    interfaceConfiguration = interface
-                } else if parserState == .inPeerSection {
-                    let peer = try TunnelConfiguration.collate(peerAttributes: attributes)
-                    peerConfigurations.append(peer)
-                }
+            if lowercasedLine == "[interface]" || lowercasedLine == "[peer]" {
+                try finishSection()
             }
-
             if lowercasedLine == "[interface]" {
                 parserState = .inInterfaceSection
                 attributes.removeAll()
@@ -112,6 +112,7 @@ extension TunnelConfiguration {
             }
         }
 
+        try finishSection()
         let peerPublicKeysArray = peerConfigurations.map { $0.publicKey }
         let peerPublicKeysSet = Set<PublicKey>(peerPublicKeysArray)
         if peerPublicKeysArray.count != peerPublicKeysSet.count {

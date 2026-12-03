@@ -27,41 +27,20 @@ class TunnelImporter {
                     dispatchGroup.leave()
                 }
             } else {
-                let fileName = url.lastPathComponent
-                let fileBaseName = url.deletingPathExtension().lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
                 dispatchGroup.enter()
                 DispatchQueue.global(qos: .userInitiated).async {
-                    let fileContents: String
-                    do {
-                        fileContents = try String(contentsOf: url)
-                    } catch let error {
-                        DispatchQueue.main.async {
-                            if let cocoaError = error as? CocoaError, cocoaError.isFileError {
-                                lastFileImportErrorText = (title: tr("alertCantOpenInputConfFileTitle"), message: error.localizedDescription)
-                            } else {
-                                lastFileImportErrorText = (title: tr("alertCantOpenInputConfFileTitle"), message: tr(format: "alertCantOpenInputConfFileMessage (%@)", fileName))
-                            }
-                            imported[index] = [nil]
-                            dispatchGroup.leave()
-                        }
-                        return
-                    }
-                    var parseError: Error?
-                    var tunnelConfiguration: TunnelConfiguration?
-                    do {
-                        tunnelConfiguration = try TunnelConfiguration(fromWgQuickConfig: fileContents, called: fileBaseName)
-                    } catch let error {
-                        parseError = error
-                    }
+                    let result = Result { try ProfileConfigurationReader.read(from: url) }
                     DispatchQueue.main.async {
-                        if parseError != nil {
-                            if let parseError = parseError as? WireGuardAppError {
-                                lastFileImportErrorText = parseError.alertText
-                            } else {
-                                lastFileImportErrorText = (title: tr("alertBadConfigImportTitle"), message: tr(format: "alertBadConfigImportMessage (%@)", fileName))
-                            }
+                        switch result {
+                        case .success(let profile):
+                            imported[index] = [profile]
+                        case .failure(let error):
+                            let invalid = error as? ProfileConfigurationReader.ReadError == .invalidConfiguration
+                            lastFileImportErrorText = invalid
+                                ? (tr("alertBadConfigImportTitle"), tr(format: "alertBadConfigImportMessage (%@)", url.lastPathComponent))
+                                : (tr("alertCantOpenInputConfFileTitle"), tr(format: "alertCantOpenInputConfFileMessage (%@)", url.lastPathComponent))
+                            imported[index] = [nil]
                         }
-                        imported[index] = [tunnelConfiguration]
                         dispatchGroup.leave()
                     }
                 }

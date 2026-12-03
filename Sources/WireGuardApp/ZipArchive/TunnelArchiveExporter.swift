@@ -70,7 +70,7 @@ extension TunnelArchiveFormat {
 
     static var importTypes: [UTType] {
         // File providers may advertise the outer compression type for .tar.gz etc.
-        let extensions = ["conf", "gz", "bz2", "xz", "zst", "tbz"]
+        let extensions = ["conf", "txt", "gz", "bz2", "xz", "zst", "tbz"]
         return allCases.map(\.saveType) + extensions.compactMap { UTType(filenameExtension: $0) }
     }
 }

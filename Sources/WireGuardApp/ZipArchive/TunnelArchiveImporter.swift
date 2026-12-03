@@ -9,49 +9,33 @@ enum TunnelArchiveImporter {
 
     static func importConfigFiles(from url: URL, completion: @escaping (Result<[TunnelConfiguration?], ZipArchiveError>) -> Void) {
         queue.async {
-            var unarchivedFiles: [(fileBaseName: String, contents: Data)]
-            do {
-                let access = url.startAccessingSecurityScopedResource()
-                defer { if access { url.stopAccessingSecurityScopedResource() } }
-                var coordinationError: NSError?
-                var read: Result<[(fileBaseName: String, contents: Data)], Error>?
-                NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readable in
-                    read = Result { try TunnelArchive.unarchive(url: readable, requiredFileExtensions: ["conf"]) }
-                }
-                guard coordinationError == nil, let read else { throw ZipArchiveError.cantOpenInputZipFile }
-                unarchivedFiles = try read.get()
-                for (index, unarchivedFile) in unarchivedFiles.enumerated().reversed() {
-                    let fileBaseName = unarchivedFile.fileBaseName
-                    let trimmedName = fileBaseName.trimmingCharacters(in: .whitespacesAndNewlines)
-                    if !trimmedName.isEmpty {
-                        unarchivedFiles[index].fileBaseName = trimmedName
-                    } else {
-                        unarchivedFiles.remove(at: index)
-                    }
-                }
-
-                if unarchivedFiles.isEmpty {
-                    throw ZipArchiveError.noTunnelsInZipArchive
-                }
-            } catch let error as ZipArchiveError {
-                DispatchQueue.main.async { completion(.failure(error)) }
-                return
-            } catch {
-                DispatchQueue.main.async { completion(.failure(.badArchive)) }
-                return
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            var coordinationError: NSError?
+            var read: Result<[TunnelConfiguration?], Error>?
+            NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readable in
+                read = Result { try configurations(in: readable) }
             }
-
-            unarchivedFiles.sort { TunnelsManager.tunnelNameIsLessThan($0.fileBaseName, $1.fileBaseName) }
-            var configs: [TunnelConfiguration?] = Array(repeating: nil, count: unarchivedFiles.count)
-            for (index, file) in unarchivedFiles.enumerated() {
-                if index > 0 && file == unarchivedFiles[index - 1] {
-                    continue
-                }
-                guard let fileContents = String(data: file.contents, encoding: .utf8) else { continue }
-                guard let tunnelConfig = try? TunnelConfiguration(fromWgQuickConfig: fileContents, called: file.fileBaseName) else { continue }
-                configs[index] = tunnelConfig
+            let result: Result<[TunnelConfiguration?], ZipArchiveError>
+            if coordinationError == nil, let read {
+                result = read.mapError { $0 as? ZipArchiveError ?? .badArchive }
+            } else {
+                result = .failure(.cantOpenInputZipFile)
             }
-            DispatchQueue.main.async { completion(.success(configs)) }
+            DispatchQueue.main.async { completion(result) }
         }
+    }
+
+    static func configurations(in url: URL) throws -> [TunnelConfiguration?] {
+        let members: [(name: String, config: TunnelConfiguration?)] = try TunnelArchive.unarchive(
+            url: url, requiredFileExtensions: ["conf", "txt"]
+        ) { member in
+            let config = try? ProfileConfigurationReader.parse(member.contents, name: member.fileBaseName)
+            // Text files are optional candidates. Ignore unrelated documentation before checking profile name collisions.
+            if member.fileExtension == "txt" && config == nil { return nil }
+            return (member.fileBaseName, config)
+        }
+        guard !members.isEmpty else { throw ZipArchiveError.noTunnelsInZipArchive }
+        return members.sorted { TunnelsManager.tunnelNameIsLessThan($0.name, $1.name) }.map(\.config)
     }
 }

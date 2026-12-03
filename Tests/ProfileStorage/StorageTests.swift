@@ -115,13 +115,31 @@ private enum CheckStorage {
         precondition(mode == 0o600)
         let imported = try ProfileConfigurationFile.read(from: url)
         precondition(imported == edited && imported.peers == [peer] && imported.interface.privateKey == key)
+        for ext in ["txt", "conf"] {
+            let encoded = directory.appendingPathComponent("Wrapped." + ext)
+            try Data(edited.asWgQuickConfig().utf8).base64EncodedData().write(to: encoded)
+            let restored = try ProfileConfigurationFile.read(from: encoded)
+            precondition(restored.name == "Wrapped" && restored.interface.privateKey == key && restored.peers == [peer])
+        }
+        let unsupportedFile = directory.appendingPathComponent("Wrapped.log")
+        try Data(edited.asWgQuickConfig().utf8).base64EncodedData().write(to: unsupportedFile)
+        do {
+            _ = try ProfileConfigurationFile.read(from: unsupportedFile)
+            preconditionFailure("Decoded Base64 outside the supported profile extensions")
+        } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
+        let oversize = directory.appendingPathComponent("large.txt")
+        try Data(count: ProfileConfigurationReader.byteLimit + 1).write(to: oversize)
+        do {
+            _ = try ProfileConfigurationFile.read(from: oversize)
+            preconditionFailure("Accepted oversized loose input")
+        } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
         precondition(original.interface.addresses.isEmpty)
         precondition(!ProfileConfigurationFile.suggestedName(for: "../Folder/Test").contains("/"))
         try Data("invalid input".utf8).write(to: url)
         do {
             _ = try ProfileConfigurationFile.read(from: url)
             preconditionFailure("Malformed configuration imported")
-        } catch is TunnelConfiguration.ParseError {}
+        } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
     }
 
     static func main() throws {

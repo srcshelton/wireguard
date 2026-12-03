@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: MIT
 import Foundation
 
-// Only the codec needs to be linked for this interoperability test.
+// The codec and profile reader can run independently of the application.
 func tr(_ key: String) -> String { key }
+// The production manager supplies the display ordering; no VPN operations are needed here.
+enum TunnelsManager {
+    static func tunnelNameIsLessThan(_ lhs: String, _ rhs: String) -> Bool { lhs < rhs }
+}
 
 @main
 enum ArchiveTests {
@@ -29,22 +33,64 @@ enum ArchiveTests {
             var sources = [file, root.appendingPathComponent("other." + format.filenameExtension)]
             if format == .zip { sources += ["legacy-utf8.zip", "legacy-cp437.zip"].map { root.appendingPathComponent($0) } }
             for url in sources {
-                let restored = try TunnelArchive.unarchive(url: url, requiredFileExtensions: ["conf"])
+                let restored = try TunnelArchive.unarchive(url: url, requiredFileExtensions: ["conf"], transformMember: { $0 })
                 precondition(restored.map(\.fileBaseName) == ["Home", "Café"], url.lastPathComponent)
                 precondition(restored.map(\.contents) == inputs.map(\.contents), url.lastPathComponent)
             }
         }
+        try verifyProfileImports(in: root)
+        precondition(mkfifo(root.appendingPathComponent("reject-fifo.tar").path, 0o600) == 0)
         let files = try FileManager.default.contentsOfDirectory(at: root, includingPropertiesForKeys: nil)
         for file in files where file.lastPathComponent.hasPrefix("reject-") {
-            try expectRejection(file.lastPathComponent) { _ = try TunnelArchive.unarchive(url: file, requiredFileExtensions: ["conf"]) }
+            try expectRejection(file.lastPathComponent) { _ = try TunnelArchive.unarchive(url: file, requiredFileExtensions: ["conf"], transformMember: { $0 }) }
         }
         for alias in ["TGZ", "tbz", "tbz2", "txz", "tzst", "gz", "xz", "bz2", "zst"] {
             let url = root.appendingPathComponent("renamed." + alias)
             guard let format = TunnelArchiveFormat.matching(url) else { preconditionFailure(alias) }
             try FileManager.default.copyItem(at: root.appendingPathComponent("export." + format.filenameExtension), to: url)
-            let result = try TunnelArchive.unarchive(url: url, requiredFileExtensions: ["CONF"])
+            let result = try TunnelArchive.unarchive(url: url, requiredFileExtensions: ["CONF"], transformMember: { $0 })
             precondition(result.count == 2)
         }
         print("All six archive formats and aliases passed native validation.")
     }
+
+    static func verifyProfileImports(in root: URL) throws {
+        let key = PrivateKey()
+        let plain = Data("# Example\r\n[Interface]\r\nPrivateKey = \(key.base64Key)\r\n".utf8)
+        let bom = Data([0xef, 0xbb, 0xbf]) + plain
+        let wrapped = Data(bom.base64EncodedString(options: [.lineLength64Characters, .endLineWithCarriageReturn, .endLineWithLineFeed]).utf8)
+        for data in [plain, bom, wrapped, Data([0xef, 0xbb, 0xbf]) + wrapped] {
+            let profile = try ProfileConfigurationReader.parse(data, name: "Imported")
+            precondition(profile.interface.privateKey == key && profile.name == "Imported")
+        }
+        var invalid = [Data(key.base64Key.utf8), Data("ordinary readme".utf8), Data("foo=bar\n".utf8) + plain,
+                       wrapped.base64EncodedData(), wrapped + Data("!".utf8), Data([0xff, 0xfe, 0xff]).base64EncodedData(),
+                       Data("prefix\0".utf8) + plain, Data(repeating: 32, count: ProfileConfigurationReader.byteLimit + 1)]
+        invalid.append(Data("data:text/plain;base64,".utf8) + wrapped)
+        invalid.append((plain + Data("[Peer]\n".utf8)).base64EncodedData())
+        for bytes in invalid {
+            do {
+                _ = try ProfileConfigurationReader.parse(bytes, name: "Bad")
+                preconditionFailure("Unexpected profile")
+            } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
+        }
+
+        for format in TunnelArchiveFormat.allCases {
+            let url = root.appendingPathComponent("profiles." + format.filenameExtension)
+            try TunnelArchive.archive(inputs: [
+                ("Main.conf", plain), ("MAIN.txt", Data("Documentation".utf8)), ("ReadMe.txt", Data("Notes".utf8)),
+                ("Loose.TXT", bom), ("Wrapped.conf", wrapped), ("Encoded.txt", wrapped), ("Bad.conf", Data("invalid".utf8))
+            ], to: url, format: format)
+            let profiles = try TunnelArchiveImporter.configurations(in: url)
+            precondition(profiles.count == 5 && profiles.compactMap { $0 }.count == 4)
+            precondition(Set(profiles.compactMap { $0?.name }) == ["Main", "Loose", "Wrapped", "Encoded"])
+            precondition(profiles.compactMap { $0 }.allSatisfy { $0.interface.privateKey == key })
+            try TunnelArchive.archive(inputs: [("Main.conf", plain), ("MAIN.txt", wrapped)], to: url, format: format)
+            do {
+                _ = try TunnelArchiveImporter.configurations(in: url)
+                preconditionFailure("Accepted two valid profiles with the same name")
+            } catch ZipArchiveError.badArchive {}
+        }
+    }
+
 }

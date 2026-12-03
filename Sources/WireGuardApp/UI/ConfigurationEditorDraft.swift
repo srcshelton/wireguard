@@ -188,20 +188,7 @@ struct ProfileConfigurationFile: FileDocument {
     }
 
     static func read(from url: URL) throws -> TunnelConfiguration {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        var error: NSError?
-        var result: Result<TunnelConfiguration, Error>?
-        NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &error) { readable in
-            result = Result {
-                let name = url.deletingPathExtension().lastPathComponent
-                let source = try String(contentsOf: readable, encoding: .utf8)
-                return try TunnelConfiguration(fromWgQuickConfig: source, called: name)
-            }
-        }
-        if let error { throw error }
-        guard let result else { throw CocoaError(.fileReadUnknown) }
-        return try result.get()
+        try ProfileConfigurationReader.read(from: url)
     }
 
     static func suggestedName(for name: String) -> String {

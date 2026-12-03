@@ -39,6 +39,34 @@ func TestInvalidFD(t *testing.T) {
 	}
 }
 
+// Darwin route(8) can print ESRCH and return zero when a family has no default route.
+func unusedRoute(data string, err error) bool {
+	output := strings.TrimSpace(data)
+	switch output {
+	case "route: writing to routing socket: not in table", "route: writing to routing socket: Network is unreachable":
+		return true
+	}
+	return err == nil && regexp.MustCompile(`(?m)^\s*destination: default\s*$`).MatchString(output)
+}
+
+func TestUnusedRoute(t *testing.T) {
+	missing := "route: writing to routing socket: not in table\n"
+	defaultRoute := "destination: default\nmask: default\n"
+	for _, test := range []struct {
+		output string
+		err    error
+		unused bool
+	}{
+		{missing, nil, true}, {missing, unix.ESRCH, true}, {defaultRoute, nil, true},
+		{defaultRoute, unix.EPERM, false}, {"destination: fd00::\n", nil, false},
+		{"", nil, false}, {"route: socket: Operation not permitted", unix.EPERM, false},
+	} {
+		if unusedRoute(test.output, test.err) != test.unused {
+			t.Errorf("unexpected route classification for %q, err=%v", test.output, test.err)
+		}
+	}
+}
+
 // Only assign new point-to-point host addresses when no more-specific route
 // exists already. Never run a route add/delete or touch an existing interface.
 func checkUnused(t *testing.T, ip netip.Addr) {
@@ -48,14 +76,8 @@ func checkUnused(t *testing.T, ip netip.Addr) {
 		family = "-inet6"
 	}
 	data, err := exec.Command("/sbin/route", "-n", "get", family, ip.String()).CombinedOutput()
-	if err != nil {
-		if strings.Contains(string(data), "not in table") || strings.Contains(string(data), "Network is unreachable") {
-			return
-		}
-		t.Fatalf("cannot inspect route for %s: %s", ip, data)
-	}
-	if !regexp.MustCompile(`(?m)^\s*destination: default\s*$`).Match(data) {
-		t.Fatalf("test address %s already has a specific route", ip)
+	if !unusedRoute(string(data), err) {
+		t.Fatalf("cannot safely use test address %s (route lookup error %v): %s", ip, err, data)
 	}
 }
 

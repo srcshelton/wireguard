@@ -13,12 +13,12 @@ on:
     - cron: '32 5 * * 1'
 permissions:
   contents: read
-concurrency:
-  group: qualification-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   portable:
+    concurrency:
+      group: qualification-${{ github.workflow }}-${{ github.ref }}-portable
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -33,6 +33,9 @@ jobs:
       - run: make test-upstream
 
   profiles:
+    concurrency:
+      group: qualification-${{ github.workflow }}-${{ github.ref }}-build-${{ matrix.profile }}
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +46,9 @@ jobs:
       extended: ${{ github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || startsWith(github.ref, 'refs/heads/qualification/') }}
 
   network:
+    concurrency:
+      group: qualification-${{ github.workflow }}-${{ github.ref }}-network
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     # Exercise native Intel networking independently of the arm64 Xcode build pool.
     runs-on: macos-15-intel
     timeout-minutes: 20

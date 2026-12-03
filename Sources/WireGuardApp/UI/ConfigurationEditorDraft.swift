@@ -32,7 +32,7 @@ final class ConfigurationEditorDraft: ObservableObject {
     func setPrivateRangeExclusion(_ enabled: Bool) {
         guard let peer = routingPeer, peer.excludePrivateIPsValue != enabled else { return }
         changed()
-        peer.excludePrivateIPsValueChanged(isOn: enabled, dnsServers: serverText, oldDNSServers: serverText)
+        peer.excludePrivateIPsValueChanged(isOn: enabled, dnsServers: serverText)
     }
 
     func markListStructureEdited() { fieldsEdited = true }

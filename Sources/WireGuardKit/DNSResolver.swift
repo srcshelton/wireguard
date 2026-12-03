@@ -84,8 +84,7 @@ extension DNSResolver {
         } else if let ipv6Address = ipv6Address {
             return Endpoint(host: .ipv6(ipv6Address), port: endpoint.port)
         } else {
-            // Must never happen
-            fatalError()
+            throw DNSResolutionError(errorCode: EAI_NONAME, address: name)
         }
     }
 }
@@ -121,13 +120,13 @@ extension Endpoint {
             throw DNSResolutionError(errorCode: errorCode, address: hostname)
         }
 
-        let addrInfo = result!.pointee
+        guard let addrInfo = result?.pointee else { throw DNSResolutionError(errorCode: EAI_NONAME, address: hostname) }
         if let ipv4Address = IPv4Address(addrInfo: addrInfo) {
             return Endpoint(host: .ipv4(ipv4Address), port: port)
         } else if let ipv6Address = IPv6Address(addrInfo: addrInfo) {
             return Endpoint(host: .ipv6(ipv6Address), port: port)
         } else {
-            fatalError()
+            throw DNSResolutionError(errorCode: EAI_NONAME, address: hostname)
         }
         #elseif os(macOS)
         return self

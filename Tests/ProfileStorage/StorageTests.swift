@@ -100,6 +100,16 @@ private enum CheckStorage {
         draft.replace(with: routed)
         precondition(draft.onDemand.option == .nonWiFiInterfaceOnly && draft.routingPeer?.excludePrivateIPsValue == true)
 
+        let ipv6Route = "3fff:1::54/128"
+        draft.field(.allowedIPs, of: draft.peerRows[0]).wrappedValue = "0.0.0.0/0, " + ipv6Route
+        draft.dnsList(servers: true).wrappedValue = "10.8.0.53, 192.0.2.53, 3fff:1::54"
+        draft.setPrivateRangeExclusion(true)
+        let expectedPrivateRoutes = [ipv6Route] + TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String + ["10.8.0.53/32"]
+        precondition(draft.peerRows[0][.allowedIPs].splitToArray(trimmingCharacters: .whitespacesAndNewlines) == expectedPrivateRoutes)
+        draft.dnsList(servers: true).wrappedValue = "10.8.0.54, 3fff:1::99"
+        draft.setPrivateRangeExclusion(false)
+        precondition(draft.peerRows[0][.allowedIPs] == ipv6Route + ", 0.0.0.0/0")
+
         // Both sets must partition the complete IPv4 address space without gaps or overlap.
         let all = TunnelViewModel.PeerData.excludedIPv4Ranges + TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String
         let ranges: [(start: UInt64, count: UInt64)] = all.map { cidr in
@@ -260,10 +270,39 @@ private enum CheckStorage {
         } catch ProfileConfigurationReader.ReadError.invalidConfiguration {}
     }
 
+    static func verifyPeerOrderingAndActivationFailure() throws {
+        let provider = TestManager()
+        let key = PrivateKey()
+        let first = PrivateKey().publicKey
+        let second = PrivateKey().publicKey
+        func source(_ peers: [PublicKey]) throws -> TunnelConfiguration {
+            let sections = peers.map { "[Peer]\nPublicKey = \($0.base64Key)\nAllowedIPs = 192.0.2.0/24" }
+            return try TunnelConfiguration(fromWgQuickConfig: (["[Interface]\nPrivateKey = \(key.base64Key)"] + sections).joined(separator: "\n"), called: "ordered")
+        }
+        let original = try source([first, second])
+        let reordered = try source([second, first])
+        precondition(provider.setTunnelConfiguration(original))
+        provider.isEnabled = false
+        var registrations = [provider]
+        let manager = TunnelsManager(tunnelProviders: [provider]) { $0(registrations, nil) }
+        let tunnel = manager.tunnel(at: 0)
+        provider.writeError = NEVPNError(.configurationReadWriteFailed)
+        // The failed preference write returns before any VPN session is started.
+        manager.startActivation(of: tunnel)
+        precondition(tunnel.status == .inactive && !provider.isEnabled)
+        provider.writeError = nil
+        manager.modify(tunnel: tunnel, tunnelConfiguration: reordered, onDemandOption: .off) { precondition($0 == nil) }
+        let stored = (provider.protocolConfiguration as? NETunnelProviderProtocol)?.asTunnelConfiguration()
+        precondition(stored?.peers.map(\.publicKey) == [second, first])
+        registrations = []
+        manager.remove(tunnel: tunnel) { precondition($0 == nil) }
+    }
+
     static func main() throws {
         verifyWiFiRules()
         let initial = TunnelConfiguration(name: "test", interface: InterfaceConfiguration(privateKey: PrivateKey()), peers: [])
         let replacement = TunnelConfiguration(name: "renamed", interface: InterfaceConfiguration(privateKey: PrivateKey()), peers: [])
+        try verifyPeerOrderingAndActivationFailure()
         let provider = TestManager()
         precondition(provider.setTunnelConfiguration(initial))
         let original = provider.protocolConfiguration!.passwordReference!

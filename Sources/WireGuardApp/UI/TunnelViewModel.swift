@@ -437,26 +437,33 @@ class TunnelViewModel {
             shouldStronglyRecommendDNS = allowedIPStrings.contains(TunnelViewModel.PeerData.ipv4DefaultRouteString) || allowedIPStrings.isSuperset(of: TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String)
         }
 
-        static func normalizedIPAddressRangeStrings(_ list: [String]) -> [String] {
-            return list.compactMap { IPAddressRange(from: $0) }.map { $0.stringRepresentation }
-        }
+        private static let excludedNetworks = excludedIPv4Ranges.compactMap(IPAddressRange.init(from:))
 
-        static func modifiedAllowedIPs(currentAllowedIPs: [String], excludePrivateIPs: Bool, dnsServers: [String], oldDNSServers: [String]?) -> [String] {
-            let normalizedDNSServers = normalizedIPAddressRangeStrings(dnsServers)
-            let normalizedOldDNSServers = oldDNSServers == nil ? normalizedDNSServers : normalizedIPAddressRangeStrings(oldDNSServers!)
-            let ipv6Addresses = normalizedIPAddressRangeStrings(currentAllowedIPs.filter { $0.contains(":") })
-            if excludePrivateIPs {
-                return ipv6Addresses + TunnelViewModel.PeerData.ipv4DefaultRouteModRFC1918String + normalizedDNSServers
-            } else {
-                return ipv6Addresses.filter { !normalizedOldDNSServers.contains($0) } + [TunnelViewModel.PeerData.ipv4DefaultRouteString]
+        // Only IPv4 resolvers in excluded networks need an exception to the generated routes.
+        static func dnsRouteExceptions(_ values: [String]) -> [String] {
+            var seen = Set<String>()
+            return values.compactMap { value in
+                guard let server = DNSServer(from: value), server.address.rawValue.count == 4,
+                      excludedNetworks.contains(where: { network in
+                          let candidate = IPAddressRange(address: server.address, networkPrefixLength: network.networkPrefixLength)
+                          return candidate.maskedAddress().rawValue == network.address.rawValue
+                      }) else { return nil }
+                let route = server.stringRepresentation + "/32"
+                return seen.insert(route).inserted ? route : nil
             }
         }
 
-        func excludePrivateIPsValueChanged(isOn: Bool, dnsServers: String, oldDNSServers: String? = nil) {
-            let allowedIPStrings = scratchpad[.allowedIPs].splitToArray(trimmingCharacters: .whitespacesAndNewlines)
-            let dnsServerStrings = dnsServers.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
-            let oldDNSServerStrings = oldDNSServers?.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
-            let modifiedAllowedIPStrings = TunnelViewModel.PeerData.modifiedAllowedIPs(currentAllowedIPs: allowedIPStrings, excludePrivateIPs: isOn, dnsServers: dnsServerStrings, oldDNSServers: oldDNSServerStrings)
+        func excludePrivateIPsValueChanged(isOn: Bool, dnsServers: String) {
+            let allowedIPs = scratchpad[.allowedIPs].splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+            // Preserve every IPv6 route, including an explicit host route to an IPv6 DNS server.
+            let ipv6 = allowedIPs.filter { $0.contains(":") }
+            let modifiedAllowedIPStrings: [String]
+            if isOn {
+                let servers = dnsServers.splitToArray(trimmingCharacters: .whitespacesAndNewlines)
+                modifiedAllowedIPStrings = ipv6 + Self.ipv4DefaultRouteModRFC1918String + Self.dnsRouteExceptions(servers)
+            } else {
+                modifiedAllowedIPStrings = ipv6 + [Self.ipv4DefaultRouteString]
+            }
             scratchpad[.allowedIPs] = modifiedAllowedIPStrings.joined(separator: ", ")
             validatedConfiguration = nil
             excludePrivateIPsValue = isOn
@@ -529,8 +536,8 @@ class TunnelViewModel {
         guard peersData.count == 1, let firstPeer = peersData.first else { return false }
         guard firstPeer.shouldAllowExcludePrivateIPsControl && firstPeer.excludePrivateIPsValue else { return false }
         let allowedIPStrings = firstPeer[.allowedIPs].splitToArray(trimmingCharacters: .whitespacesAndNewlines)
-        let oldDNSServerStrings = TunnelViewModel.PeerData.normalizedIPAddressRangeStrings(oldDNSServers.splitToArray(trimmingCharacters: .whitespacesAndNewlines))
-        let newDNSServerStrings = TunnelViewModel.PeerData.normalizedIPAddressRangeStrings(newDNSServers.splitToArray(trimmingCharacters: .whitespacesAndNewlines))
+        let oldDNSServerStrings = TunnelViewModel.PeerData.dnsRouteExceptions(oldDNSServers.splitToArray(trimmingCharacters: .whitespacesAndNewlines))
+        let newDNSServerStrings = TunnelViewModel.PeerData.dnsRouteExceptions(newDNSServers.splitToArray(trimmingCharacters: .whitespacesAndNewlines))
         let updatedAllowedIPStrings = allowedIPStrings.filter { !oldDNSServerStrings.contains($0) } + newDNSServerStrings
         firstPeer[.allowedIPs] = updatedAllowedIPStrings.joined(separator: ", ")
         return true

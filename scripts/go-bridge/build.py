@@ -72,6 +72,8 @@ def test_abi(legacy):
             "-I", str(MODULE), str(HERE / "abi.c"), str(library), "-framework", "CoreFoundation",
             "-framework", "Security", "-lresolv", "-o", str(binary))
         run(str(binary), engine_revision()[:7])
+        target = f"{arch}-apple-macos{child_env['MACOSX_DEPLOYMENT_TARGET']}"
+        run(str(ROOT / "scripts/test-adapter.sh"), str(library), target)
 
 
 def main(action):

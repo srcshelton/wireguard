@@ -41,6 +41,22 @@ private enum State {
     case temporaryShutdown(_ settingsGenerator: PacketTunnelSettingsGenerator)
 }
 
+// The test provider can report a failed settings installation without creating system routes.
+protocol AdapterTunnelProvider: AnyObject {
+    var interfaceName: String? { get }
+    var reasserting: Bool { get set }
+
+    func setTunnelNetworkSettings(_ settings: NETunnelNetworkSettings?, completionHandler: (@Sendable (Error?) -> Void)?)
+    func cancelTunnelWithError(_ error: Error?)
+}
+
+extension NEPacketTunnelProvider: AdapterTunnelProvider {
+    var interfaceName: String? {
+        if #available(iOS 18.0, macOS 15.0, *) { return virtualInterface?.name }
+        return nil
+    }
+}
+
 public class WireGuardAdapter {
     public typealias LogHandler = (WireGuardLogLevel, String) -> Void
 
@@ -48,7 +64,7 @@ public class WireGuardAdapter {
     private var networkMonitor: NWPathMonitor?
 
     /// Packet tunnel provider.
-    private weak var packetTunnelProvider: NEPacketTunnelProvider?
+    private weak var packetTunnelProvider: AdapterTunnelProvider?
 
     /// Log handler closure.
     private final class LogContext {
@@ -74,7 +90,7 @@ public class WireGuardAdapter {
         }
         let expectedName: String?
         if #available(iOS 18.0, macOS 15.0, *) {
-            guard let name = packetTunnelProvider?.virtualInterface?.name else { return nil }
+            guard let name = packetTunnelProvider?.interfaceName else { return nil }
             expectedName = name
         } else {
             expectedName = nil
@@ -149,11 +165,15 @@ public class WireGuardAdapter {
 
     // MARK: - Initialization
 
-    /// Designated initializer.
+    /// Creates an adapter for a packet-tunnel provider.
     /// - Parameter packetTunnelProvider: an instance of `NEPacketTunnelProvider`. Internally stored
     ///   as a weak reference.
     /// - Parameter logHandler: a log handler closure.
-    public init(with packetTunnelProvider: NEPacketTunnelProvider, logHandler: @escaping LogHandler) {
+    public convenience init(with packetTunnelProvider: NEPacketTunnelProvider, logHandler: @escaping LogHandler) {
+        self.init(provider: packetTunnelProvider, logHandler: logHandler)
+    }
+
+    init(provider packetTunnelProvider: AdapterTunnelProvider, logHandler: @escaping LogHandler) {
         self.packetTunnelProvider = packetTunnelProvider
         self.logContext = LogContext(logHandler)
 
@@ -213,15 +233,7 @@ public class WireGuardAdapter {
 
             do {
                 let settingsGenerator = try self.makeSettingsGenerator(with: tunnelConfiguration)
-                try self.setNetworkSettings(settingsGenerator.generateNetworkSettings())
-
-                let (wgConfig, resolutionResults) = settingsGenerator.uapiConfiguration()
-                self.logEndpointResolutionResults(resolutionResults)
-
-                self.state = .started(
-                    try self.startWireGuardBackend(wgConfig: wgConfig),
-                    settingsGenerator
-                )
+                try self.startBackend(using: settingsGenerator)
                 self.networkMonitor = networkMonitor
                 completionHandler(nil)
             } catch let error as WireGuardAdapterError {
@@ -279,7 +291,7 @@ public class WireGuardAdapter {
 
             do {
                 let settingsGenerator = try self.makeSettingsGenerator(with: tunnelConfiguration)
-                try self.setNetworkSettings(settingsGenerator.generateNetworkSettings())
+                try self.applyUpdatedNetworkSettings(settingsGenerator.generateNetworkSettings())
 
                 switch self.state {
                 case .started(let handle, _):
@@ -343,17 +355,34 @@ public class WireGuardAdapter {
     /// - Throws: an error of type `WireGuardAdapterError`.
     /// - Returns: `PacketTunnelSettingsGenerator`.
     private func setNetworkSettings(_ networkSettings: NEPacketTunnelNetworkSettings) throws {
-        let semaphore = DispatchSemaphore(value: 0)
-        var systemError: Error?
-        packetTunnelProvider?.setTunnelNetworkSettings(networkSettings) { error in
-            systemError = error
-            semaphore.signal()
+        // The callback owns the sole write. The adapter only reads after a successful wait.
+        final class Completion: @unchecked Sendable {
+            let semaphore = DispatchSemaphore(value: 0)
+            var systemError: Error?
         }
-        guard semaphore.wait(timeout: .now() + 5) == .success else {
+        let completion = Completion()
+        packetTunnelProvider?.setTunnelNetworkSettings(networkSettings) { error in
+            completion.systemError = error
+            completion.semaphore.signal()
+        }
+        guard completion.semaphore.wait(timeout: .now() + 5) == .success else {
             throw WireGuardAdapterError.setNetworkSettings(URLError(.timedOut))
         }
-        if let error = systemError {
+        if let error = completion.systemError {
             throw WireGuardAdapterError.setNetworkSettings(error)
+        }
+    }
+
+    func applyUpdatedNetworkSettings(_ settings: NEPacketTunnelNetworkSettings) throws {
+        do {
+            try setNetworkSettings(settings)
+        } catch let failure as WireGuardAdapterError {
+            // A late settings callback can install the new DNS and routes while
+            // the old backend configuration is still carrying traffic.
+            if case .setNetworkSettings(let cause) = failure, (cause as? URLError)?.code == .timedOut {
+                packetTunnelProvider?.cancelTunnelWithError(failure)
+            }
+            throw failure
         }
     }
 
@@ -431,9 +460,30 @@ public class WireGuardAdapter {
         }
     }
 
+    private func startBackend(using generator: PacketTunnelSettingsGenerator) throws {
+        try setNetworkSettings(generator.generateNetworkSettings())
+        let (config, resolutions) = generator.uapiConfiguration()
+        logEndpointResolutionResults(resolutions)
+        state = .started(try startWireGuardBackend(wgConfig: config), generator)
+    }
+
+    // A failed resume leaves no running engine. End the provider session so the
+    // system tears down its routes and resolvers and can apply its on-demand policy.
+    func resumeBackend(using generator: PacketTunnelSettingsGenerator) {
+        do {
+            try startBackend(using: generator)
+        } catch {
+            logHandler(.error, "Failed to restart backend: \(error.localizedDescription)")
+            networkMonitor?.cancel()
+            networkMonitor = nil
+            packetTunnelProvider?.cancelTunnelWithError(error)
+        }
+    }
+
     /// Helper method used by network path monitor.
     /// - Parameter path: new network path
     private func didReceivePathUpdate(path: Network.NWPath) {
+        guard networkMonitor != nil else { return }
         self.logHandler(.verbose, "Network change detected with \(path.status) route and interface order \(path.availableInterfaces)")
 
         #if os(macOS)
@@ -464,19 +514,7 @@ public class WireGuardAdapter {
 
             self.logHandler(.verbose, "Connectivity online, resuming backend.")
 
-            do {
-                try self.setNetworkSettings(settingsGenerator.generateNetworkSettings())
-
-                let (wgConfig, resolutionResults) = settingsGenerator.uapiConfiguration()
-                self.logEndpointResolutionResults(resolutionResults)
-
-                self.state = .started(
-                    try self.startWireGuardBackend(wgConfig: wgConfig),
-                    settingsGenerator
-                )
-            } catch {
-                self.logHandler(.error, "Failed to restart backend: \(error.localizedDescription)")
-            }
+            self.resumeBackend(using: settingsGenerator)
 
         case .stopped:
             // no-op

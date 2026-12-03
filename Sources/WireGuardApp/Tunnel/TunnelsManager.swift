@@ -559,6 +559,7 @@ class TunnelsManager: ObservableObject {
         guard tunnels.contains(tunnel), tunnel.isTunnelAvailableToUser else { return }
         tunnel.isAttemptingActivation = false
         guard tunnel.status != .inactive && tunnel.status != .deactivating else { return }
+        if tunnel.status == .restarting { tunnel.status = .deactivating }
         #if WG_PREVIEW || targetEnvironment(simulator)
         Logger.global?.log(message: "Simulated tunnel deactivated: \(tunnel.name)")
         tunnel.status = .inactive
@@ -759,6 +760,7 @@ class TunnelContainer: NSObject {
 
     fileprivate func startActivation(recursionCount: UInt = 0, lastError: Error? = nil, activationDelegate: TunnelsManagerActivationDelegate?) {
         if recursionCount >= 8 {
+            status = .inactive
             wg_log(.error, message: "startActivation: Failed after 8 attempts. Giving up with \(lastError!)")
             activationDelegate?.tunnelActivationAttemptFailed(tunnel: self, error: .failedBecauseOfTooManyErrors(lastSystemError: lastError!))
             return
@@ -775,9 +777,11 @@ class TunnelContainer: NSObject {
             tunnelProvider.isEnabled = true
             tunnelProvider.saveProfile { [weak self] error in
                 guard let self = self else { return }
-                if error != nil {
-                    wg_log(.error, message: "Error saving tunnel after re-enabling: \(error!)")
-                    activationDelegate?.tunnelActivationAttemptFailed(tunnel: self, error: .failedWhileSaving(systemError: error!))
+                if let error {
+                    self.tunnelProvider.isEnabled = false
+                    self.status = .inactive
+                    wg_log(.error, message: "Error saving tunnel after re-enabling: \(error)")
+                    activationDelegate?.tunnelActivationAttemptFailed(tunnel: self, error: .failedWhileSaving(systemError: error))
                     return
                 }
                 wg_log(.debug, staticMessage: "startActivation: Tunnel saved after re-enabling, invoking startActivation")
@@ -813,10 +817,10 @@ class TunnelContainer: NSObject {
             wg_log(.debug, staticMessage: "startActivation: Will reload tunnel and then try to start it.")
             tunnelProvider.loadProfile { [weak self] error in
                 guard let self = self else { return }
-                if error != nil {
-                    wg_log(.error, message: "startActivation: Error reloading tunnel: \(error!)")
+                if let error {
+                    wg_log(.error, message: "startActivation: Error reloading tunnel: \(error)")
                     self.status = .inactive
-                    activationDelegate?.tunnelActivationAttemptFailed(tunnel: self, error: .failedWhileLoading(systemError: systemError))
+                    activationDelegate?.tunnelActivationAttemptFailed(tunnel: self, error: .failedWhileLoading(systemError: error))
                     return
                 }
                 wg_log(.debug, staticMessage: "startActivation: Tunnel reloaded, invoking startActivation")

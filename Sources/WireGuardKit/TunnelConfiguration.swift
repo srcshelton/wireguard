@@ -25,6 +25,6 @@ extension TunnelConfiguration: Equatable {
     public static func == (lhs: TunnelConfiguration, rhs: TunnelConfiguration) -> Bool {
         return lhs.name == rhs.name &&
             lhs.interface == rhs.interface &&
-            Set(lhs.peers) == Set(rhs.peers)
+            lhs.peers == rhs.peers
     }
 }

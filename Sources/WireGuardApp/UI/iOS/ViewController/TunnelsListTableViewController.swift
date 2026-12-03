@@ -2,7 +2,7 @@
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
 import UIKit
-import MobileCoreServices
+import UniformTypeIdentifiers
 import UserNotifications
 
 class TunnelsListTableViewController: UIViewController {
@@ -187,8 +187,8 @@ class TunnelsListTableViewController: UIViewController {
     }
 
     func presentViewControllerForFileImport() {
-        let documentTypes = ["com.wireguard.config.quick", String(kUTTypeText), String(kUTTypeZipArchive)]
-        let filePicker = UIDocumentPickerViewController(documentTypes: documentTypes, in: .import)
+        let filePicker = UIDocumentPickerViewController(forOpeningContentTypes: TunnelArchiveFormat.importTypes + [.text], asCopy: true)
+        filePicker.allowsMultipleSelection = true
         filePicker.delegate = self
         present(filePicker, animated: true)
     }

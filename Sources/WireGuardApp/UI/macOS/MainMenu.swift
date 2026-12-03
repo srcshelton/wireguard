@@ -68,7 +68,7 @@ class MainMenu: NSMenu {
 
         menu.addItem(NSMenuItem.separator())
 
-        menu.addItem(withTitle: tr("macMenuExportTunnels"),
+        menu.addItem(withTitle: tr("menuExportTunnels"),
             action: #selector(AppDelegate.exportProfiles), keyEquivalent: "").target = NSApp.delegate
 
         menu.addItem(NSMenuItem.separator())

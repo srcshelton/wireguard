@@ -3,12 +3,23 @@
 
 import Foundation
 
-class ZipImporter {
+enum TunnelArchiveImporter {
+    // Bound peak decompression memory when the file panel returns several archives.
+    private static let queue = DispatchQueue(label: "WireGuard.archive-import", qos: .userInitiated)
+
     static func importConfigFiles(from url: URL, completion: @escaping (Result<[TunnelConfiguration?], ZipArchiveError>) -> Void) {
-        DispatchQueue.global(qos: .userInitiated).async {
+        queue.async {
             var unarchivedFiles: [(fileBaseName: String, contents: Data)]
             do {
-                unarchivedFiles = try ZipArchive.unarchive(url: url, requiredFileExtensions: ["conf"])
+                let access = url.startAccessingSecurityScopedResource()
+                defer { if access { url.stopAccessingSecurityScopedResource() } }
+                var coordinationError: NSError?
+                var read: Result<[(fileBaseName: String, contents: Data)], Error>?
+                NSFileCoordinator().coordinate(readingItemAt: url, options: .withoutChanges, error: &coordinationError) { readable in
+                    read = Result { try TunnelArchive.unarchive(url: readable, requiredFileExtensions: ["conf"]) }
+                }
+                guard coordinationError == nil, let read else { throw ZipArchiveError.cantOpenInputZipFile }
+                unarchivedFiles = try read.get()
                 for (index, unarchivedFile) in unarchivedFiles.enumerated().reversed() {
                     let fileBaseName = unarchivedFile.fileBaseName
                     let trimmedName = fileBaseName.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -26,7 +37,8 @@ class ZipImporter {
                 DispatchQueue.main.async { completion(.failure(error)) }
                 return
             } catch {
-                fatalError()
+                DispatchQueue.main.async { completion(.failure(.badArchive)) }
+                return
             }
 
             unarchivedFiles.sort { TunnelsManager.tunnelNameIsLessThan($0.fileBaseName, $1.fileBaseName) }

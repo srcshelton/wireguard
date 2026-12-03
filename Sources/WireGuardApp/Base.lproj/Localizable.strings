@@ -563,3 +563,34 @@
 "editorReplaceButton" = "Replace draft";
 "editorReplaceKey" = "Replace the interface key pair?";
 "editorApply" = "Apply";
+
+"menuExportTunnels" = "Export Tunnels…";
+"settingsArchiveExportButton" = "Export tunnels…";
+"archiveFormat" = "File format";
+"archiveFormatZIP" = "ZIP archive";
+"archiveFormatTAR" = "Tar archive";
+"archiveFormatGzip" = "Tar archive (gzip)";
+"archiveFormatBzip2" = "Tar archive (bzip2)";
+"archiveFormatXZ" = "Tar archive (XZ)";
+"archiveFormatZstd" = "Tar archive (Zstandard)";
+"settingsArchiveImportHint" = "Add tunnels from configuration files or archives.";
+"settingsArchiveExportHint" = "The archive includes your profiles’ private keys.";
+"alertImportedFromArchiveMessage (%1$d of %2$d)" = "Created %1$d of %2$d tunnels from the archive.";
+"archiveReadTitle" = "Unable to read archive";
+"archiveReadMessage" = "The archive could not be opened.";
+"archiveWriteTitle" = "Unable to save archive";
+"archiveWriteMessage" = "The archive could not be written.";
+"archiveInvalidMessage" = "The archive is damaged or unsupported.";
+"archiveEmptyTitle" = "No tunnels in archive";
+"archiveEmptyMessage" = "The archive contains no .conf tunnel files.";
+
+"editorAddListEntry" = "Add an entry to %@";
+"editorListEntry" = "%@, entry %d";
+"editorRemoveListEntry" = "Remove %@ entry %d";
+"editorInvalidServerRow" = "Enter an IPv4 or IPv6 address in each DNS server row.";
+"editorInvalidSearchRow" = "Enter domain names in Search domains and IP addresses in DNS servers.";
+
+"editorArchiveChoose" = "Choose a configuration";
+"editorArchiveSkippedOne" = "One invalid or duplicate configuration was skipped.";
+"editorArchiveSkippedMany" = "%d invalid or duplicate configurations were skipped.";
+"editorArchiveNoValidProfiles" = "The archive contains no valid configuration to import.";

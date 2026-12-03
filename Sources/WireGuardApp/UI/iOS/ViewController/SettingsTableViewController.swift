@@ -13,14 +13,14 @@ class SettingsTableViewController: UIViewController {
     enum SettingsFields {
         case iosAppVersion
         case goBackendVersion
-        case exportZipArchive
+        case exportArchive
         case viewLog
 
         var localizedUIString: String {
             switch self {
             case .iosAppVersion: return tr("settingsVersionKeyWireGuardForIOS")
             case .goBackendVersion: return tr("settingsVersionKeyWireGuardGoBackend")
-            case .exportZipArchive: return tr("settingsExportZipButtonTitle")
+            case .exportArchive: return tr("settingsArchiveExportButton")
             case .viewLog: return tr("settingsViewLogButtonTitle")
             }
         }
@@ -28,7 +28,7 @@ class SettingsTableViewController: UIViewController {
 
     let settingsFieldsBySection: [[SettingsFields]] = [
         [.iosAppVersion, .goBackendVersion],
-        [.exportZipArchive],
+        [.exportArchive],
         [.viewLog]
     ]
 
@@ -120,8 +120,8 @@ class SettingsTableViewController: UIViewController {
         dismiss(animated: true, completion: nil)
     }
 
-    func exportConfigurationsAsZipFile(sourceView: UIView) {
-        PrivateDataConfirmation.confirmAccess(to: tr("iosExportPrivateData")) { [weak self] in
+    private func exportConfigurations(format: TunnelArchiveFormat) {
+        let export = { [weak self] in
             guard let self = self else { return }
             guard let tunnelsManager = self.tunnelsManager else { return }
             guard self.exportFolder == nil else { return }
@@ -138,8 +138,8 @@ class SettingsTableViewController: UIViewController {
                 return
             }
             self.exportFolder = directory
-            let destinationURL = directory.appendingPathComponent("wireguard-export.zip")
-            ZipExporter.exportConfigFiles(tunnelConfigurations: tunnelConfigurations, to: destinationURL) { [weak self] error in
+            let destinationURL = directory.appendingPathComponent("wireguard-export." + format.filenameExtension)
+            TunnelArchiveExporter.exportConfigFiles(tunnelConfigurations: tunnelConfigurations, to: destinationURL, format: format) { [weak self] error in
                 guard let self else { try? FileManager.default.removeItem(at: directory); return }
                 if let error = error {
                     self.finishExport()
@@ -147,11 +147,18 @@ class SettingsTableViewController: UIViewController {
                     return
                 }
 
+                guard self.viewIfLoaded?.window != nil, self.presentedViewController == nil else {
+                    self.finishExport()
+                    return
+                }
                 let fileExportVC = UIDocumentPickerViewController(forExporting: [destinationURL], asCopy: true)
                 fileExportVC.delegate = self
+                fileExportVC.presentationController?.delegate = self
                 self.present(fileExportVC, animated: true, completion: nil)
             }
         }
+        if TunnelsManager.isPreview { export() }
+        else { PrivateDataConfirmation.confirmAccess(to: tr("iosExportPrivateData"), export) }
     }
 
     private func finishExport() {
@@ -207,12 +214,14 @@ extension SettingsTableViewController: UITableViewDataSource {
                 cell.value = WIREGUARD_GO_VERSION
             }
             return cell
-        } else if field == .exportZipArchive {
+        } else if field == .exportArchive {
             let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
             cell.buttonText = field.localizedUIString
-            cell.onTapped = { [weak self] in
-                self?.exportConfigurationsAsZipFile(sourceView: cell.button)
-            }
+            cell.button.accessibilityIdentifier = "export-tunnels"
+            cell.button.menu = UIMenu(title: tr("archiveFormat"), children: TunnelArchiveFormat.allCases.map { format in
+                UIAction(title: format.displayName) { [weak self] _ in self?.exportConfigurations(format: format) }
+            })
+            cell.button.showsMenuAsPrimaryAction = true
             return cell
         } else if field == .viewLog {
             let cell: ButtonCell = tableView.dequeueReusableCell(for: indexPath)
@@ -228,7 +237,8 @@ extension SettingsTableViewController: UITableViewDataSource {
     }
 }
 
-extension SettingsTableViewController: UIDocumentPickerDelegate {
+extension SettingsTableViewController: UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
+    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { finishExport() }
     func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) { finishExport() }
     func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) { finishExport() }
 }

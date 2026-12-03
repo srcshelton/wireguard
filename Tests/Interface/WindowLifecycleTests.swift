@@ -17,6 +17,25 @@ final class WindowLifecycleTests: XCTestCase {
         return (app, bundle)
     }
 
+    func testFileMenuOffersTheArchiveFormatsInTheSavePanel() throws {
+        continueAfterFailure = false
+        let (app, _) = try launchFixture()
+        let file = app.menuBars.menuBarItems["File"]
+        file.click()
+        file.menuItems["Export Tunnels…"].click()
+        let panel = app.sheets.firstMatch
+        XCTAssertTrue(panel.waitForExistence(timeout: 5))
+        let popup = panel.popUpButtons.matching(NSPredicate(format: "value == %@ OR label == %@", "ZIP archive", "File format")).firstMatch
+        XCTAssertTrue(popup.waitForExistence(timeout: 5))
+        popup.click()
+        let names = ["ZIP archive", "Tar archive", "Tar archive (gzip)", "Tar archive (bzip2)", "Tar archive (XZ)", "Tar archive (Zstandard)"]
+        for name in names { XCTAssertTrue(app.menuItems[name].firstMatch.exists, name) }
+        app.menuItems["Tar archive (XZ)"].firstMatch.click()
+        XCTAssertTrue(panel.popUpButtons.matching(NSPredicate(format: "value == %@", "Tar archive (XZ)")).firstMatch.exists)
+        panel.buttons["Cancel"].firstMatch.click()
+        XCTAssertTrue(panel.waitForNonExistence(timeout: 5))
+    }
+
     func testAboutShowsBundleAndLicenceInformation() throws {
         continueAfterFailure = false
         let (app, bundle) = try launchFixture()

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright © 2018-2023 WireGuard LLC. All Rights Reserved.
 
+import SwiftUI
 import UIKit
 
 protocol TunnelEditTableViewControllerDelegate: AnyObject {
@@ -95,6 +96,11 @@ class TunnelEditTableViewController: UITableViewController {
         tableView.register(ChevronCell.self)
     }
 
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        tableView.reloadData()
+    }
+
     private func loadSections() {
         sections.removeAll()
         interfaceFieldsBySection.forEach { _ in sections.append(.interface) }
@@ -184,6 +190,13 @@ extension TunnelEditTableViewController {
     }
 
     override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        if let list = editableList(at: indexPath) {
+            let cell: ChevronCell = tableView.dequeueReusableCell(for: indexPath)
+            cell.message = list.title
+            cell.detailMessage = list.value
+            cell.textLabel?.textColor = list.invalid ? .systemRed : .label
+            return cell
+        }
         switch sections[indexPath.section] {
         case .interface:
             return interfaceFieldCell(for: tableView, at: indexPath)
@@ -193,6 +206,44 @@ extension TunnelEditTableViewController {
             return addPeerCell(for: tableView, at: indexPath)
         case .onDemand:
             return onDemandCell(for: tableView, at: indexPath)
+        }
+    }
+
+    private struct EditableList {
+        let title: String
+        let value: String
+        let placeholder: String
+        let invalid: Bool
+        let update: (String) -> Void
+    }
+
+    private func editableList(at path: IndexPath) -> EditableList? {
+        switch sections[path.section] {
+        case .interface:
+            let key = interfaceFieldsBySection[path.section][path.row]
+            let example: String
+            switch key {
+            case .addresses: example = "192.0.2.2/32"
+            case .dns: example = "192.0.2.53"
+            case .dnsMatchDomains: example = "internal.example"
+            default: return nil
+            }
+            let data = tunnelViewModel.interfaceData
+            return EditableList(title: key.localizedUIString, value: data[key], placeholder: example,
+                                invalid: data.fieldsWithError.contains(key)) { [tunnelViewModel] newValue in
+                if key == .dns {
+                    _ = tunnelViewModel.updateDNSServersInAllowedIPsIfRequired(oldDNSServers: data[key], newDNSServers: newValue)
+                }
+                data[key] = newValue
+            }
+        case .peer(let peer):
+            // Allowed IPs precedes the optional Exclude private IPs switch.
+            guard peerFields[path.row] == .allowedIPs else { return nil }
+            return EditableList(title: TunnelViewModel.PeerField.allowedIPs.localizedUIString, value: peer[.allowedIPs],
+                                placeholder: "192.0.2.0/24", invalid: peer.fieldsWithError.contains(.allowedIPs)) {
+                peer[.allowedIPs] = $0
+            }
+        default: return nil
         }
     }
 
@@ -244,20 +295,11 @@ extension TunnelEditTableViewController {
         case .name, .privateKey:
             cell.placeholderText = tr("tunnelEditPlaceholderTextRequired")
             cell.keyboardType = .default
-        case .addresses:
-            cell.placeholderText = tr("tunnelEditPlaceholderTextStronglyRecommended")
-            cell.keyboardType = .numbersAndPunctuation
-        case .dns:
-            cell.placeholderText = tunnelViewModel.peersData.contains(where: { $0.shouldStronglyRecommendDNS }) ? tr("tunnelEditPlaceholderTextStronglyRecommended") : tr("tunnelEditPlaceholderTextOptional")
-            cell.keyboardType = .numbersAndPunctuation
-        case .dnsMatchDomains:
-            cell.placeholderText = tr("tunnelEditPlaceholderTextOptional")
-            cell.keyboardType = .asciiCapable
         case .listenPort, .mtu:
             cell.placeholderText = tr("tunnelEditPlaceholderTextAutomatic")
             cell.keyboardType = .numberPad
-        case .publicKey, .generateKeyPair:
-            cell.keyboardType = .default
+        case .publicKey, .generateKeyPair, .addresses, .dns, .dnsMatchDomains:
+            preconditionFailure("Expected a scalar interface field")
         case .status, .toggleStatus:
             fatalError("Unexpected interface field")
         }
@@ -265,24 +307,8 @@ extension TunnelEditTableViewController {
         cell.isValueValid = (!tunnelViewModel.interfaceData.fieldsWithError.contains(field))
         // Bind values to view model
         cell.value = tunnelViewModel.interfaceData[field]
-        if field == .dns { // While editing DNS, you might directly set exclude private IPs
-            cell.onValueBeingEdited = { [weak self] value in
-                self?.tunnelViewModel.interfaceData[field] = value
-            }
-            cell.onValueChanged = { [weak self] oldValue, newValue in
-                guard let self = self else { return }
-                let isAllowedIPsChanged = self.tunnelViewModel.updateDNSServersInAllowedIPsIfRequired(oldDNSServers: oldValue, newDNSServers: newValue)
-                if isAllowedIPsChanged {
-                    let section = self.sections.firstIndex { if case .peer = $0 { return true } else { return false } }
-                    if let section = section, let row = self.peerFields.firstIndex(of: .allowedIPs) {
-                        self.tableView.reloadRows(at: [IndexPath(row: row, section: section)], with: .none)
-                    }
-                }
-            }
-        } else {
-            cell.onValueChanged = { [weak self] _, value in
-                self?.tunnelViewModel.interfaceData[field] = value
-            }
+        cell.onValueChanged = { [weak self] _, value in
+            self?.tunnelViewModel.interfaceData[field] = value
         }
         // Compute public key live
         if field == .privateKey {
@@ -367,8 +393,7 @@ extension TunnelEditTableViewController {
             cell.placeholderText = tr("tunnelEditPlaceholderTextOptional")
             cell.keyboardType = .default
         case .allowedIPs:
-            cell.placeholderText = tr("tunnelEditPlaceholderTextOptional")
-            cell.keyboardType = .numbersAndPunctuation
+            preconditionFailure("Expected a scalar peer field")
         case .persistentKeepAlive:
             cell.placeholderText = tr("tunnelEditPlaceholderTextOff")
             cell.keyboardType = .numberPad
@@ -381,30 +406,8 @@ extension TunnelEditTableViewController {
         cell.isValueValid = !peerData.fieldsWithError.contains(field)
         cell.value = peerData[field]
 
-        if field == .allowedIPs {
-            let firstInterfaceSection = sections.firstIndex { $0 == .interface }!
-            let interfaceSubSection = interfaceFieldsBySection.firstIndex { $0.contains(.dns) }!
-            let dnsRow = interfaceFieldsBySection[interfaceSubSection].firstIndex { $0 == .dns }!
-
-            cell.onValueBeingEdited = { [weak self, weak peerData] value in
-                guard let self = self, let peerData = peerData else { return }
-
-                let oldValue = peerData.shouldAllowExcludePrivateIPsControl
-                peerData[.allowedIPs] = value
-                if oldValue != peerData.shouldAllowExcludePrivateIPsControl, let row = self.peerFields.firstIndex(of: .excludePrivateIPs) {
-                    if peerData.shouldAllowExcludePrivateIPsControl {
-                        self.tableView.insertRows(at: [IndexPath(row: row, section: indexPath.section)], with: .fade)
-                    } else {
-                        self.tableView.deleteRows(at: [IndexPath(row: row, section: indexPath.section)], with: .fade)
-                    }
-                }
-
-                tableView.reloadRows(at: [IndexPath(row: dnsRow, section: firstInterfaceSection + interfaceSubSection)], with: .none)
-            }
-        } else {
-            cell.onValueChanged = { [weak peerData] _, value in
-                peerData?[field] = value
-            }
+        cell.onValueChanged = { [weak peerData] _, value in
+            peerData?[field] = value
         }
 
         return cell
@@ -474,6 +477,7 @@ extension TunnelEditTableViewController {
 
 extension TunnelEditTableViewController {
     override func tableView(_ tableView: UITableView, willSelectRowAt indexPath: IndexPath) -> IndexPath? {
+        if editableList(at: indexPath) != nil { return indexPath }
         if case .onDemand = sections[indexPath.section], indexPath.row == 2 {
             return indexPath
         } else {
@@ -482,6 +486,15 @@ extension TunnelEditTableViewController {
     }
 
     override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        if let list = editableList(at: indexPath) {
+            tableView.deselectRow(at: indexPath, animated: true)
+            let binding = Binding(get: { self.editableList(at: indexPath)?.value ?? list.value }, set: list.update)
+            let field = ConfigurationListField(list.title, value: binding, placeholder: list.placeholder, identifier: "tool-list-entry")
+            let editor = UIHostingController(rootView: Form { field })
+            editor.title = list.title
+            navigationController?.pushViewController(editor, animated: true)
+            return
+        }
         switch sections[indexPath.section] {
         case .onDemand:
             assert(indexPath.row == 2)

@@ -26,5 +26,7 @@ class ChevronCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         message = ""
+        detailMessage = ""
+        textLabel?.textColor = .label
     }
 }

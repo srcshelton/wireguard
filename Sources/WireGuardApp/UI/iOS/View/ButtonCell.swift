@@ -48,6 +48,8 @@ class ButtonCell: UITableViewCell {
 
     override func prepareForReuse() {
         super.prepareForReuse()
+        button.menu = nil
+        button.showsMenuAsPrimaryAction = false
         buttonText = ""
         button.isEnabled = true
         button.accessibilityIdentifier = nil

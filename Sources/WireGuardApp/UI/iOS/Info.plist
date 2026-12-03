@@ -33,7 +33,7 @@
 		</dict>
 		<dict>
 			<key>CFBundleTypeName</key>
-			<string>Zip file</string>
+			<string>Tunnel configuration archive</string>
 			<key>CFBundleTypeRole</key>
 			<string>Viewer</string>
 			<key>LSHandlerRank</key>
@@ -41,6 +41,15 @@
 			<key>LSItemContentTypes</key>
 			<array>
 				<string>com.pkware.zip-archive</string>
+				<string>public.tar-archive</string>
+				<string>org.gnu.gnu-zip-tar-archive</string>
+				<string>org.gnu.gnu-zip-archive</string>
+				<string>public.tar-bzip2-archive</string>
+				<string>public.bzip2-archive</string>
+				<string>org.tukaani.tar-xz-archive</string>
+				<string>org.tukaani.xz-archive</string>
+				<string>com.facebook.zstandard-archive</string>
+				<string>com.facebook.zstandard-tar-archive</string>
 			</array>
 		</dict>
 		<dict>
@@ -144,5 +153,28 @@
 	<string>Localized</string>
 	<key>com.wireguard.ios.app_group_id</key>
 	<string>group.$(APP_ID_IOS)</string>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.facebook.zstandard-archive</string>
+			<key>UTTypeDescription</key>
+			<string>Zstandard archive</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.data</string><string>public.archive</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>zst</string></array></dict>
+		</dict>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.facebook.zstandard-tar-archive</string>
+			<key>UTTypeDescription</key>
+			<string>Zstandard-compressed tar archive</string>
+			<key>UTTypeConformsTo</key>
+			<array><string>public.data</string><string>public.archive</string></array>
+			<key>UTTypeTagSpecification</key>
+			<dict><key>public.filename-extension</key><array><string>tzst</string></array></dict>
+		</dict>
+	</array>
 </dict>
 </plist>

@@ -166,9 +166,11 @@
 		6FB1BDCD21D50F5300A991BF /* ActivateOnDemandOption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FFA5DA32197085D0001E2F7 /* ActivateOnDemandOption.swift */; };
 		6FB1BDCE21D50F5300A991BF /* TunnelStatus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F4541A821C451D100994C13 /* TunnelStatus.swift */; };
 		6FB1BDD021D50F5300A991BF /* TunnelErrors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F7F7E5E21C7D74B00527607 /* TunnelErrors.swift */; };
-		6FB1BDD121D50F5300A991BF /* ZipImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FA219C10800028284D /* ZipImporter.swift */; };
-		6FB1BDD221D50F5300A991BF /* ZipExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FE219C60290028284D /* ZipExporter.swift */; };
+		6FB1BDD121D50F5300A991BF /* TunnelArchiveImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FA219C10800028284D /* TunnelArchiveImporter.swift */; };
+		6FB1BDD221D50F5300A991BF /* TunnelArchiveExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FE219C60290028284D /* TunnelArchiveExporter.swift */; };
 		6FB1BDD321D50F5300A991BF /* ZipArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF801218646B900D8FBF6 /* ZipArchive.swift */; };
+		FB201E9A5BA549E5A1000003 /* ArchiveCodec.c in Sources */ = {isa = PBXBuildFile; fileRef = FB201E9A5BA549E5A1000001 /* ArchiveCodec.c */; };
+		FB201E9A5BA549E5A1000004 /* zstd.c in Sources */ = {isa = PBXBuildFile; fileRef = FB201E9A5BA549E5A1000002 /* zstd.c */; };
 		6FB1BDD421D50F5300A991BF /* ioapi.c in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF7FF21863C0100D8FBF6 /* ioapi.c */; };
 		6FB1BDD521D50F5300A991BF /* unzip.c in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF7F621863B6100D8FBF6 /* unzip.c */; };
 		6FB1BDD621D50F5300A991BF /* zip.c in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF7F721863B6100D8FBF6 /* zip.c */; };
@@ -202,11 +204,13 @@
 		6FDEF7FC21863B6100D8FBF6 /* zip.c in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF7F721863B6100D8FBF6 /* zip.c */; };
 		6FDEF80021863C0100D8FBF6 /* ioapi.c in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF7FF21863C0100D8FBF6 /* ioapi.c */; };
 		6FDEF802218646BA00D8FBF6 /* ZipArchive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF801218646B900D8FBF6 /* ZipArchive.swift */; };
+		FB201E9A5BA549E5A1000005 /* ArchiveCodec.c in Sources */ = {isa = PBXBuildFile; fileRef = FB201E9A5BA549E5A1000001 /* ArchiveCodec.c */; };
+		FB201E9A5BA549E5A1000006 /* zstd.c in Sources */ = {isa = PBXBuildFile; fileRef = FB201E9A5BA549E5A1000002 /* zstd.c */; };
 		6FDEF806218725D200D8FBF6 /* SettingsTableViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FDEF805218725D200D8FBF6 /* SettingsTableViewController.swift */; };
 		6FE1765621C90BBE002690EA /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 6FE1765421C90BBE002690EA /* Localizable.strings */; };
 		6FE1765A21C90E87002690EA /* LocalizationHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE1765921C90E87002690EA /* LocalizationHelper.swift */; };
-		6FE254FB219C10800028284D /* ZipImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FA219C10800028284D /* ZipImporter.swift */; };
-		6FE254FF219C60290028284D /* ZipExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FE219C60290028284D /* ZipExporter.swift */; };
+		6FE254FB219C10800028284D /* TunnelArchiveImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FA219C10800028284D /* TunnelArchiveImporter.swift */; };
+		6FE254FF219C60290028284D /* TunnelArchiveExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE254FE219C60290028284D /* TunnelArchiveExporter.swift */; };
 		6FE3661D21F64F6B00F78C7D /* ConfTextColorTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FE3661C21F64F6B00F78C7D /* ConfTextColorTheme.swift */; };
 		6FF3527021C240160008484E /* ringlogger.c in Sources */ = {isa = PBXBuildFile; fileRef = 6FF3526C21C23F960008484E /* ringlogger.c */; };
 		6FF3527121C240160008484E /* Logger.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FF3526E21C23FA10008484E /* Logger.swift */; };
@@ -224,6 +228,9 @@
 		BC0111002200330044005501 /* WireGuard.icon in Resources */ = {isa = PBXBuildFile; fileRef = BC0111002200330044005500 /* WireGuard.icon */; };
 		BB0011002200330044005502 /* Identity.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB0011002200330044005500 /* Identity.xcassets */; };
 		BC0111002200330044005502 /* WireGuard.icon in Resources */ = {isa = PBXBuildFile; fileRef = BC0111002200330044005500 /* WireGuard.icon */; };
+		BC0400000000000000000000 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = BC0400000000000000000002 /* LICENSE */; };
+		BC0400000000000000000001 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = BC0400000000000000000002 /* LICENSE */; };
+		BC0400000000000000000003 /* COPYING in Resources */ = {isa = PBXBuildFile; fileRef = BC0390000000000000000003 /* COPYING */; };
 		BC0390000000000000000002 /* COPYING in Resources */ = {isa = PBXBuildFile; fileRef = BC0390000000000000000003 /* COPYING */; };
 /* End PBXBuildFile section */
 
@@ -430,6 +437,8 @@
 		6FDEF7FE21863C0100D8FBF6 /* ioapi.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ioapi.h; sourceTree = "<group>"; };
 		6FDEF7FF21863C0100D8FBF6 /* ioapi.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = ioapi.c; sourceTree = "<group>"; };
 		6FDEF801218646B900D8FBF6 /* ZipArchive.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ZipArchive.swift; sourceTree = "<group>"; };
+		FB201E9A5BA549E5A1000001 /* ArchiveCodec.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = ArchiveCodec.c; sourceTree = "<group>"; };
+		FB201E9A5BA549E5A1000002 /* zstd.c */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.c; path = 3rdparty/zstd/zstd.c; sourceTree = "<group>"; };
 		6FDEF805218725D200D8FBF6 /* SettingsTableViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SettingsTableViewController.swift; sourceTree = "<group>"; };
 		6FE1765521C90BBE002690EA /* Base */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Base; path = Sources/WireGuardApp/Base.lproj/Localizable.strings; sourceTree = "<group>"; };
 		6FE1765521C90BBE002690FC /* zh-Hant */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = zh-Hant; path = Sources/WireGuardApp/zh-Hant.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -451,8 +460,8 @@
 		6FE1765521C90BBE002690F1 /* ja */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ja; path = Sources/WireGuardApp/ja.lproj/Localizable.strings; sourceTree = "<group>"; };
 		6FE1765521C90BBE002690ED /* es */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = es; path = Sources/WireGuardApp/es.lproj/Localizable.strings; sourceTree = "<group>"; };
 		6FE1765921C90E87002690EA /* LocalizationHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalizationHelper.swift; sourceTree = "<group>"; };
-		6FE254FA219C10800028284D /* ZipImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipImporter.swift; sourceTree = "<group>"; };
-		6FE254FE219C60290028284D /* ZipExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZipExporter.swift; sourceTree = "<group>"; };
+		6FE254FA219C10800028284D /* TunnelArchiveImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelArchiveImporter.swift; sourceTree = "<group>"; };
+		6FE254FE219C60290028284D /* TunnelArchiveExporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TunnelArchiveExporter.swift; sourceTree = "<group>"; };
 		6FE3661C21F64F6B00F78C7D /* ConfTextColorTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ConfTextColorTheme.swift; sourceTree = "<group>"; };
 		6FF3526B21C23F960008484E /* ringlogger.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; path = ringlogger.h; sourceTree = "<group>"; };
 		6FF3526C21C23F960008484E /* ringlogger.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = ringlogger.c; sourceTree = "<group>"; };
@@ -470,6 +479,7 @@
 		6FFACD1E21E4D89600E9A2A5 /* ParseError+WireGuardAppError.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "ParseError+WireGuardAppError.swift"; sourceTree = "<group>"; };
 		BB0011002200330044005500 /* Identity.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Resources/Identity.xcassets; sourceTree = "<group>"; };
 		BC0111002200330044005500 /* WireGuard.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = Resources/WireGuard.icon; sourceTree = "<group>"; };
+		BC0400000000000000000002 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; name = "Zstandard LICENSE"; path = Sources/WireGuardApp/ZipArchive/3rdparty/zstd/LICENSE; sourceTree = SOURCE_ROOT; };
 		BC0390000000000000000003 /* COPYING */ = {isa = PBXFileReference; lastKnownFileType = text; path = COPYING; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -759,9 +769,11 @@
 		6FDEF7E72186320E00D8FBF6 /* ZipArchive */ = {
 			isa = PBXGroup;
 			children = (
-				6FE254FA219C10800028284D /* ZipImporter.swift */,
-				6FE254FE219C60290028284D /* ZipExporter.swift */,
+				6FE254FA219C10800028284D /* TunnelArchiveImporter.swift */,
+				6FE254FE219C60290028284D /* TunnelArchiveExporter.swift */,
 				6FDEF801218646B900D8FBF6 /* ZipArchive.swift */,
+				FB201E9A5BA549E5A1000001 /* ArchiveCodec.c */,
+				FB201E9A5BA549E5A1000002 /* zstd.c */,
 				6FDEF7F421863B6100D8FBF6 /* 3rdparty */,
 			);
 			path = ZipArchive;
@@ -804,6 +816,7 @@
 				6F70E20C221058DF008BDFB4 /* InfoPlist.strings */,
 				6FE1765421C90BBE002690EA /* Localizable.strings */,
 				6F5D0C432183B4A4000F85AD /* Shared */,
+				BC0400000000000000000002 /* LICENSE */,
 				BC0390000000000000000003 /* COPYING */,
 				6FF4AC16211EC46F002C96EB /* WireGuardApp */,
 				6F5D0C1B218352EF000F85AD /* WireGuardNetworkExtension */,
@@ -1119,6 +1132,7 @@
 				6FB1BD6221D2607E00A991BF /* Assets.xcassets in Resources */,
 				BB0011002200330044005502 /* Identity.xcassets in Resources */,
 				BC0111002200330044005502 /* WireGuard.icon in Resources */,
+				BC0400000000000000000000 /* LICENSE in Resources */,
 				BC0390000000000000000002 /* COPYING in Resources */,
 				6F70E20F221058E1008BDFB4 /* InfoPlist.strings in Resources */,
 			);
@@ -1142,6 +1156,8 @@
 				6F919EDA218C65C50023B400 /* wireguard_doc_logo_44x58.png in Resources */,
 				6FF4AC1F211EC472002C96EB /* Assets.xcassets in Resources */,
 				BB0011002200330044005501 /* Identity.xcassets in Resources */,
+				BC0400000000000000000001 /* LICENSE in Resources */,
+				BC0400000000000000000003 /* COPYING in Resources */,
 				BC0111002200330044005501 /* WireGuard.icon in Resources */,
 				6F919EDB218C65C50023B400 /* wireguard_doc_logo_64x64.png in Resources */,
 				6F919EDC218C65C50023B400 /* wireguard_doc_logo_320x320.png in Resources */,
@@ -1316,12 +1332,14 @@
 				6FB1BDCD21D50F5300A991BF /* ActivateOnDemandOption.swift in Sources */,
 				6FB1BDCE21D50F5300A991BF /* TunnelStatus.swift in Sources */,
 				6FB1BDD021D50F5300A991BF /* TunnelErrors.swift in Sources */,
-				6FB1BDD121D50F5300A991BF /* ZipImporter.swift in Sources */,
-				6FB1BDD221D50F5300A991BF /* ZipExporter.swift in Sources */,
+				6FB1BDD121D50F5300A991BF /* TunnelArchiveImporter.swift in Sources */,
+				6FB1BDD221D50F5300A991BF /* TunnelArchiveExporter.swift in Sources */,
 				585B10642577E294004F691E /* DNSServer.swift in Sources */,
 				585B108C2577E294004F691E /* Endpoint.swift in Sources */,
 				6FBA104621D7EBFA0051C35F /* TunnelsListTableViewController.swift in Sources */,
 				6FB1BDD321D50F5300A991BF /* ZipArchive.swift in Sources */,
+				FB201E9A5BA549E5A1000003 /* ArchiveCodec.c in Sources */,
+				FB201E9A5BA549E5A1000004 /* zstd.c in Sources */,
 				6FB1BDD421D50F5300A991BF /* ioapi.c in Sources */,
 				6FDB3C3C21DCF6BB00A0C0BF /* TunnelViewModel.swift in Sources */,
 				6FDB6D13224A15BF00EE4BC3 /* LogViewController.swift in Sources */,
@@ -1431,7 +1449,7 @@
 				6F7774EF21722D97006A79B3 /* TunnelsManager.swift in Sources */,
 				5F45417D21C1B23600994C13 /* UITableViewCell+Reuse.swift in Sources */,
 				5F45419221C2D55800994C13 /* CheckmarkCell.swift in Sources */,
-				6FE254FF219C60290028284D /* ZipExporter.swift in Sources */,
+				6FE254FF219C60290028284D /* TunnelArchiveExporter.swift in Sources */,
 				6F8F0D7122258153000E8335 /* ActivateOnDemandViewModel.swift in Sources */,
 				BB0000000000000000000001 /* TunnelBrowser.swift in Sources */,
 				BC0000000000000000000001 /* ConfigurationEditor.swift in Sources */,
@@ -1461,7 +1479,7 @@
 				6B62E45F220A6FA900EF34A6 /* PrivateDataConfirmation.swift in Sources */,
 				6F5A2B4821AFF49A0081EDD8 /* FileManager+Extension.swift in Sources */,
 				5F45418C21C2D48200994C13 /* TunnelEditKeyValueCell.swift in Sources */,
-				6FE254FB219C10800028284D /* ZipImporter.swift in Sources */,
+				6FE254FB219C10800028284D /* TunnelArchiveImporter.swift in Sources */,
 				585B107E2577E294004F691E /* PrivateKey.swift in Sources */,
 				6FDEF7FB21863B6100D8FBF6 /* unzip.c in Sources */,
 				6F29A9432278518D00DC6A6B /* RecentTunnelsTracker.swift in Sources */,
@@ -1475,6 +1493,8 @@
 				58233BCF2591F842002060A8 /* NotificationToken.swift in Sources */,
 				585B10862577E294004F691E /* IPAddressRange.swift in Sources */,
 				6FDEF802218646BA00D8FBF6 /* ZipArchive.swift in Sources */,
+				FB201E9A5BA549E5A1000005 /* ArchiveCodec.c in Sources */,
+				FB201E9A5BA549E5A1000006 /* zstd.c in Sources */,
 				585B10922577E294004F691E /* key.c in Sources */,
 				5F45419021C2D53800994C13 /* SwitchCell.swift in Sources */,
 				6FB1017921C57DE600766195 /* MockTunnels.swift in Sources */,
@@ -1655,6 +1675,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				OTHER_LDFLAGS = "$(inherited) -larchive -lbz2 -llzma -lz";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID_MACOS)";
 				PROVISIONING_PROFILE_SPECIFIER = "$(WG_APP_PROFILE)";
 				PRODUCT_NAME = WireGuard;
@@ -1677,6 +1698,7 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				OTHER_LDFLAGS = "$(inherited) -larchive -lbz2 -llzma -lz";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID_MACOS)";
 				PROVISIONING_PROFILE_SPECIFIER = "$(WG_APP_PROFILE)";
 				PRODUCT_NAME = WireGuard;
@@ -1908,6 +1930,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) -larchive -lbz2 -llzma -lz";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID_IOS)";
 				PROVISIONING_PROFILE_SPECIFIER = "$(WG_APP_PROFILE)";
 				PRODUCT_NAME = WireGuard;
@@ -1926,6 +1949,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) -larchive -lbz2 -llzma -lz";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(APP_ID_IOS)";
 				PROVISIONING_PROFILE_SPECIFIER = "$(WG_APP_PROFILE)";
 				PRODUCT_NAME = WireGuard;

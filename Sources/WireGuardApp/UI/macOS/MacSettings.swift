@@ -28,9 +28,9 @@ struct MacSettings: View {
     var body: some View {
         SettingsForm {
             SettingsSection("macSettingsConfigurations") {
-                row("square.and.arrow.down", "macSettingsImport", tr("macSettingsImportHint"),
+                row("square.and.arrow.down", "macSettingsImport", tr("settingsArchiveImportHint"),
                     "macSettingsImportButton", "import-configurations", action: importProfiles)
-                row("square.and.arrow.up", "macSettingsExport", tr("macSettingsExportHint"),
+                row("square.and.arrow.up", "macSettingsExport", tr("settingsArchiveExportHint"),
                     "macSettingsExportButton", "export-configurations", action: exportProfiles)
                     .disabled(available.isEmpty)
                 row("rectangle.stack", "macSettingsManage", tr("macSettingsManageHint"),

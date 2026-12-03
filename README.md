@@ -9,6 +9,10 @@ Run `make build-preview` for the isolated macOS configuration preview,
 `make build-modern` for the universal macOS application, and `make test` for
 the ordinary qualification suite. [Build profiles, signing and CI instructions](docs/build-signing.md)
 
+## Importing and exporting configurations
+
+New Configuration can import a single `.conf` and Edit Configuration can export the current draft. For several tunnels, use **Export Tunnels…** on macOS or **Export tunnels…** in iOS Settings. Choose ZIP, tar, or tar compressed with gzip, bzip2, XZ or Zstandard. The bulk importer reads the same formats, including compound filenames such as `.tar.gz` and short forms such as `.tgz`. Each tunnel is stored as a standard WireGuard `.conf` containing its private key. Archive compression provides no encryption. The importer accepts up to 1,024 entries, 1 MiB per configuration, 16 MiB of member data and 32 MiB for the archive and its decoded tar stream.
+
 ## Domain-based DNS
 
 Set `DNSMatchDomains` in the interface section to send matching domain suffixes to the configured tunnel DNS servers. The Apple resolver applies these rules on a split-route tunnel. Profiles without the property retain the original resolver behavior. [Configuration examples, limitations and resolver tests](docs/split-dns.md)

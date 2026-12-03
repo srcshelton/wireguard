@@ -71,8 +71,16 @@ final class TunnelBrowserTests: XCTestCase {
         let updated = String(describing: try XCTUnwrap(ethernet.value))
         XCTAssertNotEqual(previous, updated)
         let wifi = app.descendants(matching: .any).matching(identifier: "on-demand-wifi").firstMatch
-        wifi.click()
-        app.radioButtons["Only these networks"].click()
+        if String(describing: try XCTUnwrap(wifi.value)) == "0" { wifi.click() }
+        let rules = settings.sheets.descendants(matching: .any).matching(identifier: "on-demand-network-rule").firstMatch
+        XCTAssertTrue(rules.waitForExistence(timeout: 5))
+        func rule(_ id: String, _ title: String, index: Int) -> XCUIElement {
+            let identified = settings.sheets.descendants(matching: .any).matching(identifier: id).firstMatch
+            if identified.exists { return identified }
+            let titled = rules.descendants(matching: .any).matching(NSPredicate(format: "label == %@ OR title == %@", title, title)).firstMatch
+            return titled.exists ? titled : rules.radioButtons.element(boundBy: index)
+        }
+        rule("on-demand-network-only", "Only these networks", index: 1).click()
         let networkName = app.textFields["on-demand-network-name"].firstMatch
         XCTAssertTrue(networkName.waitForExistence(timeout: 5))
         networkName.click()
@@ -83,7 +91,7 @@ final class TunnelBrowserTests: XCTestCase {
         XCTAssertTrue(ethernet.waitForExistence(timeout: 5))
         XCTAssertEqual(String(describing: try XCTUnwrap(ethernet.value)), updated)
         XCTAssertEqual(networkName.value as? String, "Lab, East")
-        app.radioButtons["All except these networks"].click()
+        rule("on-demand-network-except", "All except these networks", index: 2).click()
         app.buttons["Save"].click()
         XCTAssertTrue(ethernet.waitForNonExistence(timeout: 5))
         configure.click()
@@ -189,12 +197,24 @@ final class TunnelBrowserTests: XCTestCase {
         for row in table.cells.allElementsBoundByIndex {
             XCTAssertFalse(row.frame.intersects(done.frame), "Settings row overlaps Done")
         }
-        XCTAssertTrue(table.buttons["Export zip archive"].firstMatch.isHittable)
-        XCTAssertFalse(table.buttons["view-log"].firstMatch.isEnabled)
+        let export = table.buttons["export-tunnels"].firstMatch
+        XCTAssertTrue(export.isHittable)
+        let log = table.buttons["view-log"].firstMatch
+        XCTAssertTrue(log.exists)
+        XCTAssertFalse(log.isEnabled)
         let attachment = XCTAttachment(screenshot: app.screenshot())
         attachment.name = "Settings safe area"
         attachment.lifetime = .keepAlways
         add(attachment)
+        export.tap()
+        for format in ["ZIP archive", "Tar archive", "Tar archive (gzip)", "Tar archive (bzip2)", "Tar archive (XZ)", "Tar archive (Zstandard)"] {
+            XCTAssertTrue(app.buttons[format].firstMatch.waitForExistence(timeout: 3), format)
+        }
+        app.buttons["Tar archive (gzip)"].firstMatch.tap()
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 10))
+        cancel.tap()
+        XCTAssertTrue(done.wait(for: \.isHittable, toEqual: true, timeout: 5))
         done.tap()
         XCTAssertTrue(table.waitForNonExistence(timeout: 5))
     }

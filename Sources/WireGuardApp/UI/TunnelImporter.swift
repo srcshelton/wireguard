@@ -13,18 +13,19 @@ class TunnelImporter {
         var configs = [TunnelConfiguration?]()
         var lastFileImportErrorText: (title: String, message: String)?
         for url in urls {
-            if url.pathExtension.lowercased() == "zip" {
+            if TunnelArchiveFormat.matching(url) != nil {
                 dispatchGroup.enter()
-                ZipImporter.importConfigFiles(from: url) { result in
+                TunnelArchiveImporter.importConfigFiles(from: url) { result in
                     switch result {
                     case .failure(let error):
+                        if urls.count > 1 { configs.append(nil) }
                         lastFileImportErrorText = error.alertText
-                    case .success(let configsInZip):
-                        configs.append(contentsOf: configsInZip)
+                    case .success(let archivedConfigs):
+                        configs.append(contentsOf: archivedConfigs)
                     }
                     dispatchGroup.leave()
                 }
-            } else { /* if it is not a zip, we assume it is a conf */
+            } else {
                 let fileName = url.lastPathComponent
                 let fileBaseName = url.deletingPathExtension().lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
                 dispatchGroup.enter()
@@ -73,9 +74,9 @@ class TunnelImporter {
                 }
                 let alertText: (title: String, message: String)?
                 if urls.count == 1 {
-                    if urls.first!.pathExtension.lowercased() == "zip" && !configs.isEmpty {
+                    if TunnelArchiveFormat.matching(urls[0]) != nil && !configs.isEmpty {
                         alertText = (title: tr(format: "alertImportedFromZipTitle (%d)", numberSuccessful),
-                                     message: tr(format: "alertImportedFromZipMessage (%1$d of %2$d)", numberSuccessful, configs.count))
+                                     message: tr(format: "alertImportedFromArchiveMessage (%1$d of %2$d)", numberSuccessful, configs.count))
                     } else {
                         alertText = lastFileImportErrorText ?? lastAddError?.alertText
                     }

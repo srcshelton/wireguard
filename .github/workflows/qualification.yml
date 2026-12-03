@@ -43,8 +43,8 @@ jobs:
       extended: ${{ github.event_name != 'push' || startsWith(github.ref, 'refs/tags/') || startsWith(github.ref, 'refs/heads/qualification/') }}
 
   network:
-    # Darwin utun and the Go bridge use the system SDK independently of the app build.
-    runs-on: macos-26
+    # Exercise native Intel networking independently of the arm64 Xcode build pool.
+    runs-on: macos-15-intel
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803

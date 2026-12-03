@@ -49,6 +49,8 @@ class ButtonCell: UITableViewCell {
     override func prepareForReuse() {
         super.prepareForReuse()
         buttonText = ""
+        button.isEnabled = true
+        button.accessibilityIdentifier = nil
         onTapped = nil
         hasDestructiveAction = false
     }

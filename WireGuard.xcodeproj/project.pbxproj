@@ -189,6 +189,7 @@
 		BC0290000000000000000000 /* MacSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0290000000000000000001 /* MacSettings.swift */; };
 		BC0390000000000000000000 /* MacAbout.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0390000000000000000001 /* MacAbout.swift */; };
 		BC0490000000000000000000 /* ActivityLogAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0490000000000000000001 /* ActivityLogAvailability.swift */; };
+		BC0490000000000000000002 /* ActivityLogAvailability.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0490000000000000000001 /* ActivityLogAvailability.swift */; };
 		BC0290000000000000000010 /* ConnectionOptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC0290000000000000000011 /* ConnectionOptions.swift */; };
 		6FCD99B121E0EDA900BA4C82 /* TunnelEditViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FCD99B021E0EDA900BA4C82 /* TunnelEditViewController.swift */; };
 		6FDB3C3B21DCF47400A0C0BF /* TunnelDetailTableViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FDB3C3A21DCF47400A0C0BF /* TunnelDetailTableViewController.swift */; };
@@ -644,6 +645,7 @@
 				6FBA103D21D6B6D70051C35F /* TunnelImporter.swift */,
 				6FBA103A21D6B4280051C35F /* ErrorPresenterProtocol.swift */,
 				6B62E45E220A6FA900EF34A6 /* PrivateDataConfirmation.swift */,
+				BC0490000000000000000001 /* ActivityLogAvailability.swift */,
 				6F907C9B224663A2003CED21 /* LogViewHelper.swift */,
 			);
 			path = UI;
@@ -727,7 +729,6 @@
 				6FCD99AE21E0EA1700BA4C82 /* ImportPanelPresenter.swift */,
 				BC0290000000000000000001 /* MacSettings.swift */,
 				BC0390000000000000000001 /* MacAbout.swift */,
-				BC0490000000000000000001 /* ActivityLogAvailability.swift */,
 				BC0290000000000000000011 /* ConnectionOptions.swift */,
 				6F2449E7226587B80047B9E9 /* MacAppStoreUpdateDetector.swift */,
 				6F6483E6229293300075BA15 /* LaunchedAtLoginDetector.swift */,
@@ -1486,6 +1487,7 @@
 				5F4541B221CBFAEE00994C13 /* String+ArrayConversion.swift in Sources */,
 				585B108A2577E294004F691E /* Endpoint.swift in Sources */,
 				6F907C9C224663A2003CED21 /* LogViewHelper.swift in Sources */,
+				BC0490000000000000000002 /* ActivityLogAvailability.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

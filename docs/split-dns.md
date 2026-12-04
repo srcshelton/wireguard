@@ -55,7 +55,11 @@ The runner keeps its original default DNS service and default routes.
 The child resolver listens inside the remote WireGuard peer. Each server
 logs the query name and type. Native `getaddrinfo` lookups use unique
 absolute names and the two servers return distinguishable zero-TTL A and
-AAAA records. The failure phase silently drops requests at the tunnel
+AAAA records. The fixture also issues explicit AAAA requests through Apple's
+`DNSServiceQueryRecord` without specifying a server. An IPv6 application lookup
+can return an IPv4-mapped answer on macOS. The logs distinguish this from
+a DNS AAAA answer and check every query type for wrong-server delivery.
+The failure phase silently drops requests at the tunnel
 resolver while its peer stays up, then restores replies before disconnect.
 The test compares both servers' logs, including for the nonmatching
 `notvpn` sibling, across all phases. The dynamic-store entries disappear

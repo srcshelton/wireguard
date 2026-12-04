@@ -153,7 +153,10 @@ def main(action, stage):
             with tempfile.TemporaryDirectory() as tmp:
                 binary = str(Path(tmp) / "utun.test")
                 run(go, "test", "-mod=readonly", "-tags=splitdns", "-c", "-o", binary, ".")
-                run("sudo", "-n", binary, "-test.run=^TestDarwin(UTUN|SplitDNS)$", "-test.v", "-test.timeout=10m", "--utun")
+                probe = str(Path(tmp) / "dns-record")
+                run("xcrun", "--sdk", "macosx", "clang", "-Wall", "-Wextra", "-Werror",
+                    str(HERE / "dns-record.c"), "-o", probe)
+                run("sudo", "-n", binary, "-dns-record-probe=" + probe, "-test.run=^TestDarwin(UTUN|SplitDNS)$", "-test.v", "-test.timeout=10m", "--utun")
         return
 
     platforms = {"macosx": ("darwin", "macos"), "iphoneos": ("ios", "ios"), "iphonesimulator": ("ios", "ios")}

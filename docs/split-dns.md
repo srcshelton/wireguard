@@ -45,6 +45,29 @@ Run `scripts/test-dns.sh` on macOS with Xcode selected. It exercises import,
 round-trip export, editor validation, UAPI readback, syntax highlighting and
 the actual Apple settings objects without installing a resolver. The same suite runs against the iOS framework in the ordinary iPhone simulator job. To run it on an already booted simulator, pass its UDID to `scripts/test-dns.sh`. Both platforms verify that Apple’s secure archiver preserves the resolver addresses, match domains, search suffixes and search policy.
 
+### Hosted two-resolver test
+
+On a disposable Mac, `make test-network` also runs `TestDarwinSplitDNS`.
+It installs a temporary supplemental resolver for a random subdomain of
+`.test` and a more specific resolver for the `vpn` child while the test
+tunnel is active. The parent represents ordinary DNS within the fixture.
+The runner keeps its original default DNS service and default routes.
+The child resolver listens inside the remote WireGuard peer. Each server
+logs the query name and type. Native `getaddrinfo` lookups use unique
+absolute names and the two servers return distinguishable zero-TTL A and
+AAAA records. The failure phase silently drops requests at the tunnel
+resolver while its peer stays up, then restores replies before disconnect.
+The test compares both servers' logs, including for the nonmatching
+`notvpn` sibling, across all phases. The dynamic-store entries disappear
+when their owning sessions close. The runner log retains the observations.
+
+This exercises macOS resolver selection and the production WireGuard Go bridge.
+The fixture publishes its DNS rules directly. Testing the app's own publication
+and removal through `setTunnelNetworkSettings` requires its provisioned
+packet-tunnel extension.
+
+### Provisioned provider test
+
 To verify resolver selection on a **dedicated test device** with an approved
 packet tunnel, use an isolated dual-stack network:
 

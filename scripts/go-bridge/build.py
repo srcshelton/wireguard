@@ -152,8 +152,8 @@ def main(action, stage):
         else:
             with tempfile.TemporaryDirectory() as tmp:
                 binary = str(Path(tmp) / "utun.test")
-                run(go, "test", "-mod=readonly", "-c", "-o", binary, ".")
-                run("sudo", "-n", binary, "-test.run=^TestDarwinUTUN$", "-test.v", "-test.timeout=60s", "--utun")
+                run(go, "test", "-mod=readonly", "-tags=splitdns", "-c", "-o", binary, ".")
+                run("sudo", "-n", binary, "-test.run=^TestDarwin(UTUN|SplitDNS)$", "-test.v", "-test.timeout=10m", "--utun")
         return
 
     platforms = {"macosx": ("darwin", "macos"), "iphoneos": ("ios", "ios"), "iphonesimulator": ("ios", "ios")}

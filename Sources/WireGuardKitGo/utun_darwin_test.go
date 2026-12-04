@@ -81,6 +81,75 @@ func checkUnused(t *testing.T, ip netip.Addr) {
 	}
 }
 
+func newTestUTUN(t *testing.T) (int32, string) {
+	t.Helper()
+	iface, err := tun.CreateTUN("utun", 0)
+	if err != nil {
+		t.Fatalf("cannot allocate Darwin utun: %v", err)
+	}
+	name, err := iface.Name()
+	if err != nil {
+		iface.Close()
+		t.Fatal(err)
+	}
+	// Closing every owning descriptor also tears down the interface
+	// and its connected routes on SIGKILL or runner cancellation.
+	t.Cleanup(func() {
+		if err := iface.Close(); err != nil {
+			t.Error(err)
+		}
+		deadline := time.Now().Add(3 * time.Second)
+		for time.Now().Before(deadline) {
+			if _, err := net.InterfaceByName(name); err != nil {
+				return
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		t.Errorf("temporary interface %s survived teardown", name)
+	})
+	fd := int32(iface.File().Fd())
+	return fd, name
+}
+
+func configureHostRoute(t *testing.T, name, family string, local, remote netip.Addr) {
+	t.Helper()
+	args := []string{name, family, local.String(), remote.String()}
+	if family == "inet" {
+		args = append(args, "netmask", "255.255.255.255")
+	} else {
+		args = append(args, "prefixlen", "128")
+	}
+	args = append(args, "up")
+	if data, err := exec.Command("/sbin/ifconfig", args...).CombinedOutput(); err != nil {
+		t.Fatalf("ifconfig: %s: %v", data, err)
+	}
+	// Darwin IPv6 duplicate address detection may briefly keep a
+	// new address tentative. Wait for that flag to clear.
+	if family == "inet6" {
+		deadline := time.Now().Add(3 * time.Second)
+		for {
+			data, err := exec.Command("/sbin/ifconfig", name).CombinedOutput()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(data), "tentative") {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("IPv6 address remained tentative")
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+	}
+	// Verify the kernel selected the temporary interface before sending
+	// any plaintext probe. Do not fall back to a less specific route.
+	route, err := exec.Command("/sbin/route", "-n", "get", "-"+family, remote.String()).CombinedOutput()
+	routedHere := regexp.MustCompile(`(?m)^\s*interface: ` + regexp.QuoteMeta(name) + `\s*$`).Match(route)
+	if err != nil || !routedHere {
+		t.Fatalf("peer host route does not use %s: %s", name, route)
+	}
+}
+
 func TestDarwinUTUN(t *testing.T) {
 	if !*useUTUN {
 		t.Skip("requires explicitly selected isolated macOS networking test")
@@ -108,31 +177,7 @@ func TestDarwinUTUN(t *testing.T) {
 				checkUnused(t, local[i])
 				checkUnused(t, remote[i])
 			}
-			iface, err := tun.CreateTUN("utun", 0)
-			if err != nil {
-				t.Fatalf("cannot allocate Darwin utun: %v", err)
-			}
-			name, err := iface.Name()
-			if err != nil {
-				iface.Close()
-				t.Fatal(err)
-			}
-			// Closing every owning descriptor also tears down the interface
-			// and its connected routes on SIGKILL or runner cancellation.
-			t.Cleanup(func() {
-				if err := iface.Close(); err != nil {
-					t.Error(err)
-				}
-				deadline := time.Now().Add(3 * time.Second)
-				for time.Now().Before(deadline) {
-					if _, err := net.InterfaceByName(name); err != nil {
-						return
-					}
-					time.Sleep(20 * time.Millisecond)
-				}
-				t.Errorf("temporary interface %s survived teardown", name)
-			})
-			fd := int32(iface.File().Fd())
+			fd, name := newTestUTUN(t)
 			if startFromFD("invalid", fd) >= 0 {
 				t.Fatal("accepted invalid initial settings")
 			}
@@ -143,41 +188,7 @@ func TestDarwinUTUN(t *testing.T) {
 			native := trackPeer(t, startFromFD(cfg, fd), pub)
 			peer, wire := startChannel(t)
 			for i, family := range []string{"inet", "inet6"} {
-				args := []string{name, family, local[i].String(), remote[i].String()}
-				if i == 0 {
-					args = append(args, "netmask", "255.255.255.255")
-				} else {
-					args = append(args, "prefixlen", "128")
-				}
-				args = append(args, "up")
-				if data, err := exec.Command("/sbin/ifconfig", args...).CombinedOutput(); err != nil {
-					t.Fatalf("ifconfig: %s: %v", data, err)
-				}
-				// Darwin IPv6 duplicate address detection may briefly keep a
-				// new address tentative. Wait for that flag to clear.
-				if i == 1 {
-					deadline := time.Now().Add(3 * time.Second)
-					for {
-						data, err := exec.Command("/sbin/ifconfig", name).CombinedOutput()
-						if err != nil {
-							t.Fatal(err)
-						}
-						if !strings.Contains(string(data), "tentative") {
-							break
-						}
-						if time.Now().After(deadline) {
-							t.Fatal("IPv6 address remained tentative")
-						}
-						time.Sleep(50 * time.Millisecond)
-					}
-				}
-				// Verify the kernel selected the temporary interface before sending
-				// any plaintext probe. Do not fall back to a less specific route.
-				route, err := exec.Command("/sbin/route", "-n", "get", "-"+family, remote[i].String()).CombinedOutput()
-				routedHere := regexp.MustCompile(`(?m)^\s*interface: ` + regexp.QuoteMeta(name) + `\s*$`).Match(route)
-				if err != nil || !routedHere {
-					t.Fatalf("peer host route does not use %s: %s", name, route)
-				}
+				configureHostRoute(t, name, family, local[i], remote[i])
 				configure(t, native, peer, remote[i])
 				configure(t, peer, native, local[i])
 				if i > 0 {

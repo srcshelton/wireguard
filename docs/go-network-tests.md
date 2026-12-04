@@ -18,6 +18,6 @@ Each cycle chooses random point-to-point IPv4 and IPv6 addresses and checks for 
 
 On 3 December 2026, all three utun cycles passed on a GitHub-hosted Intel Mac running macOS 15.7.9 (24G830), revision `a46b1f8`. Preflight found zero signing identities and reported SIP and authenticated root disabled on the supplied image. The workflow made no changes to boot security. [Hosted Darwin utun test](https://github.com/srcshelton/wireguard/actions/runs/47172289036/job/144488617768)
 
-These tests use no production profile or provisioning credentials. macOS Network Extension startup, native DNS resolver selection, entitlement acceptance and physical-device transitions each require their own qualification.
+These tests use no production profile or provisioning credentials. The [two-resolver test](split-dns.md#hosted-two-resolver-test) uses the same bridge for live system DNS lookups. Network Extension startup and resolver installation, entitlement acceptance and physical-device transitions require separate qualification.
 
 On macOS a path change rebinds the engine sockets. The adapter resolves peer hostnames on activation. A connected peer whose DNS record changes can require a restart. Periodic or path-triggered hostname refresh needs separate roaming and split-DNS testing to preserve endpoints learned from authenticated traffic.

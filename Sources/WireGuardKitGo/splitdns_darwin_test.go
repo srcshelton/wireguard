@@ -33,10 +33,16 @@ type dnsRecorder struct {
 	lastByte byte
 }
 
-func (s *dnsRecorder) count(key string) int {
+func (s *dnsRecorder) counts(name, key string) (int, int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.queries[key]
+	total := 0
+	for question, count := range s.queries {
+		if strings.HasPrefix(question, name+" ") {
+			total += count
+		}
+	}
+	return s.queries[key], total
 }
 
 func serveTestDNS(t *testing.T, conn net.PacketConn, label, zone string, lastByte byte) *dnsRecorder {
@@ -171,15 +177,21 @@ func TestDarwinSplitDNS(t *testing.T) {
 	zone := fmt.Sprintf("wg-%x.test", nonce)
 	local := netip.AddrFrom4([4]byte{198, 18, nonce[0], nonce[1]&0xfc | 1})
 	remote := local.Next()
-	checkUnused(t, local)
-	checkUnused(t, remote)
+	v6 := [16]byte{0xfd}
+	copy(v6[1:9], nonce[:])
+	v6[15] = 1
+	local6 := netip.AddrFrom16(v6)
+	remote6 := local6.Next()
+	for _, addr := range []netip.Addr{local, remote, local6, remote6} {
+		checkUnused(t, addr)
+	}
 
 	socket, err := net.ListenPacket("udp4", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
 	ordinary := serveTestDNS(t, socket, "ordinary", zone, 10)
-	tun, stack, err := netstack.CreateNetTUN([]netip.Addr{remote}, nil, 1420)
+	tun, stack, err := netstack.CreateNetTUN([]netip.Addr{remote, remote6}, nil, 1420)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -192,8 +204,8 @@ func TestDarwinSplitDNS(t *testing.T) {
 	vpn := serveTestDNS(t, peerSocket, "tunnel", zone, 20)
 
 	type observation struct {
-		key    string
-		server *dnsRecorder
+		name, key string
+		server    *dnsRecorder
 	}
 	var observations []observation
 	var lock sync.Mutex
@@ -212,7 +224,7 @@ func TestDarwinSplitDNS(t *testing.T) {
 					name := strings.ToLower(phase+"-"+kind) + "." + suffix + "." + zone + "."
 					key := name + " Type" + kind
 					lock.Lock()
-					observations = append(observations, observation{key, server})
+					observations = append(observations, observation{name, key, server})
 					lock.Unlock()
 					ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
 					defer cancel()
@@ -249,8 +261,9 @@ func TestDarwinSplitDNS(t *testing.T) {
 		cfg, pub := peerSettings(t)
 		native := trackPeer(t, startFromFD(cfg, fd), pub)
 		configureHostRoute(t, name, "inet", local, remote)
-		configure(t, native, peer, remote)
-		configure(t, peer, native, local)
+		configureHostRoute(t, name, "inet6", local6, remote6)
+		configure(t, native, peer, remote, remote6)
+		configure(t, peer, native, local, local6)
 		matchResolver(t, "vpn."+zone, peerSocket.LocalAddr())
 		probe(t, "active", vpn, false)
 		if configInt(t, native.handle, "last_handshake_time_sec") == 0 || configInt(t, peer.handle, "last_handshake_time_sec") == 0 {
@@ -262,11 +275,13 @@ func TestDarwinSplitDNS(t *testing.T) {
 		probe(t, "recovery", vpn, false)
 	})
 	checkUnused(t, remote)
+	checkUnused(t, remote6)
 	probe(t, "disconnect", ordinary, false)
 	for _, o := range observations {
-		a, b := ordinary.count(o.key), vpn.count(o.key)
-		t.Logf("query=%s ordinary=%d tunnel=%d", o.key, a, b)
-		if (a > 0) != (o.server == ordinary) || (b > 0) != (o.server == vpn) {
+		a, allOrdinary := ordinary.counts(o.name, o.key)
+		b, allTunnel := vpn.counts(o.name, o.key)
+		t.Logf("query=%s ordinary=%d tunnel=%d all_types_ordinary=%d all_types_tunnel=%d", o.key, a, b, allOrdinary, allTunnel)
+		if (o.server == ordinary && (a == 0 || allTunnel != 0)) || (o.server == vpn && (b == 0 || allOrdinary != 0)) {
 			t.Errorf("wrong resolver logs for %s", o.key)
 		}
 	}
